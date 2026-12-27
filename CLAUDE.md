@@ -5,18 +5,16 @@ Personal developer blog built with Astro 7, featuring multi-framework islands (R
 **Site:** https://www.jun-devlog.win
 **Node:** 24 (mise) | **Package Manager:** bun
 
-> ⚠️ **Repo layout (2026-06: monorepo split).** The blog now lives under **`blog/`** and the
-> writing app under **`editor/`**. Shared, Claude-owned context stays at root: `_docs/`, `_note/`,
-> `.claude/`, `CLAUDE.md`, `.github/`, `.mise.toml`. **All blog paths in the sections below are now
-> relative to `blog/`** (e.g. `src/` → `blog/src/`, run `bun dev` from `blog/`). The `editor/` app is a
-> Vite+React+TipTap SPA served by a Hono backend (`/editor` + `/editor-api`); see
-> `_docs/active/.../blog-editor-app-plan.md`. Deploys are branch-based: **`prd/blog`** (blog),
-> **`prd/editor`** (editor).
+> **Repo layout:** The blog lives under **`blog/`**. Shared, Claude-owned context stays at root: `_docs/`, `_note/`,
+> `.claude/`, `CLAUDE.md`, `.github/`, `.mise.toml`. **All blog paths in the sections below are
+> relative to `blog/`** (e.g. `src/` → `blog/src/`, run `bun dev` from `blog/`). Deploys are
+> branch-based: **`prd/blog`**. (The legacy `editor/` app and `prd/editor` branch were
+> decommissioned in 2026-12.)
 
 ## Commands
 
 ```bash
-# blog: run from blog/  ·  editor: run from editor/
+# run from blog/
 bun dev               # Dev server (--mode dev) — Astro 7 runs it as a daemon;
                       #   stop/inspect with `astro dev stop|status|logs`
 
@@ -35,7 +33,6 @@ bun run all-preprocess-md  # Run all markdown preprocessors (removeUnused → ad
 
 ```
 # ROOT: _docs/  _note/  .claude/  CLAUDE.md  .github/  .mise.toml   (shared, Claude-owned)
-# editor/                # React+Vite+TipTap SPA + Hono server (/editor, /editor-api) — milestone work
 blog/                    # ← everything below is under blog/
 src/
 ├── assets/styles/
@@ -134,10 +131,9 @@ playground: { title, duration, techStacks?, thumbnail?, description? }
 ```
 
 ## Deployment (branch-based, self-hosted RPi runner)
-- **blog** → push `prd/blog` (`.github/workflows/main.yml`, paths `blog/**`): `bun run build` in `blog/` → `blog/dist` → Docker/Nginx on :4321
-- **editor** → push `prd/editor` (`.github/workflows/editor.yml`, paths `editor/**`): Docker (Bun build + Hono) on :4322
-- Both also support `workflow_dispatch`. `master` does NOT deploy (no trigger). New-branch path-filter gotcha → use `gh workflow run <wf> --ref prd/xxx`.
-- editor public routing: Cloudflare Tunnel hostnames `www.jun-devlog.win/editor` + `/editor-api` → RPi :4322, ordered ABOVE the blog catch-all (first-match-wins)
+- **blog** → push `prd/blog` (`.github/workflows/main.yml`, paths `blog/**`): `bun run build` in `blog/` → `blog/dist` → unprivileged Docker/Nginx on `127.0.0.1:4321` (container `:8080`, read-only `/home/files` mount, `--cap-drop=ALL`, `--restart unless-stopped`)
+- Also supports `workflow_dispatch` (deploy job gated to `refs/heads/prd/blog`). `master` does NOT deploy (no trigger).
+- Public routing: Cloudflare Tunnel `raspi-blog` routes `www.jun-devlog.win` → RPi `http://localhost:4321`.
 
 ## Key Dependencies
 
@@ -154,32 +150,14 @@ playground: { title, duration, techStacks?, thumbnail?, description? }
 
 ## Image Assets & Deployment
 
-**New images go through the editor, not `image-assets/`.** Attaching an image in the editor
-uploads it immediately to `/files/media/<content-hash>.webp` (+ `-480/-960/-1600` variants,
-EXIF/GPS stripped, HEIC converted server-side). Nothing to rsync, nothing to commit.
-
-- **Server path**: `/home/jun/blog-files/` on RPi (Docker bind mount → nginx `/files/`)
-  - `media/` — editor uploads. The only place new images land
-  - `blog/`, `project/`, `playground/`, `daily/` — legacy assets published from `image-assets/`
+- **Server path**: `/home/jun/blog-files/` on RPi (read-only Docker bind mount → nginx `/files/`)
+  - `blog/`, `project/`, `playground/`, `daily/` — assets published from `blog/image-assets/`
+  - `media/` — historical uploads from the decommissioned editor (keep intact; served at `/files/media/`)
 - **SSH access**: `ssh raspi` (key-based auth via `~/.ssh/config`)
-- **Cleanup**: `/prune-media` — reports `/files/media` files no reference points at (dry-run,
-  moves to a trash dir, never unlinks). `bun run prune:media` for the local `.media`
 
-### `blog/image-assets/` — legacy path, still the only one for hand-authored MDX
+### Publishing images via `blog/image-assets/`
 
-Two authoring routes exist, and they use different image paths:
-
-| You write the post… | Images go… | How |
-|---|---|---|
-| in the editor (`/editor`) | `/files/media/<hash>.webp` | attach → uploaded immediately, nothing to do |
-| as an MDX file by hand | `/files/<collection>/…` | put them in `image-assets/`, then rsync |
-
-So `image-assets/` is **not retired** — it is what hand-written posts (playground entries, project
-pages, anything authored outside the editor) still use. What changed is that it is no longer the
-default: if the post is being written in the editor, do not put images here.
-
-Publishing a hand-authored post's images (scope the rsync to the new files — a full sync reports
-~6900 legacy originals the server never needed):
+Scope the rsync to new files (a full sync reports ~6900 legacy originals the server never needed):
 
 ```bash
 cd blog
@@ -192,14 +170,10 @@ rsync -avz --include='<slug>*' --exclude='*' image-assets/<collection>/ raspi:/h
 the images. Commit the resulting `src/data/imageManifest.json` — `image-assets/` itself is
 gitignored, so the images travel by rsync only.
 
-The older commands (`/publish-images`, `/preprocess-md`, `/generate-thumbs`, `/convert-heic`,
-`/process-diary-mdx`) are marked deprecated: they assume the pre-editor workflow where *every*
-post's images lived here. They still work for legacy bulk operations.
+Two gotchas if you ever run legacy bulk commands (`/publish-images`, `/preprocess-md`, etc.):
 
-Two gotchas if you ever do run them:
-
-- `/publish-images --full` uses `rsync --delete` against `/home/jun/blog-files/`, which now also
-  holds `media/`. Without `--exclude=media/` it deletes every editor upload. Incremental (default)
+- `/publish-images --full` uses `rsync --delete` against `/home/jun/blog-files/`, which also
+  holds `media/`. Without `--exclude=media/` it deletes historical `/files/media/` images. Incremental (default)
   is unaffected.
 - Local `image-assets/` holds raw originals (png/jpeg/MOV) the server never needed; a full sync
   reports ~6900 files to transfer. That is expected, not drift.

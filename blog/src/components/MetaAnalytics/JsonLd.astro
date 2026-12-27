@@ -98,5 +98,5 @@ const jsonLdItems = buildJsonLd();
 ---
 
 {jsonLdItems.map((item) => (
-  <script type="application/ld+json" set:html={JSON.stringify(item)} />
+  <script type="application/ld+json" set:html={JSON.stringify(item).replace(/</g, '\\u003c')} />
 ))}
