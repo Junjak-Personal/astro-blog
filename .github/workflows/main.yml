@@ -10,22 +10,26 @@ on:
       - 'blog/**'
       - '.github/workflows/main.yml'
 
+permissions: {}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: blog
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
 
       - name: Cache bun dependencies
         id: cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             blog/node_modules
@@ -45,7 +49,7 @@ jobs:
         run: bun run build
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f8646cd9 # v7
         with:
           name: dist
           path: blog/dist
@@ -54,19 +58,24 @@ jobs:
   deploy:
     # raspi4 로 고정. `self-hosted` 만 쓰면 junserver(x64) 에도 잡히는데, 이 잡은 RPi 의
     # /home/jun/blog-files 볼륨과 :4321 nginx 를 전제로 한다 — 다른 머신에 뜨면 안 된다.
+    if: github.ref == 'refs/heads/prd/blog'
     runs-on: [self-hosted, raspi4]
     needs: build
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           sparse-checkout: |
             blog/Dockerfile
             blog/nginx.conf
+            blog/security-headers.conf
           sparse-checkout-cone-mode: false
 
       - name: Download build artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: dist
           path: blog/dist
@@ -77,10 +86,19 @@ jobs:
       - name: Deploy container
         run: |
           docker stop astro-blog 2>/dev/null && docker rm astro-blog 2>/dev/null || true
-          docker run -d -v /home/jun/blog-files:/home/files --name astro-blog -p 4321:80 astro-blog
+          docker run -d \
+            --name astro-blog \
+            --restart unless-stopped \
+            --memory=256m \
+            --cpus=1 \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges:true \
+            -p 127.0.0.1:4321:8080 \
+            -v /home/jun/blog-files:/home/files:ro \
+            astro-blog
 
       - name: Delete build artifact
         if: always()
-        uses: geekyeggo/delete-artifact@v6
+        uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6
         with:
           name: dist

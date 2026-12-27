@@ -4,7 +4,7 @@
 > Last updated: 2026-06-29
 > Profile-Generated-At: 1f6f3b2
 
-> **Monorepo split (2026-06-29):** blog moved to **`blog/`**; new **`editor/`** app (React+Vite+TipTap+Hono SPA, `/editor` + `/editor-api`). Shared `_docs/ _note/ .claude/ CLAUDE.md .github/ .mise.toml` stay at root. **All blog paths in these profile files are now under `blog/`.** Deploys branch-based: `prd/blog`, `prd/editor`. Profile conventions (stack/style/state/test/ui) unchanged — only the root path moved.
+> **Repo layout:** blog lives under **`blog/`**. Shared `_docs/ _note/ .claude/ CLAUDE.md .github/ .mise.toml` stay at root. **All blog paths in these profile files are under `blog/`.** Deploys from `prd/blog`. (The legacy `editor/` app was decommissioned in 2026-12.)
 
 ## Quick Summary
 - **Stack**: Astro 6 (multi-framework islands: React 19 / Vue 3.5 / Svelte 5) + TypeScript + nyxbui (shadcn/Radix)

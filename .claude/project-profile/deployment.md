@@ -2,21 +2,21 @@
 
 ## CI/CD
 - Platform: **GitHub Actions** (`.github/workflows/main.yml`, name "Astro Blog")
-- Trigger: `push` to `master`
+- Trigger: `push` to `prd/blog` (or `workflow_dispatch`; `deploy` job gated to `refs/heads/prd/blog`)
 - Two jobs:
-  1. **build** (`ubuntu-latest`): checkout → setup mise (`jdx/mise-action`) → cache bun deps (key `gh-bun-${hashFiles('bun.lock')}`) → `bun install --frozen-lockfile` (only on cache miss) → `bun run build` → upload `dist` artifact (1-day retention)
-  2. **deploy** (`self-hosted`, needs build): sparse-checkout `Dockerfile`+`nginx.conf` → download `dist` → `docker build -t astro-blog .` (BuildKit) → stop/rm old container → `docker run -d -v /home/jun/blog-files:/home/files -p 4321:80 astro-blog` → delete artifact
+  1. **build** (`ubuntu-latest`): checkout → setup mise (`jdx/mise-action`) → cache bun deps (key `gh-bun-${hashFiles('blog/bun.lock')}`) → `bun install --frozen-lockfile` (only on cache miss) → install Playwright Chromium for static Mermaid diagrams → `bun run build` → upload `dist` artifact (1-day retention)
+  2. **deploy** (`[self-hosted, raspi4]`, needs build): sparse-checkout `Dockerfile`+`nginx.conf`+`security-headers.conf` → download `dist` → `docker build -t astro-blog blog` (BuildKit) → stop/rm old container → `docker run -d --name astro-blog --restart unless-stopped --memory=256m --cpus=1 --cap-drop=ALL --security-opt=no-new-privileges:true -p 127.0.0.1:4321:8080 -v /home/jun/blog-files:/home/files:ro astro-blog` → delete artifact
 
 ## Hosting
 - Self-hosted GitHub Actions runner on **Raspberry Pi 4** (performance matters — keep build lean)
-- Container: Ubuntu/Nginx image serving static `dist/` on port 4321 (host) → 80 (container)
-- Image files bind-mount: host `/home/jun/blog-files` → container `/home/files` → nginx `/files/`
+- Container: `nginxinc/nginx-unprivileged:1.27-alpine` serving static `dist/` on `127.0.0.1:4321` (host) → `8080` (container)
+- Image files bind-mount: host `/home/jun/blog-files` → container `/home/files` (read-only) → nginx `/files/`
 - SSH access to RPi: `ssh raspi` (key-based via `~/.ssh/config`)
 
 ## Environments
 | Env | Branch | URL/Config |
 |-----|--------|------------|
-| Production | `master` | https://www.jun-devlog.win |
+| Production | `prd/blog` | https://www.jun-devlog.win |
 | Local dev | any | `bun dev` → http://localhost:4321 (`--mode dev`) |
 
 ## Environment Variables
@@ -30,11 +30,6 @@
 - Type: **SSG** (static site; `passthroughImageService()` — no build-time image optimization)
 
 ## Image Asset Publishing (separate from CI)
-- **Current path**: editor attach → immediate upload to `/files/media/<hash>.webp` (+ variants).
-  No rsync, no commit. Cleanup via `/prune-media`.
-- **Hand-authored MDX** (playground / project pages written as files, not in the editor):
-  `blog/image-assets/<collection>/` → convertToWebp → generateVariants --match <slug> →
+- `blog/image-assets/<collection>/` → `convertToWebp` → `generateVariants --match <slug>` →
   rsync scoped to the new files. Commit `src/data/imageManifest.json`; the images are gitignored.
-- Commands (`/publish-images`, `/preprocess-md`, `/generate-thumbs`, `/convert-heic`,
-  `/process-diary-mdx`) are deprecated — they assume the pre-editor bulk workflow.
-- `/publish-images --full` needs `--exclude=media/` or it deletes every editor upload.
+- `/publish-images --full` needs `--exclude=media/` so it does not delete historical `/files/media/` images.

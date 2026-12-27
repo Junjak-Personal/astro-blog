@@ -1,13 +1,11 @@
 # Project Structure
 
-> Monorepo split (2026-06-29): root holds shared `_docs/ _note/ .claude/ CLAUDE.md .github/ .mise.toml`;
-> **`editor/`** = React+Vite+TipTap+Hono SPA (separate app); **everything below is under `blog/`**.
+> Root holds shared `_docs/ _note/ .claude/ CLAUDE.md .github/ .mise.toml`; **everything below is under `blog/`** (legacy `editor/` app decommissioned in 2026-12).
 
 ## Directory Layout (under `blog/`)
 ```
 _docs/                       # (at ROOT, not blog/) Design plans & architecture docs
-image-assets/                # Images for HAND-AUTHORED mdx (rsync to RPi, gitignored).
-                             #   Posts written in the editor upload to /files/media instead.
+image-assets/                # Images for MDX posts (rsync to RPi, gitignored)
 e2e/                         # Playwright + agent-browser tests (outputs gitignored)
 scripts/                     # Build scripts (bundle-icons.mjs)
 src/
