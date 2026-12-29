@@ -1,0 +1,365 @@
+---
+title: '살아있는 UI의 물리학: 인터럽트 가능한 스프링, 관성 투영, FLIP 모핑, 그리고 컴포지터 스크롤'
+category: Web
+thumbnail: /images/blog/motion-physics-craft-thumb.svg
+created: 2026-12-30
+tags: ['motion', 'animation', 'design-engineering', 'physics', 'css', 'react']
+description: '감쇠 조화진동자 미분방정식, 속도 기반 관성 투영, FLIP 레이아웃 역변환, 보이지 않는 마이크로 디테일, 그리고 메인 스레드 밖 CSS Scroll-Driven Animations까지 5개의 라이브 인터랙티브 랩으로 해부하는 모션 엔지니어링.'
+---
+
+import Mermaid from '@/components/Blog/Mermaid.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import {
+  FlipMorphLab,
+  GestureProjectionLab,
+  MicroDetailsLab,
+  ScrollChoreographyLab,
+  SpringInterruptLab,
+} from '@/components/Blog/MotionCraftPost';
+
+<TableOfContents>
+- 모션이 어색해 보이는 진짜 이유
+- Easing과 인터럽트 가능한 스프링의 물리학
+- 포인터 속도 상속과 관성 투영, 그리고 러버밴딩
+- FLIP과 공유 요소 레이아웃 모핑 해부
+- 눈에 안 띄지만 손맛을 가르는 마이크로 디테일 3종
+- 메인 스레드 밖의 스크롤 안무
+- 마무리하며
+</TableOfContents>
+
+## 모션이 어색해 보이는 진짜 이유
+
+대부분의 웹 인터페이스는 정지 화면 시안에서는 매끄럽지만, 실제로 손으로 조작해 보면 어딘가 뻣뻣하거나 한 박자 늦게 반응하는 느낌을 준다. 원인은 장식이 부족해서가 아니라 **상태 전환이 물리적 연속성을 깨뜨리기 때문**이다.
+
+구체적으로는 다섯 지점에서 이질감이 발생한다.
+
+1. **속도의 불연속**: 애니메이션 도중 사용자가 방향을 바꾸면 CSS `cubic-bezier`는 기존 운동량을 버리고 속도 $0$에서 새로 출발한다.
+2. **의도와 어긋나는 착지**: 카드를 빠르게 튕겼는데 손을 뗀 좌표만 보고 원래 자리로 되돌아가 버린다.
+3. **레이아웃 스래싱**: `width`, `height`, `top`, `left`를 직접 보간하면서 매 프레임 Layout과 Paint를 유발한다.
+4. **기하학적 무관심**: 팝오버가 트리거가 아닌 중앙에서 자라나거나, 대각선으로 서브메뉴를 향해 움직이는데 중간 항목에 걸려 메뉴가 닫힌다.
+5. **메인 스레드 결합**: 스크롤 연동 모션이 JS `scroll` 리스너에 묶여 있어 메인 스레드가 50ms만 바빠도 화면이 끊긴다.
+
+이 글에서는 위 다섯 문제를 수학 모델과 브라우저 렌더링 파이프라인으로 해부하고, 각 섹션에 임베드한 인터랙티브 랩으로 직접 매개변수와 경계 조건을 조작하며 검증해 본다.
+
+---
+
+## Easing과 인터럽트 가능한 스프링의 물리학
+
+### 왜 `cubic-bezier`는 인터럽트에서 꺾이는가
+
+시간 기반 이징 함수는 고정된 구간 $t \in [0, 1]$ 위에서 출발점 $x_0$와 도착점 $x_1$을 보간한다. 애니메이션이 끝까지 재생된다면 `cubic-bezier(0.22, 1, 0.36, 1)` 같은 감속 곡선은 충분히 자연스럽다.
+
+문제는 실제 UI 조작이 **언제든 중단되고 방향이 바뀐다**는 점이다. 이동 도중 새로운 목적지가 주어지면 시간 기반 이징은 기존 속도 $v(t)$를 이어받지 못한다. 위치 $x(t)$는 연속이지만 1차 도함수인 속도 $\dot{x}(t)$에 불연속 점프가 생기며, 인간의 시각은 이 가속도 스파이크를 즉시 "부자연스러운 꺾임"으로 감지한다.
+
+### 감쇠 조화진동자 모델
+
+스프링 애니메이션은 시간 $t$의 함수가 아니라 **현재 위치 $x$와 현재 속도 $\dot{x}$에 의해 결정되는 2계 상미분방정식**이다.
+
+$$
+m\ddot{x} + c\dot{x} + k(x - x_{\text{target}}) = 0
+$$
+
+- $k$ (Stiffness): 목표 지점으로 끌어당기는 복원력 계수
+- $c$ (Damping): 속도에 비례해 에너지를 소산시키는 감쇠 계수
+- $m$ (Mass): 관성의 크기
+
+이 시스템의 성격은 무차원 **감쇠비(damping ratio) $\zeta$**와 **고유 각진동수 $\omega_n$** 두 값으로 완전히 분류된다.
+
+$$
+\zeta = \frac{c}{2\sqrt{km}}, \qquad \omega_n = \sqrt{\frac{k}{m}}
+$$
+
+- $\zeta < 1$ (**Underdamped**): 목표를 한 번 이상 살짝 지나친 뒤 안착한다. 탄성과 생동감이 필요한 버튼·카드·아이콘에 적합하다.
+- $\zeta = 1$ (**Critically Damped**): 오버슈트 없이 이론상 가장 빠르게 평형점에 도달한다. 모달·드로어·레이아웃 정렬의 기본값으로 가장 안전하다.
+- $\zeta > 1$ (**Overdamped**): 오버슈트 없이 느리고 묵직하게 수렴한다. 과도하면 UI가 둔탁하게 느껴진다.
+
+핵심은 **목표값 $x_{\text{target}}$이 이동 도중 바뀌어도 상태 벡터 $(x, \dot{x})$가 그대로 유지된다**는 사실이다. 기존 속도가 복원력과 합쳐지면서 자연스럽게 감속한 뒤 반대 방향으로 궤적을 꺾기 때문에 속도 그래프에 절벽이 생기지 않는다.
+
+### 라이브 랩: Easing vs Interruptible Spring
+
+아래 랩에서 트랙을 연속 클릭하거나 **Rapid Interrupt** 버튼을 눌러 보자. 상단의 `cubic-bezier`와 하단의 RK4 스프링을 동시에 구동하며, Canvas 오실로스코프에 변위 $x(t)$와 속도 $v(t)$를 실시간으로 그린다. 인터럽트 순간 노란색 속도 곡선이 수직으로 꺾이는 반면, 초록색 스프링 속도 곡선은 매끄럽게 영점을 통과한다.
+
+<SpringInterruptLab client:visible />
+
+### 실전 적분 패턴 (RK4)
+
+단순 오일러 적분은 $k$가 크거나 프레임 드롭으로 $\Delta t$가 커질 때 에너지가 발산하기 쉽다. 프레임 간격을 `50ms` 이하로 클램핑한 뒤 4차 룽게-쿠타(RK4)로 적분하면 60Hz~120Hz 환경 모두에서 안정적이다.
+
+```ts title="spring-rk4.ts"
+export function stepSpring(
+  state: { position: number; velocity: number },
+  target: number,
+  { stiffness: k, damping: c, mass }: { stiffness: number; damping: number; mass: number },
+  dtSeconds: number,
+) {
+  const dt = Math.min(Math.max(dtSeconds, 0), 0.05);
+  const invMass = 1 / Math.max(0.05, mass);
+  const accel = (x: number, v: number) => (-k * (x - target) - c * v) * invMass;
+
+  const k1x = state.velocity;
+  const k1v = accel(state.position, state.velocity);
+  const k2x = state.velocity + 0.5 * dt * k1v;
+  const k2v = accel(state.position + 0.5 * dt * k1x, k2x);
+  const k3x = state.velocity + 0.5 * dt * k2v;
+  const k3v = accel(state.position + 0.5 * dt * k2x, k3x);
+  const k4x = state.velocity + dt * k3v;
+  const k4v = accel(state.position + dt * k3x, k4x);
+
+  return {
+    position: state.position + (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x),
+    velocity: state.velocity + (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v),
+  };
+}
+```
+
+---
+
+## 포인터 속도 상속과 관성 투영, 그리고 러버밴딩
+
+### 왜 "절반 이상 끌어야 넘어가는" 제스처는 답답한가
+
+바텀 시트나 PIP(Picture-in-Picture) 창을 구현할 때 가장 흔한 실수는 손을 떼는 순간의 좌표 `currentY`만 기준선과 비교하는 것이다. 화면 하단에서 위로 짧고 빠르게 튕겼는데, 이동 거리가 절반에 못 미쳤다는 이유로 시트가 다시 아래로 떨어지면 사용자는 기기가 말을 안 듣는다고 느낀다.
+
+Apple Fluid Interfaces(WWDC 2018)가 정립한 해법은 두 단계로 나뉜다.
+
+1. **관성 투영(Projected Endpoint)**: 손을 뗀 시점의 위치 $x_0$가 아니라, 현재 포인터 속도 $v_0$로 감속 마찰을 받으며 미끄러졌을 때 멈출 **예상 착지점 $x_{\text{proj}}$**을 먼저 계산한다.
+2. **속도 상속(Velocity Inheritance)**: $x_{\text{proj}}$에서 가장 가까운 스냅 타깃(코너 또는 디텐트)을 목적지로 정한 뒤, 스프링의 초기 속도를 $0$이 아니라 손을 뗀 순간의 실제 속도 $v_0$로 시드(seed)한다.
+
+### 감속 투영 공식과 로그 러버밴딩
+
+밀리초당 감속률 $d \in (0, 1)$ (iOS `UIScrollView` 기본값: normal $0.998$, fast $0.99$)을 등비급수로 합산하면 관성 착지점은 닫힌 식으로 정리된다.
+
+$$
+x_{\text{proj}} = x_0 + \frac{v_0}{1000} \cdot \frac{d}{1 - d}
+$$
+
+속도 $v_0$의 단위가 `px/s`일 때, $d = 0.998$이면 $\frac{d}{1-d} \approx 499$이므로 `1000 px/s`로 튕긴 카드의 투영 거리는 약 `499px`이 된다. 이동 거리가 짧아도 속도가 충분하면 반대편 코너나 다음 디텐트가 자연스럽게 선택된다.
+
+한편 요소를 허용 경계 밖으로 끌어당길 때 딱딱하게 `Math.min/max`로 자르면(Hard Clamp) 포인터가 벽에 부딪혀 멈춘 듯한 불쾌한 단절이 생긴다. 대신 초과 거리 $x$에 대해 점근적으로 저항이 커지는 러버밴딩 함수를 적용한다.
+
+$$
+f(x, d, c) = \frac{x \cdot d \cdot c}{d + c \cdot x} \qquad (c \approx 0.55)
+$$
+
+이 함수는 원점 근처에서는 기울기 $c$로 부드럽게 따라오다가, 아무리 멀리 당겨도 결코 경계 여유 폭 $d$를 넘지 않는다.
+
+### 라이브 랩: 관성 투영 & 러버밴딩
+
+**PIP** 모드와 **Sheet** 모드를 오가며 카드를 드래그해 빠르게 튕겨 보자. **Projection** 오버레이가 켜진 상태에서는 실시간 속도 벡터(노란색 화살표)와 손을 떼면 날아갈 예상 착지점(점선 고스트), 그리고 미리 선택된 목적지 스냅 타깃을 확인할 수 있다. 경계 밖으로 당길 때 **Rubber-Band**와 **Hard Clamp**의 손맛 차이도 바로 비교해 볼 수 있다.
+
+<GestureProjectionLab client:visible />
+
+### 실전 투영 & 스냅 코드
+
+```ts title="velocity-projection.ts"
+export function projectDeceleration(
+  initialPosition: number,
+  velocityPxPerSec: number,
+  decelerationRate = 0.998,
+): number {
+  return initialPosition + (velocityPxPerSec / 1000) * (decelerationRate / (1 - decelerationRate));
+}
+
+export function rubberBand(overshoot: number, dimension: number, constant = 0.55): number {
+  const abs = Math.abs(overshoot);
+  const resisted = (abs * dimension * constant) / (dimension + constant * abs);
+  return overshoot < 0 ? -resisted : resisted;
+}
+```
+
+---
+
+## FLIP과 공유 요소 레이아웃 모핑 해부
+
+### 레이아웃 속성을 직접 애니메이션하면 안 되는 이유
+
+아코디언, 동적 알림 필(Dynamic Island), 카드-상세 전환처럼 요소의 크기나 문서 흐름 위치가 바뀌는 모션에서 `width`, `height`, `flex-basis`를 CSS `transition`으로 돌리면 매 프레임 브라우저의 **Layout → Paint → Composite** 전체 경로가 실행된다. 16.6ms(60fps) 예산을 쉽게 초과하고, 인접한 텍스트가 프레임마다 리플로우되며 흔들린다.
+
+### FLIP 4단계 파이프라인
+
+Paul Lewis가 정리하고 현대 Motion 라이브러리(`layout`, `layoutId`)가 자동화한 **FLIP (First, Last, Invert, Play)** 기법은 비싼 레이아웃 변경을 단 한 번의 동기 측정으로 끝내고, 실제 보간은 100% GPU 합성 속성인 `transform`으로 치환한다.
+
+<Mermaid title="FLIP 4단계 레이아웃 역변환 파이프라인">
+```mermaid
+flowchart LR
+  F["1. First<br/>변경 전 BoundingBox 측정<br/>(xF, yF, wF, hF)"]
+  L["2. Last<br/>최종 DOM 상태 커밋 후<br/>BoundingBox 측정 (xL, yL, wL, hL)"]
+  I["3. Invert<br/>transform 역변환 적용<br/>translate(Δx, Δy) scale(sx, sy)"]
+  P["4. Play<br/>transform → identity 로<br/>Compositor 스프링 재생"]
+  F --> L --> I --> P
+```
+</Mermaid>
+
+`transform-origin: top left` 기준으로 최종 상태(Last)를 시각적으로 이전 상태(First) 위치로 되돌리는 역변환 행렬의 성분은 다음과 같다.
+
+$$
+\Delta x = x_F - x_L, \qquad \Delta y = y_F - y_L, \qquad s_x = \frac{w_F}{w_L}, \qquad s_y = \frac{h_F}{h_L}
+$$
+
+페인트 직전(`useLayoutEffect`)에 `transform: translate3d(Δx, Δy, 0) scale(sx, sy)`를 적용하면 사용자는 첫 프레임에서 요소가 아직 이전 자리에 있는 것처럼 본다. 그다음 프레임부터 `transform`을 항등 변환(`none`)으로 스프링 보간하면 레이아웃 재계산은 전환 전체를 통틀어 **딱 한 번**만 일어난다.
+
+> 컨테이너에 비균일 스케일($s_x \neq s_y$)이 걸리면 내부 텍스트와 `border-radius`가 찌그러진다. Motion의 `layout` 엔진은 자식 요소에 역스케일 $(s_x^{-1}, s_y^{-1})$을 매 프레임 보정하고 `borderRadius`를 픽셀 단위로 보간해 이 왜곡을 제거한다.
+
+### 라이브 랩: Dynamic Island & Shared Card X-Ray 해부기
+
+**Island** 탭에서 `Idle → Music → Timer → Alert`를 전환하거나 **Shared Card** 탭에서 카드를 눌러 확장해 보자. 속도를 **`0.2×`**로 낮추고 **X-Ray**를 켜면 변경 전 `FIRST` 박스(노란색 점선), 변경 후 `LAST` 박스(초록색 실선), 그리고 하단 푸터의 실제 역변환 수치 `Δx`, `Δy`, `sx`, `sy`를 프레임 단위로 관찰할 수 있다.
+
+<FlipMorphLab client:visible />
+
+### 실전 `layoutId` 공유 요소 패턴
+
+```tsx title="shared-layout-morph.tsx"
+import { LayoutGroup, motion } from 'framer-motion';
+
+function DynamicPill({ expanded }: { expanded: boolean }) {
+  return (
+    <LayoutGroup>
+      <motion.div
+        layout
+        style={{ borderRadius: expanded ? 20 : 999 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+      >
+        <motion.span layout="position">Spring Etude</motion.span>
+      </motion.div>
+    </LayoutGroup>
+  );
+}
+```
+
+---
+
+## 눈에 안 띄지만 손맛을 가르는 마이크로 디테일 3종
+
+화려한 트랜지션보다 완성도를 결정짓는 것은 의식하지 못할 만큼 작지만 없을 때 바로 거슬리는 기하학·타이밍 디테일이다.
+
+### 1) Origin-Aware 스케일과 비대칭 Enter/Exit
+
+트리거 버튼에서 열리는 팝오버가 `transform-origin: center`로 확대되면 버튼과 무관하게 허공에서 튀어나온 것처럼 보인다. `transform-origin`을 트리거 접점(`top left` 등)에 고정하고, 스케일 범위를 `0.92 → 1`처럼 절제해야 시선이 끊기지 않는다. 또한 사용자는 열 때는 맥락을 파악할 시간이 필요하지만 **닫을 때는 이미 다음 행동으로 시선이 옮겨간 상태**이므로, Exit는 Enter보다 약 35~45% 더 짧게(`180ms` vs `105ms`) 설계한다.
+
+### 2) 예측 삼각형(Safe Aiming Triangle)
+
+수직 메뉴 항목에 호버했을 때 우측 서브메뉴가 열리는 UI에서, 사용자가 서브메뉴 하단 항목으로 **대각선 이동**을 하면 포인터가 잠깐 아래쪽 메뉴 항목을 스치면서 서브메뉴가 바뀌어 버린다.
+
+이를 막기 위해 커서가 메뉴 항목을 떠나는 시점 $P_0$과 서브메뉴의 상단·하단 모서리 $T, B$가 이루는 삼각형 $\triangle(P_0, T, B)$ 내부에 포인터가 머무르는 동안에는 활성 항목 전환을 보류한다. 점 $P$가 삼각형 내부에 있는지는 세 변에 대한 2D 외적(부호 있는 면적)의 부호가 모두 같은지로 $O(1)$에 판정한다.
+
+$$
+s(P, A, B) = (P_x - B_x)(A_y - B_y) - (A_x - B_x)(P_y - B_y)
+$$
+
+### 3) Magnetic Pull & Tactile Press
+
+포인터가 버튼의 감지 반경 $R$ 안에 들어오면 중심에서 커서 방향으로 최대 수 픽셀(`8~12px`)만 부드럽게 끌어당기고, 클릭 시 `scale(0.95)`로 눌림을 주며, 선택적으로 20~40ms 길이의 짧은 Web Audio 감쇠 파형을 곁들이면 물리적 스위치에 가까운 손맛이 완성된다.
+
+### 라이브 랩: 마이크로 디테일 3종 비교
+
+상단 탭에서 **Origin**, **Aiming △**, **Magnetic**을 전환해 직접 테스트할 수 있다. 특히 **Aiming △** 탭에서는 `Safe Zone`을 켠 상태와 끈 상태에서 왼쪽 상단 메뉴에서 오른쪽 하단 서브메뉴로 대각선 이동을 비교해 보자. SVG 오버레이가 실시간 보호 삼각형 $\triangle(P_0, T, B)$을 그려 준다.
+
+<MicroDetailsLab client:visible />
+
+### 예측 삼각형 판정 코드
+
+```ts title="aiming-triangle.ts"
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export function isPointInTriangle(p: Point2D, a: Point2D, b: Point2D, c: Point2D): boolean {
+  const cross = (p1: Point2D, p2: Point2D, p3: Point2D) =>
+    (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+
+  const d1 = cross(p, a, b);
+  const d2 = cross(p, b, c);
+  const d3 = cross(p, c, a);
+
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+```
+
+---
+
+## 메인 스레드 밖의 스크롤 안무
+
+### JS `scroll` 리스너의 구조적 한계
+
+전통적인 스크롤 연동 모션은 메인 스레드의 `scroll` 이벤트에서 `scrollTop`이나 `getBoundingClientRect()`를 읽고 인라인 스타일을 갱신한다. 문제는 사용자의 스크롤 자체는 이미 컴포지터 스레드가 비동기적으로 처리하고 있다는 점이다. 메인 스레드에서 긴 JS 작업(예: 대량 리스트 필터링, 서드파티 스크립트, React 하이드레이션)이 60ms만 점유해도 스크롤 뷰포트는 계속 움직이는데 JS가 제어하는 요소는 3~4프레임씩 뒤처져 따라온다.
+
+<Mermaid title="JS scroll 이벤트 vs CSS Scroll-Driven Animations 스레드 경로">
+```mermaid
+flowchart TB
+  subgraph Main["Main Thread (60ms JS 작업 시 블로킹)"]
+    direction LR
+    S1["scroll 이벤트 큐"] --> J1["JS 콜백 / getBoundingClientRect"] --> St["Style / Layout 재계산"]
+  end
+  subgraph Comp["Compositor Thread (독립 실행)"]
+    direction LR
+    S2["스크롤 오프셋 갱신"] --> T1["animation-timeline: scroll() / view()"] --> G1["GPU transform / opacity 합성"]
+  end
+  St -. "프레임 지연 (Jank)" .-> G1
+```
+</Mermaid>
+
+### CSS Scroll-Driven Animations (`scroll()` / `view()`)
+
+`scroll-timeline`과 `animation-timeline: view()`는 애니메이션의 진행 축을 시계(time)에서 **스크롤 오프셋 또는 뷰포트 교차 비율**로 바꾼다. 애니메이션 대상 속성을 `transform`과 `opacity`로 제한하면 브라우저가 전체 타임라인을 컴포지터 스레드로 넘기기 때문에, 메인 스레드가 완전히 막혀도 스크롤 진행 바와 카드 진입/이탈 모션이 60~120fps를 유지한다.
+
+구현 시 지켜야 할 네 가지 규칙이 있다.
+
+1. **기능 탐지 게이트**: `scroll()`은 `@supports (animation-timeline: scroll())`, `view()`는 부분 구현 브라우저를 걸러내기 위해 반드시 `@supports ((animation-timeline: view()) and (animation-range: entry))`로 감싼다.
+2. **선언 순서**: `animation` 단축 속성이 `animation-timeline`을 초기화하므로, `animation-timeline`과 `animation-range`는 반드시 `animation` **아래**에 선언한다.
+3. **모션 축소 존중**: `@media (prefers-reduced-motion: no-preference)` 내부에 배치하고, 비지원 환경에서는 가벼운 progressive enhancement 또는 `IntersectionObserver` 폴백을 둔다.
+4. **컴포지터 속성만 사용**: `transform`, `opacity`만 보간한다. `width` 대신 `scaleX()`를 쓰는 이유다.
+
+### 라이브 랩: 60ms 메인 스레드 Jank 시뮬레이터
+
+아래 스테이지는 **하나의 스크롤 컨테이너** 안에 좌측(순수 CSS `scroll()` / `view()`)과 우측(JS `scroll` 리스너)을 나란히 배치했다. 상단 툴바의 **`60ms Jank ON`**을 켠 뒤 스테이지를 직접 스크롤해 보자. 메인 스레드 FPS가 ~15fps 수준으로 떨어지며 우측 JS 트랙이 눈에 띄게 끊기는 동안, 좌측 CSS Scroll-Driven 트랙은 컴포지터 스레드에서 매끄럽게 따라온다.
+
+<ScrollChoreographyLab client:visible />
+
+### 실전 CSS Scroll-Driven 패턴
+
+```css title="scroll-driven.css"
+@keyframes card-reveal {
+  entry 0% {
+    opacity: 0.18;
+    transform: translateY(22px) scale(0.9);
+  }
+  entry 100%,
+  exit 0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  exit 100% {
+    opacity: 0.22;
+    transform: translateY(-18px) scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .scroll-deck-card {
+      animation: card-reveal auto linear both;
+      /* animation 단축 속성 뒤에 선언해야 타임라인이 초기화되지 않는다 */
+      animation-timeline: view(block);
+    }
+  }
+}
+```
+
+---
+
+## 마무리하며
+
+인터랙션의 완성도를 결정하는 다섯 원칙을 한 줄씩 정리하면 다음과 같다.
+
+| 영역 | 지양할 패턴 | 권장 모델 |
+| --- | --- | --- |
+| 상태 전환 | 인터럽트 시 속도가 0으로 리셋되는 고정 시간 이징 | 연속 속도 $(x, \dot{x})$를 유지하는 감쇠 스프링 |
+| 드래그·스냅 | 릴리즈 좌표만 기준선과 비교 + Hard Clamp | 감속 투영 $x_{\text{proj}}$ + 속도 상속 + 러버밴딩 |
+| 레이아웃 변경 | `width` / `height` / `top` 직접 트랜지션 | FLIP (`First → Last → Invert → Play`) + `transform` |
+| 포인터·메뉴 | 중앙 기준 대칭 팝오버, 호버 즉시 서브메뉴 전환 | Origin-aware 비대칭 타이밍 + Safe Aiming Triangle |
+| 스크롤 연동 | 메인 스레드 `scroll` 리스너로 매 프레임 DOM 조작 | `@supports` 게이트된 CSS `scroll()` / `view()` |
+
+좋은 모션은 사용자가 "애니메이션이 예쁘다"고 의식하는 순간이 아니라, **화면이 자신의 손가락과 포인터의 의도를 물리적으로 정확히 이해하고 있다**고 느낄 때 완성된다.
