@@ -1,0 +1,16 @@
+---
+title: Web Audio UI Sound Lab
+duration: 2026-12-30 ~ 現在
+techStacks: ['typescript', 'react', 'astro', 'tailwindcss']
+thumbnail: /images/playground/webaudio-lab-thumb.svg
+description: 外部音源を使わず Web Audio API で合成するタクタイル UI サウンドラボ。
+---
+
+import { WebAudioLab } from '@/components/Playground/WebAudioLab/WebAudioLab';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>{frontmatter.description}</p>
+</div>
+
+<WebAudioLab client:load />
