@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070a10" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="0.32" cy="0.48" r="0.46">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="0.68" cy="0.52" r="0.44">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.30" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="prismFace" x1="275" y1="100" x2="525" y2="350" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.24" />
+    </linearGradient>
+    <linearGradient id="prismEdge" x1="270" y1="95" x2="530" y2="355" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.85" />
+    </linearGradient>
+    <linearGradient id="rayR" x1="430" y1="220" x2="770" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.05" />
+    </linearGradient>
+    <linearGradient id="rayG" x1="435" y1="225" x2="775" y2="225" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0.05" />
+    </linearGradient>
+    <linearGradient id="rayB" x1="430" y1="230" x2="770" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.05" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)" />
+  <rect width="800" height="450" fill="url(#glowCyan)" />
+  <rect width="800" height="450" fill="url(#glowEmerald)" />
+
+  <!-- Subtle optical calibration grid -->
+  <g stroke="#94a3b8" stroke-opacity="0.12" stroke-width="1">
+    <path d="M0 90H800M0 180H800M0 270H800M0 360H800" />
+    <path d="M100 0V450M200 0V450M300 0V450M400 0V450M500 0V450M600 0V450M700 0V450" />
+  </g>
+
+  <!-- Curl field streamlines -->
+  <g stroke="#34d399" stroke-opacity="0.22" stroke-width="1.25" fill="none">
+    <path d="M40 365 C 145 310, 215 395, 325 340 S 520 295, 760 370" />
+    <path d="M40 95 C 160 155, 225 65, 345 120 S 540 165, 760 85" />
+  </g>
+
+  <!-- Incoming white incident ray -->
+  <line x1="40" y1="248" x2="318" y2="218" stroke="#f8fafc" stroke-opacity="0.9" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Dispersed RGB rays exiting prism -->
+  <line x1="448" y1="204" x2="765" y2="146" stroke="url(#rayR)" stroke-width="4" stroke-linecap="round" />
+  <line x1="455" y1="224" x2="770" y2="224" stroke="url(#rayG)" stroke-width="4" stroke-linecap="round" />
+  <line x1="448" y1="244" x2="765" y2="302" stroke="url(#rayB)" stroke-width="4" stroke-linecap="round" />
+
+  <!-- SDF contour rings behind prism -->
+  <circle cx="400" cy="225" r="154" stroke="#e2e8f0" stroke-opacity="0.14" stroke-width="1.2" stroke-dasharray="5 6" />
+  <circle cx="400" cy="225" r="118" stroke="#38bdf8" stroke-opacity="0.24" stroke-width="1.2" />
+
+  <!-- Refracting hexagonal prism crystal -->
+  <polygon points="400,96 512,162 512,288 400,354 288,288 288,162" fill="url(#prismFace)" stroke="url(#prismEdge)" stroke-width="2.4" />
+  <path d="M400 96 L400 354 M288 162 L512 288 M512 162 L288 288" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.2" />
+
+  <!-- Crisp internal refraction core -->
+  <polygon points="400,152 462,188 462,262 400,298 338,262 338,188" fill="#0f172a" fill-opacity="0.35" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" />
+
+  <text x="400" y="406" text-anchor="middle" fill="#e2e8f0" fill-opacity="0.9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" letter-spacing="4">GLSL · SDF · CURL · POST-FX</text>
+</svg>
