@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" fill="none">
+  <rect width="800" height="420" fill="#111317"/>
+  <g opacity="0.14" stroke="#94a3b8" stroke-width="1">
+    <line x1="0" y1="84" x2="800" y2="84"/>
+    <line x1="0" y1="168" x2="800" y2="168"/>
+    <line x1="0" y1="252" x2="800" y2="252"/>
+    <line x1="0" y1="336" x2="800" y2="336"/>
+    <line x1="160" y1="0" x2="160" y2="420"/>
+    <line x1="320" y1="0" x2="320" y2="420"/>
+    <line x1="480" y1="0" x2="480" y2="420"/>
+    <line x1="640" y1="0" x2="640" y2="420"/>
+  </g>
+  <!-- Equilibrium target line -->
+  <line x1="64" y1="156" x2="736" y2="156" stroke="#334155" stroke-width="1" stroke-dasharray="4 6"/>
+  <!-- Easing curve with interrupt kink (amber dashed) -->
+  <path d="M64 280 C130 278 168 156 260 156 L260 198 C320 198 360 120 460 156 L736 156" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="6 5" opacity="0.75"/>
+  <!-- Underdamped spring curve preserving velocity across interrupt (emerald solid) -->
+  <path d="M64 280 C124 275 164 114 238 118 C294 121 324 196 382 178 C436 161 472 146 528 158 C576 168 620 154 676 156 L736 156" stroke="#10b981" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- FLIP First -> Last bounding boxes -->
+  <rect x="84" y="294" width="96" height="62" rx="10" fill="#1c2026" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <rect x="272" y="266" width="168" height="90" rx="14" fill="#10b981" fill-opacity="0.12" stroke="#10b981" stroke-width="1.8"/>
+  <line x1="180" y1="325" x2="264" y2="312" stroke="#34d399" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <circle cx="268" cy="311" r="4" fill="#34d399"/>
+  <!-- Velocity projection vector -->
+  <g transform="translate(528, 286)">
+    <rect x="0" y="0" width="84" height="54" rx="9" fill="#1c2026" stroke="#475569" stroke-width="1.5"/>
+    <rect x="108" y="-16" width="84" height="54" rx="9" fill="none" stroke="#10b981" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <line x1="42" y1="27" x2="146" y2="11" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="150" cy="11" r="4" fill="#f59e0b"/>
+  </g>
+</svg>
