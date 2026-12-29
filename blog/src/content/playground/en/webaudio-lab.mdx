@@ -1,0 +1,16 @@
+---
+title: Web Audio UI Sound Lab
+duration: 2026-12-30 ~ Present
+techStacks: ['typescript', 'react', 'astro', 'tailwindcss']
+thumbnail: /images/playground/webaudio-lab-thumb.svg
+description: Zero-asset procedural tactile UI sound synthesizer built with the Web Audio API.
+---
+
+import { WebAudioLab } from '@/components/Playground/WebAudioLab/WebAudioLab';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>{frontmatter.description}</p>
+</div>
+
+<WebAudioLab client:load />
