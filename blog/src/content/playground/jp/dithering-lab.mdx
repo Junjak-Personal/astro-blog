@@ -1,0 +1,16 @@
+---
+title: Dithering Lab
+duration: 2026-12-30 ~ current
+techStacks: ['typescript', 'react', 'tailwindcss']
+thumbnail: /images/playground/dithering-lab-thumb.svg
+description: Bayer・Floyd-Steinberg・Atkinson・Blue Noise・点字/ASCIIをブラウザ上でリアルタイム比較できる1-bitディザリング実験室。
+---
+
+import DitheringLab from '@/components/Playground/DitheringLab/DitheringLab';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>Bayer・誤差拡散・Blue Noise・点字/ASCII リアルタイムディザリング変換ツール</p>
+</div>
+
+<DitheringLab locale="jp" client:load />
