@@ -42,5 +42,6 @@ export default antfu({
     'no-debugger': 'warn',
     'ts/consistent-type-definitions': ['off'],
     'unused-imports/no-unused-vars': ['warn'],
+    'antfu/reasonable-newline': 'off',
   },
 });

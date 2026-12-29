@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 
 export interface SiteConfig {
   url: string;
@@ -107,7 +107,7 @@ export interface CopyrightConfig {
   };
 }
 
-const config = yaml.load(fs.readFileSync('src/config.yml', 'utf8')) as {
+const config = load(fs.readFileSync('src/config.yml', 'utf8')) as {
   site: SiteConfig;
   footer: FooterConfig;
   analytics: AnalyticsConfig;

@@ -81,7 +81,7 @@ export default defineConfig({
     // since mermaid/math/lyrics/katex/img-attrs plugins depend on it. MDX inherits this.
     processor: unified({
       // Invalidate Astro's stored Markdown HTML when migrating the render format.
-      remarkPlugins: [[remarkMermaidToHtml, { renderVersion: 1 }], remarkMath, remarkLyricsBlock],
+      remarkPlugins: [[remarkMermaidToHtml, { renderVersion: 2 }], remarkMath, remarkLyricsBlock],
       rehypePlugins: [rehypeKatex, rehypeImgAttrs],
     }),
     syntaxHighlight: false,
