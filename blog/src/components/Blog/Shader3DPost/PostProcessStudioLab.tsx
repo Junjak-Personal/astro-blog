@@ -11,7 +11,15 @@ import {
   POST_PROCESS_FRAGMENT_SHADER,
   POST_PROCESS_VERTEX_SHADER,
 } from './shaders/postProcessShaders';
-import { createSafeWebGLRenderer, useLabVisibility, useReducedMotion } from './useLabVisibility';
+import {
+  createSafeWebGLRenderer,
+  getOptimalWebGLDpr,
+  isMobileOrCoarseDevice,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+  useLabVisibility,
+  useReducedMotion,
+} from './useLabVisibility';
 
 const DEFAULTS = {
   style: 'bayer' as PostProcessStyleId,
@@ -39,9 +47,11 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
   const [aberration, setAberration] = useState(DEFAULTS.aberration);
   const [split, setSplit] = useState(DEFAULTS.split);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [contextEpoch, setContextEpoch] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scheduleRef = useRef<(() => void) | null>(null);
   const visibility = useLabVisibility(stageRef);
 
   const draggingSplitRef = useRef(false);
@@ -70,6 +80,9 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
       reducedMotion,
       isActive: visibility.isActive,
     };
+    if (visibility.isActive) {
+      scheduleRef.current?.();
+    }
   }, [style, displacement, pixelScale, aberration, split, reducedMotion, visibility.isActive]);
 
   useEffect(() => {
@@ -80,11 +93,17 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
     if (!stage || !canvas)
       return;
 
-    const renderer = createSafeWebGLRenderer(canvas, { antialias: true });
-    if (!renderer) {
+    const mobile = isMobileOrCoarseDevice();
+    const createdRenderer = createSafeWebGLRenderer(canvas, {
+      antialias: !mobile,
+      desktopDprCap: 2,
+      mobileDprCap: 1.5,
+    });
+    if (!createdRenderer) {
       setWebglFailed(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = createdRenderer;
 
     // Pass 1: Organic fBM sphere rendered to FBO
     const scene3D = new THREE.Scene();
@@ -92,7 +111,7 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
     const camera3D = new THREE.PerspectiveCamera(40, 16 / 10, 0.1, 30);
     camera3D.position.set(0, 0, 4.25);
 
-    const sphereGeo = new THREE.IcosahedronGeometry(1.36, 36);
+    const sphereGeo = new THREE.IcosahedronGeometry(1.36, mobile ? 24 : 36);
     const sphereMat = new THREE.ShaderMaterial({
       vertexShader: ORGANIC_SPHERE_VERTEX_SHADER,
       fragmentShader: ORGANIC_SPHERE_FRAGMENT_SHADER,
@@ -134,11 +153,26 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
     const postQuad = new THREE.Mesh(postGeo, postMat);
     postScene.add(postQuad);
 
+    let rafId = 0;
+    let running = false;
+    let disposed = false;
+    let lastNow = performance.now();
+    let elapsed = 0;
+    let hasRenderedInitial = false;
+
+    const schedule = () => {
+      if (disposed || running)
+        return;
+      running = true;
+      lastNow = performance.now();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
     const resize = () => {
       const rect = stage.getBoundingClientRect();
       const width = Math.max(1, Math.floor(rect.width));
       const height = Math.max(1, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = getOptimalWebGLDpr(2, 1.5);
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
       const rtW = Math.max(1, Math.floor(width * dpr));
@@ -147,25 +181,29 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
       postMat.uniforms.uResolution.value.set(rtW, rtH);
       camera3D.aspect = width / height;
       camera3D.updateProjectionMatrix();
+      schedule();
     };
-
-    resize();
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(stage);
 
     const onContextLost = (event: Event) => {
       event.preventDefault();
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
+      running = false;
       setWebglFailed(true);
     };
+
+    const onContextRestored = () => {
+      setWebglFailed(false);
+      setContextEpoch((prev) => prev + 1);
+    };
+
     canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
-    let rafId = 0;
-    let lastNow = performance.now();
-    let elapsed = 0;
-    let hasRenderedInitial = false;
-
-    const renderFrame = (now: number) => {
-      rafId = window.requestAnimationFrame(renderFrame);
+    function renderFrame(now: number) {
+      running = false;
+      if (disposed)
+        return;
       const dt = Math.min((now - lastNow) / 1000, 0.05);
       lastNow = now;
 
@@ -201,14 +239,25 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
       renderer.setRenderTarget(null);
       renderer.render(postScene, postCamera);
       hasRenderedInitial = true;
-    };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+      if (current.isActive) {
+        schedule();
+      }
+    }
+
+    scheduleRef.current = schedule;
+    resize();
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduleRef.current = null;
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       sphereGeo.dispose();
       sphereMat.dispose();
       postGeo.dispose();
@@ -216,7 +265,7 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
       renderTarget.dispose();
       renderer.dispose();
     };
-  }, [visibility.hasEntered]);
+  }, [visibility.hasEntered, contextEpoch]);
 
   const styleOptions = useMemo<OptionItem<PostProcessStyleId>[]>(
     () => [
@@ -229,6 +278,11 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
   );
 
   function triggerRippleFromEvent(event: ReactPointerEvent<HTMLDivElement>) {
+    if (draggingSplitRef.current)
+      return;
+    const targetEl = event.target as HTMLElement | null;
+    if (targetEl?.closest('[data-testid="lab-postprocess-split-handle"]'))
+      return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0)
       return;
@@ -237,6 +291,7 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
     const z = Math.sqrt(Math.max(0.05, 1 - nx * nx * 0.5 - ny * ny * 0.5));
     rippleRef.current.origin.set(nx, ny, z).normalize();
     rippleRef.current.age = 0;
+    scheduleRef.current?.();
   }
 
   function updateSplitFromClientX(clientX: number) {
@@ -252,7 +307,8 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
 
   function handleHandlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    safeSetPointerCapture(event.currentTarget, event.pointerId);
     draggingSplitRef.current = true;
   }
 
@@ -264,9 +320,8 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
   }
 
   function handleHandlePointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
+    event.stopPropagation();
+    safeReleasePointerCapture(event.currentTarget, event.pointerId);
     draggingSplitRef.current = false;
   }
 
@@ -290,6 +345,7 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
       reducedMotion={reducedMotion}
       webglFailed={webglFailed}
       onReset={handleReset}
+      stageClassName="shader-lab-stage--pan-y"
       stage={(
         <div
           ref={stageRef}
@@ -329,9 +385,21 @@ export function PostProcessStudioLab({ locale = 'ko' }: LabComponentProps) {
             onPointerMove={handleHandlePointerMove}
             onPointerUp={handleHandlePointerUp}
             onPointerCancel={handleHandlePointerUp}
-            className="shader-lab-split-handle absolute top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border border-white/60 bg-zinc-950/85 text-white shadow-md backdrop-blur-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                setSplit((s) => Math.max(0, Number((s - 0.05).toFixed(2))));
+              }
+              if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                setSplit((s) => Math.min(1, Number((s + 0.05).toFixed(2))));
+              }
+            }}
+            className="shader-lab-split-handle absolute top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 sm:h-9 sm:w-9"
           >
-            <MoveHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-zinc-950/85 text-white shadow-md backdrop-blur-xs">
+              <MoveHorizontal className="h-4 w-4" aria-hidden="true" />
+            </span>
           </button>
         </div>
       )}

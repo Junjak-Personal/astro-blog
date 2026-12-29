@@ -1,4 +1,4 @@
-import { Flame, Play, Square } from 'lucide-react';
+import { Flame, Info, Play, Square } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { cn } from '@/lib/utils';
 import { LabFrame } from './LabFrame';
@@ -42,6 +42,7 @@ export function ScrollChoreographyLab() {
   const cssCardListRef = useRef<(HTMLDivElement | null)[]>([]);
   const jsProgressRef = useRef<HTMLDivElement>(null);
   const cssProgressFallbackRef = useRef<HTMLDivElement>(null);
+  const cssHeroFallbackRef = useRef<HTMLDivElement>(null);
   const jsHeroRef = useRef<HTMLDivElement>(null);
 
   const [jankEnabled, setJankEnabled] = useState(false);
@@ -62,17 +63,23 @@ export function ScrollChoreographyLab() {
     let windowStart = performance.now();
 
     const loop = (now: number) => {
-      frames += 1;
-      if (now - windowStart >= 400) {
-        const fps = Math.min(60, Math.round((frames * 1000) / (now - windowStart)));
-        setJsFps(fps);
+      if (document.visibilityState !== 'hidden') {
+        frames += 1;
+        if (now - windowStart >= 400) {
+          const fps = Math.min(60, Math.round((frames * 1000) / (now - windowStart)));
+          setJsFps(fps);
+          frames = 0;
+          windowStart = now;
+        }
+
+        if (jankRef.current && scrollerRef.current) {
+          // Burn on RAF when jank is active so main-thread cadence drops to ~14fps
+          burnMainThread(58);
+        }
+      }
+      else {
         frames = 0;
         windowStart = now;
-      }
-
-      if (jankRef.current && scrollerRef.current) {
-        // Burn on RAF when jank is active so main-thread cadence drops to ~14fps
-        burnMainThread(58);
       }
 
       rafId = window.requestAnimationFrame(loop);
@@ -123,10 +130,17 @@ export function ScrollChoreographyLab() {
       card.style.transform = `translateY(${ty.toFixed(1)}px) scale(${scale.toFixed(3)})`;
     });
 
-    // Fallback when native CSS Scroll-Driven Animations are unsupported
+    // Fallback when native CSS Scroll-Driven Animations are unsupported (e.g. older iOS Safari / WebKit)
     if (!supportsSda) {
       if (cssProgressFallbackRef.current) {
         cssProgressFallbackRef.current.style.transform = `scaleX(${progress})`;
+      }
+      if (cssHeroFallbackRef.current) {
+        const scale = 1 - progress * 0.16;
+        const ty = -progress * 6;
+        const opacity = 1 - progress * 0.28;
+        cssHeroFallbackRef.current.style.transform = `scale(${scale.toFixed(3)}) translateY(${ty.toFixed(1)}px)`;
+        cssHeroFallbackRef.current.style.opacity = opacity.toFixed(2);
       }
       cssCardListRef.current.forEach((card) => {
         if (!card)
@@ -249,6 +263,24 @@ export function ScrollChoreographyLab() {
           </span>
         </div>
 
+        {!supportsSda && (
+          <div
+            role="status"
+            data-testid="scroll-sda-fallback-notice"
+            className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-200"
+          >
+            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              현재 브라우저는 CSS
+              {' '}
+              <code>animation-timeline: scroll()/view()</code>
+              {' '}
+              를 완전 지원하지 않아(예: 구버전 iOS Safari)
+              좌측 트랙도 점진적 폴백으로 동작합니다. 최신 Chromium·Safari 26+에서 컴포지터 스레드 차이를 직접 확인할 수 있습니다.
+            </span>
+          </div>
+        )}
+
         {/* Single shared scrollport driving BOTH columns simultaneously */}
         <div
           ref={scrollerRef}
@@ -258,14 +290,14 @@ export function ScrollChoreographyLab() {
               setForceMotion(true);
             syncJsTrack();
           }}
-          className="ml-sda-scroller relative h-[320px] w-full overflow-y-auto overscroll-contain rounded-md border border-border bg-muted/20"
+          className="ml-sda-scroller relative h-[280px] w-full overflow-y-auto overscroll-contain rounded-md border border-border bg-muted/20 sm:h-[320px]"
         >
           {/* Sticky dual headers & scroll-linked progress bars */}
           <div className="sticky top-0 z-10 grid grid-cols-2 border-b border-border bg-card/95 backdrop-blur-sm">
             {/* Left: CSS scroll() */}
-            <div className="border-r border-border px-2.5 py-2">
-              <div className="ml-sda-hero flex items-center justify-between gap-1">
-                <span className="truncate font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <div className="min-w-0 border-r border-border px-2 py-2 sm:px-2.5">
+              <div ref={cssHeroFallbackRef} className="ml-sda-hero flex items-center justify-between gap-1">
+                <span className="truncate font-mono text-[10px] font-semibold text-emerald-600 sm:text-[11px] dark:text-emerald-400">
                   CSS scroll() / view()
                 </span>
                 <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
@@ -283,9 +315,9 @@ export function ScrollChoreographyLab() {
             </div>
 
             {/* Right: JS scroll listener */}
-            <div className="px-2.5 py-2">
+            <div className="min-w-0 px-2 py-2 sm:px-2.5">
               <div ref={jsHeroRef} className="flex origin-left items-center justify-between gap-1">
-                <span className="truncate font-mono text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                <span className="truncate font-mono text-[10px] font-semibold text-amber-600 sm:text-[11px] dark:text-amber-400">
                   JS scroll listener
                 </span>
                 <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
@@ -307,41 +339,41 @@ export function ScrollChoreographyLab() {
           {/* Synchronized card decks */}
           <div className="grid grid-cols-2">
             {/* Left column: Pure CSS view() timeline cards */}
-            <div className="space-y-3 border-r border-border p-2.5 pb-12 pt-4">
+            <div className="min-w-0 space-y-2.5 border-r border-border p-2 pb-12 pt-3 sm:space-y-3 sm:p-2.5 sm:pt-4">
               {DECK_CARDS.map((card, idx) => (
                 <div
                   key={`css-${card.id}`}
                   ref={(el) => {
                     cssCardListRef.current[idx] = el;
                   }}
-                  className="ml-sda-card rounded-md border border-emerald-500/35 bg-card p-2.5 shadow-sm"
+                  className="ml-sda-card rounded-md border border-emerald-500/35 bg-card p-2 shadow-sm sm:p-2.5"
                 >
                   <div className="flex items-center justify-between font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
                     <span>{card.tag}</span>
                     <span>CSS</span>
                   </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground">{card.title}</div>
-                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{card.detail}</div>
+                  <div className="mt-1 break-words text-[11px] font-semibold leading-snug text-foreground sm:text-xs">{card.title}</div>
+                  <div className="mt-0.5 break-words font-mono text-[9px] leading-tight text-muted-foreground sm:text-[10px]">{card.detail}</div>
                 </div>
               ))}
             </div>
 
             {/* Right column: JS scroll-driven cards */}
-            <div className="space-y-3 p-2.5 pb-12 pt-4">
+            <div className="min-w-0 space-y-2.5 p-2 pb-12 pt-3 sm:space-y-3 sm:p-2.5 sm:pt-4">
               {DECK_CARDS.map((card, idx) => (
                 <div
                   key={`js-${card.id}`}
                   ref={(el) => {
                     jsCardListRef.current[idx] = el;
                   }}
-                  className="rounded-md border border-amber-500/35 bg-card p-2.5 shadow-sm"
+                  className="rounded-md border border-amber-500/35 bg-card p-2 shadow-sm sm:p-2.5"
                 >
                   <div className="flex items-center justify-between font-mono text-[10px] text-amber-600 dark:text-amber-400">
                     <span>{card.tag}</span>
                     <span>JS</span>
                   </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground">{card.title}</div>
-                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{card.detail}</div>
+                  <div className="mt-1 break-words text-[11px] font-semibold leading-snug text-foreground sm:text-xs">{card.title}</div>
+                  <div className="mt-0.5 break-words font-mono text-[9px] leading-tight text-muted-foreground sm:text-[10px]">{card.detail}</div>
                 </div>
               ))}
             </div>

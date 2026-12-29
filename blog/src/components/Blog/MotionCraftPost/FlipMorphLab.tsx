@@ -146,7 +146,7 @@ export function FlipMorphLab() {
               type="button"
               data-testid="flip-view-island"
               className={cn(
-                'inline-flex h-6 items-center gap-1 rounded px-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-7 touch-manipulation items-center gap-1 rounded px-2 text-xs font-medium transition-colors cursor-pointer sm:h-6',
                 view === 'island' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground hover:text-foreground',
               )}
               onClick={() => {
@@ -161,7 +161,7 @@ export function FlipMorphLab() {
               type="button"
               data-testid="flip-view-cards"
               className={cn(
-                'inline-flex h-6 items-center gap-1 rounded px-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-7 touch-manipulation items-center gap-1 rounded px-2 text-xs font-medium transition-colors cursor-pointer sm:h-6',
                 view === 'cards' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground hover:text-foreground',
               )}
               onClick={() => {
@@ -182,7 +182,7 @@ export function FlipMorphLab() {
                 type="button"
                 data-testid={`flip-speed-${factor}`}
                 className={cn(
-                  'h-6 rounded px-1.5 font-mono text-[11px] transition-colors cursor-pointer',
+                  'h-7 touch-manipulation rounded px-1.5 font-mono text-[11px] transition-colors cursor-pointer sm:h-6',
                   speed === factor ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground hover:text-foreground',
                 )}
                 onClick={() => setSpeed(factor)}
@@ -250,7 +250,7 @@ export function FlipMorphLab() {
         <LayoutGroup id={layoutGroupId}>
           <div
             ref={stageRef}
-            className="ml-grid-stage relative flex min-h-[210px] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20 p-4"
+            className="ml-grid-stage relative flex min-h-[196px] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20 p-3 sm:min-h-[210px] sm:p-4"
           >
             {view === 'island'
               ? (
@@ -261,11 +261,11 @@ export function FlipMorphLab() {
                     data-testid="flip-island-pill"
                     style={{ borderRadius: islandState === 'alert' ? 20 : 999 }}
                     className={cn(
-                      'relative z-10 overflow-hidden bg-zinc-950 text-zinc-50 shadow-xl ring-1 ring-white/15',
+                      'relative z-10 max-w-full overflow-hidden bg-zinc-950 text-zinc-50 shadow-xl ring-1 ring-white/15',
                       islandState === 'idle' && 'px-4 py-2',
                       islandState === 'music' && 'w-[248px] px-3.5 py-2.5',
                       islandState === 'timer' && 'w-[208px] px-3.5 py-2',
-                      islandState === 'alert' && 'w-[292px] max-w-full p-3.5',
+                      islandState === 'alert' && 'w-[292px] p-3.5',
                     )}
                   >
                     <AnimatePresence mode="popLayout" initial={false}>
@@ -460,71 +460,82 @@ export function FlipMorphLab() {
                 )}
 
             {/* FLIP Bounding-Box X-Ray Overlay */}
-            {xray && flipSnap && (
-              <svg
-                data-testid="flip-xray-svg"
-                className="pointer-events-none absolute inset-0 z-20 size-full"
-              >
-                {/* FIRST rect (amber dashed) */}
-                <rect
-                  x={flipSnap.first.left}
-                  y={flipSnap.first.top}
-                  width={flipSnap.first.width}
-                  height={flipSnap.first.height}
-                  rx={6}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 3"
-                  className="text-amber-500"
-                />
-                <text
-                  x={flipSnap.first.left + 4}
-                  y={Math.max(12, flipSnap.first.top - 4)}
-                  fill="currentColor"
-                  fontSize="10"
-                  fontFamily="ui-monospace, SFMono-Regular, monospace"
-                  className="text-amber-600 dark:text-amber-400"
+            {xray && flipSnap && (() => {
+              const firstLabelX = Math.max(4, flipSnap.first.left + 4);
+              const firstLabelY = flipSnap.first.top >= 16 ? flipSnap.first.top - 4 : flipSnap.first.top + 12;
+              const lastLabelX = Math.max(4, flipSnap.last.left + flipSnap.last.width - 30);
+              const overlapTop = Math.abs(firstLabelY - (flipSnap.last.top - 4)) < 12 && Math.abs(firstLabelX - lastLabelX) < 44;
+              const lastLabelY = overlapTop
+                ? flipSnap.last.top + flipSnap.last.height + 12
+                : flipSnap.last.top >= 16
+                  ? flipSnap.last.top - 4
+                  : flipSnap.last.top + 12;
+              return (
+                <svg
+                  data-testid="flip-xray-svg"
+                  className="pointer-events-none absolute inset-0 z-20 size-full"
                 >
-                  FIRST
-                </text>
+                  {/* FIRST rect (amber dashed) */}
+                  <rect
+                    x={flipSnap.first.left}
+                    y={flipSnap.first.top}
+                    width={flipSnap.first.width}
+                    height={flipSnap.first.height}
+                    rx={6}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 3"
+                    className="text-amber-500"
+                  />
+                  <text
+                    x={firstLabelX}
+                    y={firstLabelY}
+                    fill="currentColor"
+                    fontSize="10"
+                    fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    className="text-amber-600 dark:text-amber-400"
+                  >
+                    FIRST
+                  </text>
 
-                {/* LAST rect (emerald solid) */}
-                <rect
-                  x={flipSnap.last.left}
-                  y={flipSnap.last.top}
-                  width={flipSnap.last.width}
-                  height={flipSnap.last.height}
-                  rx={6}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                  className="text-emerald-500"
-                />
-                <text
-                  x={flipSnap.last.left + flipSnap.last.width - 30}
-                  y={Math.max(12, flipSnap.last.top - 4)}
-                  fill="currentColor"
-                  fontSize="10"
-                  fontFamily="ui-monospace, SFMono-Regular, monospace"
-                  className="text-emerald-600 dark:text-emerald-400"
-                >
-                  LAST
-                </text>
+                  {/* LAST rect (emerald solid) */}
+                  <rect
+                    x={flipSnap.last.left}
+                    y={flipSnap.last.top}
+                    width={flipSnap.last.width}
+                    height={flipSnap.last.height}
+                    rx={6}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    className="text-emerald-500"
+                  />
+                  <text
+                    x={lastLabelX}
+                    y={lastLabelY}
+                    fill="currentColor"
+                    fontSize="10"
+                    fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    className="text-emerald-600 dark:text-emerald-400"
+                  >
+                    LAST
+                  </text>
 
-                {/* Center vector */}
-                <line
-                  x1={flipSnap.first.left + flipSnap.first.width / 2}
-                  y1={flipSnap.first.top + flipSnap.first.height / 2}
-                  x2={flipSnap.last.left + flipSnap.last.width / 2}
-                  y2={flipSnap.last.top + flipSnap.last.height / 2}
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                  strokeDasharray="2 2"
-                  className="text-emerald-500/80"
-                />
-              </svg>
-            )}
+                  {/* Center vector */}
+                  <line
+                    x1={flipSnap.first.left + flipSnap.first.width / 2}
+                    y1={flipSnap.first.top + flipSnap.first.height / 2}
+                    x2={flipSnap.last.left + flipSnap.last.width / 2}
+                    y2={flipSnap.last.top + flipSnap.last.height / 2}
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    strokeDasharray="2 2"
+                    className="text-emerald-500/80"
+                  />
+                </svg>
+              );
+            })()}
           </div>
         </LayoutGroup>
       </div>

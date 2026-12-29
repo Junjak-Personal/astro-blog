@@ -93,7 +93,7 @@ export function GestureProjectionLab() {
     const el = stageRef.current;
     if (!el)
       return;
-    const update = () => setStageWidth(Math.max(260, el.clientWidth));
+    const update = () => setStageWidth(Math.max(240, el.clientWidth));
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
@@ -190,7 +190,15 @@ export function GestureProjectionLab() {
 
   // PIP pointer handlers
   const handlePipDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    catch {
+      // Ignore synthetic/iOS capture errors
+    }
+    if (soundRef.current)
+      tactileAudio.unlock();
     pipSpringRef.current.active = false;
     setPipDragging(true);
     setOvershootPx(0);
@@ -241,6 +249,14 @@ export function GestureProjectionLab() {
     const meta = dragMetaRef.current;
     if (!meta || meta.pointerId !== e.pointerId)
       return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    }
+    catch {
+      // Ignore release race
+    }
     dragMetaRef.current = null;
     setPipDragging(false);
     setOvershootPx(0);
@@ -309,7 +325,15 @@ export function GestureProjectionLab() {
 
   // Sheet pointer handlers
   const handleSheetDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    catch {
+      // Ignore synthetic/iOS capture errors
+    }
+    if (soundRef.current)
+      tactileAudio.unlock();
     sheetSpringRef.current.active = false;
     setSheetDragging(true);
     setOvershootPx(0);
@@ -351,6 +375,14 @@ export function GestureProjectionLab() {
     const meta = dragMetaRef.current;
     if (!meta || meta.pointerId !== e.pointerId)
       return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    }
+    catch {
+      // Ignore release race
+    }
     dragMetaRef.current = null;
     setSheetDragging(false);
     setOvershootPx(0);
@@ -457,6 +489,8 @@ export function GestureProjectionLab() {
             onClick={() => {
               const next = !soundEnabled;
               setSoundEnabled(next);
+              if (next)
+                tactileAudio.unlock();
               tactileAudio.play('tick', next);
             }}
           >
@@ -528,7 +562,7 @@ export function GestureProjectionLab() {
         <div
           ref={stageRef}
           style={{ height: STAGE_H }}
-          className="ml-grid-stage relative w-full overflow-hidden rounded-md border border-border bg-muted/20 select-none touch-none"
+          className="ml-grid-stage ml-no-callout relative w-full touch-pan-y overflow-hidden rounded-md border border-border bg-muted/20 select-none"
         >
           {mode === 'pip'
             ? (
@@ -566,7 +600,7 @@ export function GestureProjectionLab() {
                         const py = Math.min(Math.max(projectedPip.y + CARD_H / 2, 16), STAGE_H - 16);
                         const vecX = cx + Math.max(-120, Math.min(120, pipVel.x * 0.12));
                         const vecY = cy + Math.max(-120, Math.min(120, pipVel.y * 0.12));
-                        const hasMotion = Math.hypot(pipVel.x, pipVel.y) > 25;
+                        const hasMotion = Math.hypot(pipVel.x, pipVel.y) > (pipDragging ? 10 : 25);
                         return (
                           <>
                             {hasMotion && (
@@ -633,7 +667,7 @@ export function GestureProjectionLab() {
                       transform: `translate3d(${pipPos.x}px, ${pipPos.y}px, 0) scale(${pipDragging ? 1.04 : 1})`,
                     }}
                     className={cn(
-                      'absolute left-0 top-0 flex cursor-grab flex-col justify-between rounded-lg border bg-card/95 p-2 shadow-md active:cursor-grabbing',
+                      'ml-no-callout absolute left-0 top-0 flex cursor-grab touch-none flex-col justify-between rounded-lg border bg-card/95 p-2 shadow-md active:cursor-grabbing',
                       pipDragging ? 'border-emerald-500 shadow-lg' : 'border-border',
                     )}
                   >
@@ -712,7 +746,7 @@ export function GestureProjectionLab() {
                       height: STAGE_H + 80,
                     }}
                     className={cn(
-                      'absolute inset-x-4 top-0 cursor-grab rounded-t-xl border bg-card p-3 shadow-lg active:cursor-grabbing',
+                      'ml-no-callout absolute inset-x-4 top-0 cursor-grab touch-none rounded-t-xl border bg-card p-3 shadow-lg active:cursor-grabbing',
                       sheetDragging ? 'border-emerald-500' : 'border-border',
                     )}
                   >

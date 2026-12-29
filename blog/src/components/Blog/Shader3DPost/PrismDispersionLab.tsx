@@ -12,6 +12,10 @@ import {
 } from './shaders/prismShaders';
 import {
   createSafeWebGLRenderer,
+  getOptimalWebGLDpr,
+  isMobileOrCoarseDevice,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
   useLabVisibility,
   useReducedMotion,
   useSiteTheme,
@@ -77,7 +81,7 @@ function createTwistedRibbonGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
-function buildPrismGeometry(id: PrismGeometryId): THREE.BufferGeometry {
+function buildPrismGeometry(id: PrismGeometryId, mobile = false): THREE.BufferGeometry {
   if (id === 'crystal') {
     const base = new THREE.IcosahedronGeometry(1.3, 1);
     const faceted = base.toNonIndexed();
@@ -88,7 +92,7 @@ function buildPrismGeometry(id: PrismGeometryId): THREE.BufferGeometry {
   if (id === 'ribbon') {
     return createTwistedRibbonGeometry();
   }
-  return new THREE.TorusKnotGeometry(0.88, 0.31, 180, 32);
+  return new THREE.TorusKnotGeometry(0.88, 0.31, mobile ? 120 : 180, mobile ? 24 : 32);
 }
 
 const DEBUG_VIEW_INDEX: Record<PrismDebugView, number> = {
@@ -109,9 +113,11 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
   const [dispersion, setDispersion] = useState(DEFAULTS.dispersion);
   const [fresnel, setFresnel] = useState(DEFAULTS.fresnel);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [contextEpoch, setContextEpoch] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scheduleRef = useRef<(() => void) | null>(null);
   const visibility = useLabVisibility(stageRef);
 
   const paramsRef = useRef({
@@ -148,6 +154,9 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
       theme,
       isActive: visibility.isActive,
     };
+    if (visibility.isActive) {
+      scheduleRef.current?.();
+    }
   }, [geometryId, debugView, ior, dispersion, fresnel, reducedMotion, theme, visibility.isActive]);
 
   // Swap procedural geometry cleanly without recreating the WebGL context
@@ -156,8 +165,9 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
     if (!mesh)
       return;
     const prev = mesh.geometry;
-    mesh.geometry = buildPrismGeometry(geometryId);
+    mesh.geometry = buildPrismGeometry(geometryId, isMobileOrCoarseDevice());
     prev.dispose();
+    scheduleRef.current?.();
   }, [geometryId]);
 
   useEffect(() => {
@@ -168,11 +178,16 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
     if (!stage || !canvas)
       return;
 
-    const renderer = createSafeWebGLRenderer(canvas, { antialias: true });
-    if (!renderer) {
+    const createdRenderer = createSafeWebGLRenderer(canvas, {
+      antialias: !isMobileOrCoarseDevice(),
+      desktopDprCap: 2,
+      mobileDprCap: 1.5,
+    });
+    if (!createdRenderer) {
       setWebglFailed(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = createdRenderer;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(40, 16 / 10, 0.1, 50);
@@ -200,7 +215,7 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
     backdropMesh.position.z = -3.4;
     scene.add(backdropMesh);
 
-    const glassGeo = buildPrismGeometry(paramsRef.current.geometryId);
+    const glassGeo = buildPrismGeometry(paramsRef.current.geometryId, isMobileOrCoarseDevice());
     const glassMat = new THREE.ShaderMaterial({
       vertexShader: PRISM_GLASS_VERTEX_SHADER,
       fragmentShader: PRISM_GLASS_FRAGMENT_SHADER,
@@ -218,36 +233,55 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
     scene.add(glassMesh);
     meshRef.current = glassMesh;
 
+    let rafId = 0;
+    let running = false;
+    let disposed = false;
+    let lastNow = performance.now();
+    let elapsed = 0;
+    let hasRenderedInitial = false;
+
+    const schedule = () => {
+      if (disposed || running)
+        return;
+      running = true;
+      lastNow = performance.now();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
     const resize = () => {
       const rect = stage.getBoundingClientRect();
       const width = Math.max(1, Math.floor(rect.width));
       const height = Math.max(1, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = getOptimalWebGLDpr(2, 1.5);
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
       backbuffer.setSize(Math.max(1, Math.floor(width * dpr)), Math.max(1, Math.floor(height * dpr)));
       glassMat.uniforms.uResolution.value.set(width * dpr, height * dpr);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      schedule();
     };
-
-    resize();
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(stage);
 
     const onContextLost = (event: Event) => {
       event.preventDefault();
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
+      running = false;
       setWebglFailed(true);
     };
+
+    const onContextRestored = () => {
+      setWebglFailed(false);
+      setContextEpoch((prev) => prev + 1);
+    };
+
     canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
-    let rafId = 0;
-    let lastNow = performance.now();
-    let elapsed = 0;
-    let hasRenderedInitial = false;
-
-    const renderFrame = (now: number) => {
-      rafId = window.requestAnimationFrame(renderFrame);
+    function renderFrame(now: number) {
+      running = false;
+      if (disposed)
+        return;
       const dt = Math.min((now - lastNow) / 1000, 0.05);
       lastNow = now;
 
@@ -289,14 +323,25 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
       hasRenderedInitial = true;
-    };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+      if (current.isActive) {
+        schedule();
+      }
+    }
+
+    scheduleRef.current = schedule;
+    resize();
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduleRef.current = null;
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       meshRef.current = null;
       glassMesh.geometry.dispose();
       backdropGeo.dispose();
@@ -305,7 +350,7 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
       backbuffer.dispose();
       renderer.dispose();
     };
-  }, [visibility.hasEntered]);
+  }, [visibility.hasEntered, contextEpoch]);
 
   const geometryOptions = useMemo<OptionItem<PrismGeometryId>[]>(
     () => [
@@ -326,12 +371,13 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
   );
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    event.currentTarget.setPointerCapture(event.pointerId);
+    safeSetPointerCapture(event.currentTarget, event.pointerId);
     dragRef.current.dragging = true;
     dragRef.current.lastX = event.clientX;
     dragRef.current.lastY = event.clientY;
     dragRef.current.velX = 0;
     dragRef.current.velY = 0;
+    scheduleRef.current?.();
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -345,12 +391,11 @@ export function PrismDispersionLab({ locale = 'ko' }: LabComponentProps) {
     dragRef.current.rotX = Math.max(-1.4, Math.min(1.4, dragRef.current.rotX + dy * 0.009));
     dragRef.current.velY = dx * 0.0025;
     dragRef.current.velX = dy * 0.0025;
+    scheduleRef.current?.();
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
+    safeReleasePointerCapture(event.currentTarget, event.pointerId);
     dragRef.current.dragging = false;
   }
 

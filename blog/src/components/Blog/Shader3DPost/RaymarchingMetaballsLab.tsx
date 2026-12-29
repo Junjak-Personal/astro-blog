@@ -7,12 +7,21 @@ import { cn } from '@/lib/utils';
 import { SHADER_LABS_COPY } from './i18n';
 import { LabFrame, LabSegmented, LabSlider } from './LabFrame';
 import { RAYMARCH_FRAGMENT_SHADER, RAYMARCH_VERTEX_SHADER } from './shaders/raymarchShaders';
-import { createSafeWebGLRenderer, useLabVisibility, useReducedMotion } from './useLabVisibility';
+import {
+  createSafeWebGLRenderer,
+  getOptimalWebGLDpr,
+  isMobileOrCoarseDevice,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+  useLabVisibility,
+  useReducedMotion,
+} from './useLabVisibility';
 
 const DEFAULTS = {
   debugMode: 'iridescent' as RaymarchDebugMode,
   smoothK: 0.56,
   maxSteps: 64,
+  mobileMaxSteps: 40,
   iridescence: 1.35,
   pointerAttract: true,
 };
@@ -35,10 +44,20 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
   const [iridescence, setIridescence] = useState(DEFAULTS.iridescence);
   const [pointerAttract, setPointerAttract] = useState(DEFAULTS.pointerAttract);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [contextEpoch, setContextEpoch] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scheduleRef = useRef<(() => void) | null>(null);
+  const userAdjustedStepsRef = useRef(false);
   const visibility = useLabVisibility(stageRef);
+
+  // Use a mobile-friendly raymarching step budget initially on coarse/narrow viewports (user can still raise via slider)
+  useEffect(() => {
+    if (!userAdjustedStepsRef.current && isMobileOrCoarseDevice()) {
+      setMaxSteps(DEFAULTS.mobileMaxSteps);
+    }
+  }, []);
 
   const pointerRef = useRef({
     targetX: 0,
@@ -69,6 +88,9 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
       reducedMotion,
       isActive: visibility.isActive,
     };
+    if (visibility.isActive) {
+      scheduleRef.current?.();
+    }
   }, [debugMode, smoothK, maxSteps, iridescence, pointerAttract, reducedMotion, visibility.isActive]);
 
   useEffect(() => {
@@ -79,11 +101,16 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
     if (!stage || !canvas)
       return;
 
-    const renderer = createSafeWebGLRenderer(canvas, { antialias: false });
-    if (!renderer) {
+    const createdRenderer = createSafeWebGLRenderer(canvas, {
+      antialias: false,
+      desktopDprCap: 1.5,
+      mobileDprCap: 1.25,
+    });
+    if (!createdRenderer) {
       setWebglFailed(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = createdRenderer;
 
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -109,34 +136,53 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
     const quad = new THREE.Mesh(geometry, material);
     scene.add(quad);
 
-    const resize = () => {
-      const rect = stage.getBoundingClientRect();
-      const width = Math.max(1, Math.floor(rect.width));
-      const height = Math.max(1, Math.floor(rect.height));
-      // Cap raymarch internal DPR to 1.5 for silky 60fps across retina displays
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(width, height, false);
-      material.uniforms.uResolution.value.set(width * dpr, height * dpr);
-    };
-
-    resize();
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(stage);
-
-    const onContextLost = (event: Event) => {
-      event.preventDefault();
-      setWebglFailed(true);
-    };
-    canvas.addEventListener('webglcontextlost', onContextLost);
-
     let rafId = 0;
+    let running = false;
+    let disposed = false;
     let lastNow = performance.now();
     let elapsed = 2.2;
     let hasRenderedInitial = false;
 
-    const renderFrame = (now: number) => {
+    const schedule = () => {
+      if (disposed || running)
+        return;
+      running = true;
+      lastNow = performance.now();
       rafId = window.requestAnimationFrame(renderFrame);
+    };
+
+    const resize = () => {
+      const rect = stage.getBoundingClientRect();
+      const width = Math.max(1, Math.floor(rect.width));
+      const height = Math.max(1, Math.floor(rect.height));
+      // Cap raymarch internal DPR (1.5 desktop / 1.25 mobile) for smooth 60fps across retina displays
+      const dpr = getOptimalWebGLDpr(1.5, 1.25);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(width, height, false);
+      material.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      schedule();
+    };
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
+      running = false;
+      setWebglFailed(true);
+    };
+
+    const onContextRestored = () => {
+      setWebglFailed(false);
+      setContextEpoch((prev) => prev + 1);
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+
+    function renderFrame(now: number) {
+      running = false;
+      if (disposed)
+        return;
       const dt = Math.min((now - lastNow) / 1000, 0.05);
       lastNow = now;
 
@@ -164,19 +210,30 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
 
       renderer.render(scene, camera);
       hasRenderedInitial = true;
-    };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+      if (current.isActive) {
+        schedule();
+      }
+    }
+
+    scheduleRef.current = schedule;
+    resize();
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduleRef.current = null;
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       geometry.dispose();
       material.dispose();
       renderer.dispose();
     };
-  }, [visibility.hasEntered]);
+  }, [visibility.hasEntered, contextEpoch]);
 
   const debugOptions = useMemo<OptionItem<RaymarchDebugMode>[]>(
     () => [
@@ -197,6 +254,21 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
     pointerRef.current.targetX = nx;
     pointerRef.current.targetY = ny;
     pointerRef.current.hovering = true;
+    scheduleRef.current?.();
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse') {
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
+    }
+    updatePointer(event);
+  }
+
+  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse') {
+      safeReleasePointerCapture(event.currentTarget, event.pointerId);
+      pointerRef.current.hovering = false;
+    }
   }
 
   function handlePointerLeave() {
@@ -204,9 +276,10 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
   }
 
   function handleReset() {
+    userAdjustedStepsRef.current = false;
     setDebugMode(DEFAULTS.debugMode);
     setSmoothK(DEFAULTS.smoothK);
-    setMaxSteps(DEFAULTS.maxSteps);
+    setMaxSteps(isMobileOrCoarseDevice() ? DEFAULTS.mobileMaxSteps : DEFAULTS.maxSteps);
     setIridescence(DEFAULTS.iridescence);
     setPointerAttract(DEFAULTS.pointerAttract);
   }
@@ -225,7 +298,9 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
         <div
           ref={stageRef}
           onPointerMove={updatePointer}
-          onPointerDown={updatePointer}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           onPointerLeave={handlePointerLeave}
           className="h-full w-full cursor-crosshair"
         >
@@ -287,7 +362,10 @@ export function RaymarchingMetaballsLab({ locale = 'ko' }: LabComponentProps) {
               step={1}
               displayValue={`${maxSteps}`}
               testId="lab-raymarch-steps"
-              onChange={setMaxSteps}
+              onChange={(next) => {
+                userAdjustedStepsRef.current = true;
+                setMaxSteps(next);
+              }}
             />
             <LabSlider
               id={`${controlId}-irid`}

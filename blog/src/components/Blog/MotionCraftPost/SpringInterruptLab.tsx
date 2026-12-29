@@ -378,9 +378,17 @@ export function SpringInterruptLab() {
       rafId = window.requestAnimationFrame(tick);
     };
 
+    const resizeObserver = typeof ResizeObserver !== 'undefined' && canvasRef.current
+      ? new ResizeObserver(() => drawGraph())
+      : null;
+    if (resizeObserver && canvasRef.current) {
+      resizeObserver.observe(canvasRef.current);
+    }
+
     rafId = window.requestAnimationFrame(tick);
     return () => {
       window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       observer.disconnect();
     };
   }, []);
@@ -467,15 +475,15 @@ export function SpringInterruptLab() {
       {/* Interactive comparison tracks */}
       <div className="space-y-3 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span>트랙 아무 곳이나 클릭하거나 Rapid Interrupt로 이동 중 방향을 전환해 보세요.</span>
-          <div className="flex items-center gap-1">
+          <span>트랙 아무 곳이나 탭/클릭하거나 Rapid Interrupt로 이동 중 방향을 전환해 보세요.</span>
+          <div className="flex flex-wrap items-center gap-1">
             {(Object.keys(SPRING_PRESETS) as DampingRegime[]).map((presetKey) => (
               <button
                 key={presetKey}
                 type="button"
                 data-testid={`spring-preset-${presetKey}`}
                 className={cn(
-                  'h-6 rounded border px-2 font-mono text-[11px] transition-colors cursor-pointer',
+                  'h-7 touch-manipulation rounded border px-2 font-mono text-[11px] transition-colors cursor-pointer sm:h-6',
                   regime === presetKey
                     ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     : 'border-border bg-background text-muted-foreground hover:text-foreground',
@@ -490,9 +498,9 @@ export function SpringInterruptLab() {
 
         {/* Track 1: CSS Easing */}
         <div className="space-y-1">
-          <div className="flex items-center justify-between font-mono text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-[11px]">
             <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
-              <span className="inline-block size-2 rounded-full bg-amber-500" />
+              <span className="inline-block size-2 shrink-0 rounded-full bg-amber-500" />
               cubic-bezier(0.22, 1, 0.36, 1) · 520ms
             </span>
             <span className="text-muted-foreground">
@@ -506,6 +514,7 @@ export function SpringInterruptLab() {
             aria-valuemin={6}
             aria-valuemax={94}
             aria-valuenow={Math.round(target * 100)}
+            data-testid="spring-track-easing"
             onPointerDown={handleTrackPointerDown}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight')
@@ -513,7 +522,7 @@ export function SpringInterruptLab() {
               if (e.key === 'ArrowLeft')
                 setNewTarget(targetRef.current - 0.12, true);
             }}
-            className="ml-grid-stage relative h-11 w-full cursor-crosshair overflow-hidden rounded-md border border-border bg-muted/20 select-none"
+            className="ml-grid-stage ml-no-callout relative h-11 w-full cursor-crosshair touch-manipulation overflow-hidden rounded-md border border-border bg-muted/20 select-none"
           >
             <div className="pointer-events-none absolute inset-x-3 top-1/2 h-px -translate-y-1/2 bg-border" />
             <div
@@ -531,9 +540,9 @@ export function SpringInterruptLab() {
 
         {/* Track 2: Interruptible Spring */}
         <div className="space-y-1">
-          <div className="flex items-center justify-between font-mono text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-[11px]">
             <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-              <span className="inline-block size-2 rounded-full bg-emerald-500" />
+              <span className="inline-block size-2 shrink-0 rounded-full bg-emerald-500" />
               Interruptible Spring · F = −kx − cv
             </span>
             <span className="flex items-center gap-1 text-muted-foreground">
@@ -548,6 +557,7 @@ export function SpringInterruptLab() {
             aria-valuemin={6}
             aria-valuemax={94}
             aria-valuenow={Math.round(target * 100)}
+            data-testid="spring-track-spring"
             onPointerDown={handleTrackPointerDown}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight')
@@ -555,7 +565,7 @@ export function SpringInterruptLab() {
               if (e.key === 'ArrowLeft')
                 setNewTarget(targetRef.current - 0.12, true);
             }}
-            className="ml-grid-stage relative h-11 w-full cursor-crosshair overflow-hidden rounded-md border border-border bg-muted/20 select-none"
+            className="ml-grid-stage ml-no-callout relative h-11 w-full cursor-crosshair touch-manipulation overflow-hidden rounded-md border border-border bg-muted/20 select-none"
           >
             <div className="pointer-events-none absolute inset-x-3 top-1/2 h-px -translate-y-1/2 bg-border" />
             <div
