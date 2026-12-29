@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#09090b" />
+      <stop offset="100%" stop-color="#18181b" />
+    </linearGradient>
+    <radialGradient id="orbA" cx="0.28" cy="0.34" r="0.48">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85" />
+      <stop offset="55%" stop-color="#6366f1" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="orbB" cx="0.72" cy="0.68" r="0.48">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.8" />
+      <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glassFill" x1="210" y1="145" x2="590" y2="305" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28" />
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="glassStroke" x1="210" y1="145" x2="590" y2="305" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#fda4af" stop-opacity="0.7" />
+    </linearGradient>
+    <clipPath id="lensClip">
+      <rect x="210" y="145" width="380" height="160" rx="80" />
+    </clipPath>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)" />
+  <rect width="800" height="450" fill="url(#orbA)" />
+  <rect width="800" height="450" fill="url(#orbB)" />
+
+  <!-- Straight optical grid lines -->
+  <g stroke="#ffffff" stroke-opacity="0.14" stroke-width="1">
+    <path d="M0 75H800M0 150H800M0 225H800M0 300H800M0 375H800" />
+    <path d="M100 0V450M200 0V450M300 0V450M400 0V450M500 0V450M600 0V450M700 0V450" />
+  </g>
+
+  <!-- Refracted interior curves clipped to the liquid glass pill -->
+  <g clip-path="url(#lensClip)">
+    <g stroke="#38bdf8" stroke-opacity="0.55" stroke-width="2">
+      <path d="M190 185C280 155 520 155 610 185" />
+      <path d="M190 225C280 218 520 218 610 225" />
+      <path d="M190 265C280 295 520 295 610 265" />
+    </g>
+    <g stroke="#fb7185" stroke-opacity="0.5" stroke-width="1.5">
+      <path d="M190 189C280 159 520 159 610 189" />
+      <path d="M190 269C280 299 520 299 610 269" />
+    </g>
+    <rect x="210" y="145" width="380" height="160" rx="80" fill="url(#glassFill)" />
+  </g>
+
+  <!-- Specular rim light -->
+  <rect x="210" y="145" width="380" height="160" rx="80" stroke="url(#glassStroke)" stroke-width="2.5" />
+  <path d="M262 154H538" stroke="#ffffff" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round" />
+
+  <text x="400" y="234" text-anchor="middle" fill="#ffffff" fill-opacity="0.92" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="600" letter-spacing="4">LIQUID GLASS</text>
+</svg>

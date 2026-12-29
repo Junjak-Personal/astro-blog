@@ -1,0 +1,16 @@
+---
+title: Liquid Glass 굴절 시뮬레이터
+duration: 2026-12-30 ~ 진행 중
+techStacks: ['typescript', 'react', 'tailwindcss', 'astro']
+thumbnail: /images/playground/liquid-glass-thumb.svg
+description: Canvas 2D 법선·변위 맵과 SVG feDisplacementMap으로 실시간 광학 굴절을 구현한 Liquid Glass 시뮬레이터입니다.
+---
+
+import { LiquidGlassSimulator } from '@/components/Playground/LiquidGlass';
+
+<div class="mb-4 space-y-1">
+  <h1 class="!m-0 !text-2xl !leading-tight font-bold tracking-tight sm:!text-3xl">Liquid Glass 굴절 시뮬레이터</h1>
+  <p class="!m-0 !text-sm text-muted-foreground">오프스크린 Canvas 변위 맵과 SVG <code>feDisplacementMap</code>으로 유리 렌즈 굴절과 색수차를 시뮬레이션합니다.</p>
+</div>
+
+<LiquidGlassSimulator client:load />
