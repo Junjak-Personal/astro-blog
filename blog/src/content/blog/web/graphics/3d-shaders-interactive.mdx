@@ -1,0 +1,291 @@
+---
+title: '빛과 역장을 코드로 조각하기: Three.js 셰이더로 만드는 분산 프리즘 유리, Raymarching SDF 메타볼, Curl Noise 포스필드'
+category: Web
+thumbnail: /images/blog/3d-shaders-interactive-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['three.js', 'webgl', 'glsl', 'shader', 'raymarching', 'creative-coding']
+description: 외부 3D 에셋이나 HDRI 없이 순수 GLSL 셰이더와 Three.js만으로 구현하는 4가지 실시간 3D 그래픽스 기법 — FBO 색분산 굴절, Raymarching SDF 리퀴드 메탈, Curl Noise 14,000 파티클, 멀티패스 포스트프로세싱.
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import {
+  CurlNoiseFieldLab,
+  PostProcessStudioLab,
+  PrismDispersionLab,
+  RaymarchingMetaballsLab,
+} from '@/components/Blog/Shader3DPost';
+
+<TableOfContents>
+- 들어가며
+- 스넬의 법칙과 분산 프리즘 유리
+  - 광학 원리와 수식
+  - FBO 멀티패스 파이프라인
+  - 실시간 프리즘 랩
+  - 핵심 GLSL과 최적화 포인트
+- 폴리곤 0개의 3D: Raymarching과 Smooth-Min SDF
+  - 거리장 함수와 Smooth-Min
+  - 레이마칭 루프와 박막 간섭
+  - 실시간 레이마칭 랩
+  - 핵심 GLSL과 최적화 포인트
+- Curl Noise 포스필드와 14,000 GPU 파티클
+  - 발산이 0인 비압축성 유체장
+  - 실시간 포스필드 랩
+  - 핵심 구현과 최적화 포인트
+- 같은 3D 씬, 다른 질감: 커스텀 포스트프로세싱
+  - fBM 버텍스 변위와 스크린 스페이스 패스
+  - 실시간 포스트프로세싱 스튜디오
+  - 핵심 GLSL과 최적화 포인트
+- 한 페이지에서 WebGL 컨텍스트 4개를 안전하게 다루기
+</TableOfContents>
+
+## 들어가며
+
+웹 브라우저 위에서 3D 그래픽스를 구현할 때 가장 먼저 떠올리는 방식은 외부에서 만든 GLB 모델과 HDRI 환경 맵을 불러와 표준 PBR 머티리얼(`MeshPhysicalMaterial`)에 입히는 흐름이다. 실무 제품 쇼케이스에는 효율적이지만, 수 메가바이트에 달하는 에셋 전송 비용이 생기고 광학 효과나 표면 질감을 프레임 단위로 세밀하게 제어하기 어렵다.
+
+반면 프래그먼트 셰이더와 버텍스 셰이더, 그리고 오프스크린 렌더 타겟(FBO)을 직접 다루면 외부 에셋이 단 하나도 없는 상태에서도 굴절·분산·유체·후처리 파이프라인을 수 킬로바이트의 수학식으로 만들어낼 수 있다. 이 글에서는 현대 크리에이티브 코딩에서 자주 쓰이는 네 가지 기법을 원리부터 수식, 실시간 인터랙티브 랩, GLSL 핵심 구현 순서로 정리한다.
+
+모든 데모는 프로시저럴 지오메트리와 커스텀 셰이더만으로 구성했으며, 페이지 내 각 랩은 직접 드래그하거나 파라미터를 바꾸며 광학·수학적 변화를 즉시 확인할 수 있다.
+
+---
+
+## 스넬의 법칙과 분산 프리즘 유리
+
+### 광학 원리와 수식
+
+유리나 크리스탈이 단순한 반투명 재질과 다르게 보이는 이유는 두 가지다. 첫째, 빛이 공기와 유리의 경계면을 지날 때 매질의 굴절률(IOR, Index of Refraction) 차이로 진행 방향이 꺾인다. 둘째, 실제 유리에서는 파장이 짧은 푸른 빛이 파장이 긴 붉은 빛보다 더 크게 굴절되므로 경계면 가장자리에 무지개빛 **색분산(Chromatic Dispersion)** 이 나타난다.
+
+입사각 $\theta_1$ 과 굴절각 $\theta_2$, 두 매질의 굴절률 $n_1, n_2$ 사이의 관계는 **스넬의 법칙(Snell's Law)** 으로 정의된다.
+
+$$
+n_1 \sin\theta_1 = n_2 \sin\theta_2, \qquad \eta = \frac{n_1}{n_2}
+$$
+
+GLSL의 내장 함수 `refract(I, N, eta)` 는 단위 입사 벡터 $\mathbf{I}$, 표면 법선 $\mathbf{N}$, 상대 굴절률 $\eta$ 를 받아 굴절 벡터를 계산한다. 여기에 파장대별 굴절률 오프셋 $\Delta n$ 을 주어 Red·Yellow·Green·Cyan·Blue·Violet 채널을 서로 다른 $\eta$ 로 샘플링하면 프리즘 분산이 만들어진다.
+
+여기에 시선과 표면이 이루는 각도가 얕아질수록(가장자리로 갈수록) 굴절보다 반사가 지배적이 되는 현상을 **슐릭 프레넬 근사(Schlick's Fresnel Approximation)** 로 결합한다.
+
+$$
+F_0 = \left(\frac{n - 1}{n + 1}\right)^2, \qquad F(\theta) = F_0 + (1 - F_0)(1 - \cos\theta)^5
+$$
+
+일반 크라운 유리($n \approx 1.52$)는 정면($\cos\theta = 1$)에서 약 $4.2\%$ 만 반사하고 대부분을 투과시키지만, 시선이 표면을 스치는 가장자리($\cos\theta \to 0$)에서는 반사율이 $100\%$ 에 수렴하며 뚜렷한 림 하이라이트를 형성한다.
+
+### FBO 멀티패스 파이프라인
+
+단일 렌더 패스에서는 유리 오브젝트가 자기 뒤에 놓인 배경 픽셀을 읽을 수 없다. 따라서 먼저 유리 메시를 숨긴 채 배경 스튜디오만 오프스크린 `WebGLRenderTarget` 에 기록한 뒤, 두 번째 패스에서 유리 메시를 그리며 해당 텍스처를 굴절 벡터만큼 오프셋해 샘플링한다.
+
+```mermaid
+flowchart LR
+  A["Pass 1: Backdrop Studio<br/>(Hide Glass Mesh)"] --> B["WebGLRenderTarget<br/>(uBackbuffer Texture)"]
+  B --> C["Pass 2: Glass Shader<br/>6-Band Snell Refract + Fresnel"]
+  D["Procedural Geometry<br/>(TorusKnot / Crystal / Ribbon)"] --> C
+  C --> E["Screen Framebuffer"]
+```
+
+### 실시간 프리즘 랩
+
+오브젝트를 드래그해 회전시키고 IOR·분산·Fresnel 강도를 조절해 보자. **Normals** 와 **Fresnel** 디버그 뷰로 전환하면 곡률에 따라 굴절 벡터와 반사 가중치가 어떻게 분포하는지 바로 확인할 수 있다.
+
+<PrismDispersionLab locale="ko" client:visible />
+
+### 핵심 GLSL과 최적화 포인트
+
+RGB 3채널만 샘플링하면 분산 값이 커질 때 빨강·초록·파랑 고스트가 계단처럼 분리되어 보인다. 6개 스펙트럼 대역(R, Y, G, C, B, V)을 샘플링한 뒤 화이트 밸런스가 유지되도록 가중 합산하면 훨씬 자연스러운 연속 스펙트럼이 나온다.
+
+```glsl title="prismFragment.glsl"
+vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+float refrStrength = 0.24 * (uIor - 1.0) / 1.3;
+
+vec3 rR = refract(-VV, VN, 1.0 / max(1.01, uIor - uDispersion * 1.15));
+vec3 rY = refract(-VV, VN, 1.0 / max(1.01, uIor - uDispersion * 0.55));
+vec3 rG = refract(-VV, VN, 1.0 / max(1.01, uIor));
+vec3 rC = refract(-VV, VN, 1.0 / max(1.01, uIor + uDispersion * 0.55));
+vec3 rB = refract(-VV, VN, 1.0 / max(1.01, uIor + uDispersion * 1.05));
+vec3 rV = refract(-VV, VN, 1.0 / max(1.01, uIor + uDispersion * 1.55));
+
+vec3 cR = texture2D(uBackbuffer, clamp(screenUv + rR.xy * refrStrength, 0.002, 0.998)).rgb;
+vec3 cY = texture2D(uBackbuffer, clamp(screenUv + rY.xy * refrStrength, 0.002, 0.998)).rgb;
+vec3 cG = texture2D(uBackbuffer, clamp(screenUv + rG.xy * refrStrength, 0.002, 0.998)).rgb;
+vec3 cC = texture2D(uBackbuffer, clamp(screenUv + rC.xy * refrStrength, 0.002, 0.998)).rgb;
+vec3 cB = texture2D(uBackbuffer, clamp(screenUv + rB.xy * refrStrength, 0.002, 0.998)).rgb;
+vec3 cV = texture2D(uBackbuffer, clamp(screenUv + rV.xy * refrStrength, 0.002, 0.998)).rgb;
+
+vec3 refracted = vec3(
+  cR.r * 0.55 + cY.r * 0.30 + cV.r * 0.15,
+  cY.g * 0.22 + cG.g * 0.56 + cC.g * 0.22,
+  cC.b * 0.20 + cB.b * 0.55 + cV.b * 0.25
+);
+```
+
+- **렌더 타겟 포맷 선택**: 백버퍼 패스에 `HalfFloatType` 대신 `UnsignedByteType` 을 쓰면 모바일 Safari나 소프트웨어 WebGL 환경에서도 부동소수점 텍스처 확장 호환성 문제 없이 안정적으로 동작한다.
+- **지오메트리 교체 시 메모리 관리**: `TorusKnot` → `Crystal` → `Twisted Ribbon` 전환 시 WebGL 컨텍스트를 재생성하지 않고 `mesh.geometry` 만 교체한 뒤 이전 지오메트리의 `dispose()` 를 즉시 호출한다.
+
+---
+
+## 폴리곤 0개의 3D: Raymarching과 Smooth-Min SDF
+
+### 거리장 함수와 Smooth-Min
+
+삼각형 메시 없이도 3D 형태를 그릴 수 있다. 화면을 가득 채우는 사각형(Quad) 단 한 장 위에서 각 픽셀마다 카메라에서 광선 $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ 를 쏘고, 현재 위치에서 가장 가까운 표면까지의 부호 있는 거리(Signed Distance Function, SDF)만큼 안전하게 전진하는 **스피어 트레이싱(Sphere Tracing / Raymarching)** 기법이다.
+
+가장 단순한 반지름 $r$ 의 구 SDF는 $f_{\text{sphere}}(\mathbf{p}) = \|\mathbf{p}\| - r$ 이다. 두 물체를 합치는 합집합은 $\min(a, b)$ 로 표현되지만 경계가 날카롭게 접힌다. 여기에 다항식 기반 **Smooth Minimum (`smin`)** 을 적용하면 두 거리장이 액체 금속처럼 매끄럽게 융합된다.
+
+$$
+h = \operatorname{clamp}\!\left(\frac{1}{2} + \frac{b - a}{2k},\; 0,\; 1\right), \qquad \operatorname{smin}(a, b, k) = \operatorname{mix}(b, a, h) - k\,h(1 - h)
+$$
+
+블렌드 계수 $k$ 가 커질수록 두 구가 멀리 떨어져 있을 때부터 표면 장력처럼 이어지며, $a = b$ 인 지점에서는 정확히 $k / 4$ 만큼 바깥으로 부풀어 오른다.
+
+### 레이마칭 루프와 박막 간섭
+
+광선이 표면에 닿으면($d < \varepsilon$) 폴리곤 법선이 존재하지 않으므로 거리장의 기울기(Gradient)를 수치 미분으로 구해 법선을 복원한다. 6번 샘플링하는 중앙 차분 대신 정사면체 꼭짓점 4방향만 평가하는 **Tetrahedron 기법**을 쓰면 SDF 호출 횟수를 $33\%$ 줄일 수 있다.
+
+$$
+\mathbf{N}(\mathbf{p}) = \operatorname{normalize}\!\left(\sum_{i=1}^{4} \mathbf{e}_i \, f(\mathbf{p} + \varepsilon \mathbf{e}_i)\right)
+$$
+
+표면 셰이딩에는 비눗방울이나 열처리 티타늄에서 볼 수 있는 **박막 간섭(Thin-Film Iridescence)** 을 적용했다. 두께 $d$ , 굴절률 $n_f$ 인 얇은 막을 통과하는 광로차 $\Delta = 2 n_f d \cos\theta$ 를 RGB 파장 $(650, 532, 460)\,\text{nm}$ 에 대입해 코사인 간섭 패턴을 얻는다.
+
+```mermaid
+flowchart LR
+  A["Pixel UV -> Ray (ro, rd)"] --> B["Evaluate mapScene(p)<br/>6 Orbiting + Pointer SDFs"]
+  B --> C{"d < 0.0018?"}
+  C -- "No (t += d)" --> D{"steps < uMaxSteps<br/>and t < maxDist?"}
+  D -- "Yes" --> B
+  D -- "No" --> E["Background / Near-Miss Halo"]
+  C -- "Yes" --> F["Tetrahedron Normal + 4-Tap AO<br/>+ Thin-Film Iridescence"]
+```
+
+### 실시간 레이마칭 랩
+
+캔버스 위에서 포인터를 움직이면 별도의 메타볼이 커서를 따라오며 액체 금속에 녹아든다. **Step Heatmap** 모드로 전환한 뒤 **Max March Steps** 를 12~20 수준으로 낮춰 보면, 광선이 표면을 스쳐 지나가는 실루엣 가장자리에서 스텝 수가 급증해 밝게 빛나고 임계치 이하에서 실루엣이 깎이는 현상을 직접 확인할 수 있다.
+
+<RaymarchingMetaballsLab locale="ko" client:visible />
+
+### 핵심 GLSL과 최적화 포인트
+
+```glsl title="raymarchCore.glsl"
+float smin(float a, float b, float k) {
+  float kk = max(k, 0.001);
+  float h = clamp(0.5 + 0.5 * (b - a) / kk, 0.0, 1.0);
+  return mix(b, a, h) - kk * h * (1.0 - h);
+}
+
+vec3 calcNormal(vec3 p) {
+  const vec2 e = vec2(0.0018, -0.0018);
+  return normalize(
+    e.xyy * mapScene(p + e.xyy) +
+    e.yyx * mapScene(p + e.yyx) +
+    e.yxy * mapScene(p + e.yxy) +
+    e.xxx * mapScene(p + e.xxx)
+  );
+}
+```
+
+- **해상도(DPR) 상한 제어**: 레이마칭 비용은 픽셀 수와 최대 스텝 수의 곱에 비례한다. 고해상도 Retina 디스플레이에서 `devicePixelRatio` 를 `1.5` 이하로 제한하면 선명도를 거의 잃지 않으면서 프래그먼트 연산량을 절반 가까이 줄일 수 있다.
+- **실루엣 스텝 폭주 이해**: `Step Heatmap` 에서 확인할 수 있듯 가장 많은 GPU 사이클을 소비하는 영역은 물체 중심이 아니라 표면을 아슬아슬하게 스치는 외곽선이다. 거리 임계값 $\varepsilon$ 을 거리에 비례해 키우는 콘 트레이싱(Cone Tracing)을 응용하면 원거리 스텝 수를 추가로 절약할 수 있다.
+
+---
+
+## Curl Noise 포스필드와 14,000 GPU 파티클
+
+### 발산이 0인 비압축성 유체장
+
+일반적인 3D 노이즈 값 $(n_x, n_y, n_z)$ 를 그대로 파티클 속도로 쓰면 특정 지점으로 파티클이 한꺼번에 몰려 뭉치거나(Sink), 반대로 텅 비어 버리는 영역(Source)이 생긴다. 실제 유체처럼 끊김 없이 소용돌이치는 흐름을 만들려면 속도장 $\mathbf{v}$ 의 발산(Divergence)이 모든 공간에서 $0$ 이어야 한다.
+
+벡터 미적분학의 항등식에 따라 임의의 매끄러운 3D 벡터 퍼텐셜 $\boldsymbol{\Psi}(x, y, z)$ 에 회전(Curl) 연산자를 취하면 발산은 항등적으로 $0$ 이 된다.
+
+$$
+\mathbf{v} = \nabla \times \boldsymbol{\Psi} = \begin{pmatrix}
+\dfrac{\partial \Psi_z}{\partial y} - \dfrac{\partial \Psi_y}{\partial z} \\[6pt]
+\dfrac{\partial \Psi_x}{\partial z} - \dfrac{\partial \Psi_z}{\partial x} \\[6pt]
+\dfrac{\partial \Psi_y}{\partial x} - \dfrac{\partial \Psi_x}{\partial y}
+\end{pmatrix}, \qquad \nabla \cdot (\nabla \times \boldsymbol{\Psi}) \equiv 0
+$$
+
+유한 차분으로 6번 노이즈를 샘플링해 Curl을 근사할 수도 있지만, 직교 회전된 다중 옥타브 조화 퍼텐셜의 해석적 편미분을 직접 계산하면 수치 오차 없이 정확히 $\nabla \cdot \mathbf{v} = 0$ 을 만족하면서도 14,000개 파티클을 매 프레임 1~2ms 안에 적분할 수 있다.
+
+### 실시간 포스필드 랩
+
+포인터를 캔버스 위로 이동해 **Attract(인력)**, **Repel(척력)**, **Vortex(소용돌이)** 역장을 전환해 보자. 속도가 느린 영역은 딥 코발트, 중간 유속은 에메랄드, 강한 소용돌이 필라멘트는 앰버·코랄 계열로 매핑된다. 우측 상단 **리셋 버스트** 버튼으로 모든 파티클을 중심에서 재방출할 수 있다.
+
+<CurlNoiseFieldLab locale="ko" client:visible />
+
+### 핵심 구현과 최적화 포인트
+
+파티클 버퍼는 최대 밀도(14,000)만큼 단 한 번 `Float32Array` 로 할당한 뒤, 밀도를 `3K / 8K / 14K` 로 바꿀 때는 버퍼를 재할당하지 않고 `geometry.setDrawRange(0, activeCount)` 와 시뮬레이션 루프 상한만 조절한다.
+
+```ts title="curlField.ts"
+// Octave 1 analytical curl: dPsi_z/dy - dPsi_y/dz
+const vx1 = (-f1 * Math.sin(f1 * y - t1)) - (f1 * Math.cos(f1 * z + t1));
+const vy1 = (-f1 * Math.sin(f1 * z - t1)) - (f1 * Math.cos(f1 * x + t1));
+const vz1 = (-f1 * Math.sin(f1 * x - t1)) - (f1 * Math.cos(f1 * y + t1));
+
+// Orthogonal rotated Octave 2 (det = +1) preserves div(v) == 0 identically
+const rx = 0.8 * x - 0.6 * y;
+const ry = 0.6 * x + 0.8 * y;
+const du = (-f2 * Math.sin(f2 * ry + t2)) - (f2 * Math.cos(f2 * z - t2));
+const dv = (-f2 * Math.sin(f2 * z + t2)) - (f2 * Math.cos(f2 * rx - t2));
+const dw = (-f2 * Math.sin(f2 * rx + t2)) - (f2 * Math.cos(f2 * ry - t2));
+```
+
+- **GC 프리 시뮬레이션 루프**: 매 프레임 14,000번 도는 루프 안에서 `new THREE.Vector3()` 같은 임시 객체를 생성하면 가비지 컬렉션 스파이크가 즉시 발생한다. 출력 튜플 `[number, number, number]` 하나를 루프 바깥에 재사용하고 `BufferAttribute` 에 `THREE.DynamicDrawUsage` 힌트를 부여한다.
+- **Additive Blending과 거리 감쇠**: `depthWrite: false` + `THREE.AdditiveBlending` 조합으로 겹치는 유체 필라멘트의 발광 밀도를 표현하고, 프래그먼트 셰이더에서 `exp(-r2 * 18.0)` 코어와 `exp(-r2 * 5.6)` 헤일로를 더해 사각형 포인트 스프라이트 경계를 완전히 지운다.
+
+---
+
+## 같은 3D 씬, 다른 질감: 커스텀 포스트프로세싱
+
+### fBM 버텍스 변위와 스크린 스페이스 패스
+
+3D 그래픽스의 인상은 지오메트리 자체만큼이나 마지막 화면 출력 단계의 **포스트프로세싱 패스(Screen-Space Post-Processing)** 에 크게 좌우된다. 먼저 버텍스 셰이더에서 3옥타브 3D Simplex fBM 노이즈와 포인터 클릭으로 생성되는 감쇠 파동(Ripple)을 더해 유기적 스피어를 변형한다. 이때 표면이 들쭉날쭉해지므로 원래 구의 법선을 그대로 쓰면 조명이 어색해진다. 접평면(Tangent / Bitangent) 방향으로 아주 작은 $\varepsilon$ 만큼 이동한 두 이웃 정점의 변위를 함께 계산해 외적(Cross Product)으로 법선을 실시간 재구성한다.
+
+이렇게 렌더된 3D 씬을 FBO 텍스처로 넘긴 뒤, 풀스크린 쿼드에서 네 가지 전혀 다른 후처리 셰이더를 적용한다.
+
+- **Clean Rim Gloss**: ACES 근사 필름 톤매핑과 미세 색수차·비네팅
+- **Ordered Bayer Dither**: $4 \times 4$ Bayer 임계 행렬 $M_4(x \bmod 4, y \bmod 4) / 16$ 로 휘도를 3단계(잉크·에메랄드·아이보리)로 양자화
+- **Chromatic Halftone**: R·G·B 채널을 각각 $15^\circ, 75^\circ, 45^\circ$ 로 회전한 인쇄 망점 그리드에 투영
+- **Scanline CRT + CA**: 방사형 배럴 왜곡 $r' = r(1 + \kappa r^2)$ 과 RGB 색수차 분리, 주사선·아퍼처 그릴 합성
+
+```mermaid
+flowchart LR
+  A["Pass 1: Vertex Shader<br/>3D Simplex fBM + Pointer Ripple"] --> B["Tangent-Plane<br/>Normal Reconstruction"]
+  B --> C["FBO RenderTarget<br/>(uSceneTex)"]
+  C --> D["Pass 2: Post-FX Quad<br/>Split Compare (Raw vs Styled)"]
+  D --> E["Rim Gloss / Bayer Dither<br/>Halftone / Scanline CRT"]
+```
+
+### 실시간 포스트프로세싱 스튜디오
+
+스피어 위를 클릭하면 해당 지점에서 동심원 파동이 퍼져 나간다. 중앙 분할 핸들을 좌우로 드래그하거나 하단 컨트롤로 4가지 패스·변위 진폭·픽셀 스케일·색수차를 조합해 보자.
+
+<PostProcessStudioLab locale="ko" client:visible />
+
+### 핵심 GLSL과 최적화 포인트
+
+```glsl title="postProcessFragment.glsl"
+float halftoneDot(vec2 fragCoord, float angle, float scale, float intensity) {
+  float c = cos(angle);
+  float s = sin(angle);
+  vec2 rot = mat2(c, -s, s, c) * fragCoord;
+  vec2 cell = (fract(rot / scale) - 0.5) * 2.0;
+  float radius = sqrt(clamp(intensity, 0.0, 1.0)) * 1.18;
+  return 1.0 - smoothstep(radius - 0.16, radius + 0.16, length(cell));
+}
+```
+
+- **모아레(Moiré) 방지**: Halftone 패스에서 RGB 세 채널에 동일한 각도를 쓰면 격자가 겹쳐 거친 간섭 무늬가 생긴다. 인쇄 공학의 표준 스크린 각도($15^\circ / 75^\circ / 45^\circ$)를 적용하면 깨끗한 로제트 패턴을 얻을 수 있다.
+- **싱글 패스 스위칭**: 네 가지 스타일마다 별도 FBO 체인을 늘리지 않고 하나의 포스트프로세싱 셰이더에서 `uStyle` 유니폼으로 분기하면 텍스처 대역폭과 렌더 타겟 메모리 사용량을 일정하게 유지할 수 있다.
+
+---
+
+## 한 페이지에서 WebGL 컨텍스트 4개를 안전하게 다루기
+
+브라우저는 탭당 동시 활성 WebGL 컨텍스트 개수를 보통 8~16개로 제한하며, 화면 밖 캔버스까지 매 프레임 렌더링하면 모바일 기기에서 배터리와 GPU 메모리가 빠르게 고갈된다. 이 포스트의 4개 랩은 공통 훅(`useLabVisibility`)을 통해 다음 원칙을 강제한다.
+
+1. **지연 마운트와 가시 영역 일시 정지**: `IntersectionObserver` 로 랩이 뷰포트 `260px` 안으로 접근할 때 WebGL 컨텍스트를 생성하고, 뷰포트 밖으로 벗어나거나 탭이 백그라운드로 전환(`document.visibilityState === 'hidden'`)되면 `requestAnimationFrame` 내부 렌더링을 즉시 건너뛴다.
+2. **명시적 GPU 리소스 해제**: Astro 뷰 트랜지션이나 컴포넌트 언마운트 시 `geometry`, `material`, `renderTarget`, `renderer.dispose()` 를 빠짐없이 호출해 GPU 메모리 누수를 차단한다.
+3. **모션 축소와 폴백 대응**: `prefers-reduced-motion: reduce` 환경에서는 자동 회전을 멈추되 사용자가 직접 드래그하거나 슬라이더를 움직일 때는 즉시 반응한다. 또한 WebGL 초기화 실패나 `webglcontextlost` 이벤트가 발생해도 페이지가 깨지지 않고 안내 상태를 표시한다.
+
+외부 모델 없이도 수학적 모델링과 멀티패스 셰이더 파이프라인만으로 굴절 광학, 암시적 곡면, 유체 역장, 레트로 인쇄·브라운관 질감까지 모두 실시간으로 구현할 수 있다. 파라미터를 극단값으로 밀어보며 각 알고리즘의 한계와 아티팩트를 직접 관찰하는 과정이 셰이더를 이해하는 가장 빠른 길이다.

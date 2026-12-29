@@ -1,0 +1,195 @@
+---
+title: '光と力場をコードで彫刻する: Three.js シェーダーで作る色分散プリズムガラス、Raymarching SDF メタボール、Curl Noise フォースフィールド'
+category: Web
+thumbnail: /images/blog/3d-shaders-interactive-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['three.js', 'webgl', 'glsl', 'shader', 'raymarching', 'creative-coding']
+description: 外部 3D アセットや HDRI を一切使わず、純粋な GLSL シェーダーと Three.js だけで構築する 4 つのリアルタイム 3D グラフィックス技法 — FBO 色分散屈折、Raymarching SDF リキッドメタル、14,000 Curl Noise 粒子、マルチパスポストプロセス。
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import {
+  CurlNoiseFieldLab,
+  PostProcessStudioLab,
+  PrismDispersionLab,
+  RaymarchingMetaballsLab,
+} from '@/components/Blog/Shader3DPost';
+
+<TableOfContents>
+- はじめに
+- スネルの法則と色分散プリズムガラス
+  - 光学原理と数式
+  - FBO マルチパスパイプライン
+  - リアルタイムプリズムラボ
+  - 核心 GLSL と最適化ポイント
+- ポリゴン 0 個の 3D: Raymarching と Smooth-Min SDF
+  - 距離場と Smooth-Min
+  - スフィアトレーシングと薄膜干渉
+  - リアルタイムレイマーチングラボ
+  - 核心 GLSL と最適化ポイント
+- Curl Noise フォースフィールドと 14,000 GPU 粒子
+  - 発散ゼロの非圧縮性流体場
+  - リアルタイムフォースフィールドラボ
+  - 実装とパフォーマンス設計
+- 同じ 3D シーン、異なる質感: カスタムポストプロセス
+  - fBM 頂点変位とスクリーンスペースパス
+  - リアルタイムポストプロセススタジオ
+  - 核心 GLSL と最適化ポイント
+- 1 ページで 4 つの WebGL コンテキストを安全に運用する
+</TableOfContents>
+
+## はじめに
+
+Web ブラウザ上で 3D 表現を構築するとき、外部の GLB モデルと HDRI 環境マップを読み込んで PBR マテリアルを割り当てる手法が一般的だ。一方、頂点シェーダー・フラグメントシェーダー・オフスクリーン FBO を直接制御すれば、外部アセットを一つも持たずに屈折光学・陰関数サーフェス・流体粒子・ポストプロセスを数キロバイトの数式で生成できる。
+
+本記事では 4 つの代表的なリアルタイム 3D シェーダー技法を、物理・数学的原理、KaTeX 数式とパイプライン図解、操作可能なライブ 3D ラボ、最適化ポイントの順で解説する。
+
+---
+
+## スネルの法則と色分散プリズムガラス
+
+### 光学原理と数式
+
+ガラスやクリスタルが単なる半透明と異なるのは、**スネルの法則（Snell's Law）** による屈折と、波長ごとに屈折率がわずかに異なることで生じる **色分散（Chromatic Dispersion）** のためである。
+
+$$
+n_1 \sin\theta_1 = n_2 \sin\theta_2, \qquad \eta = \frac{n_1}{n_2}
+$$
+
+さらに視線と表面の角度が浅くなる輪郭ほど反射が支配的になる現象を、**シュリックのフレネル近似（Schlick's Fresnel Approximation）** で合成する。
+
+$$
+F_0 = \left(\frac{n - 1}{n + 1}\right)^2, \qquad F(\theta) = F_0 + (1 - F_0)(1 - \cos\theta)^5
+$$
+
+### FBO マルチパスパイプライン
+
+単一パスではガラスメッシュ自身が背後のピクセルを参照できないため、Pass 1 でガラスを隠してスタジオ背景のみを `WebGLRenderTarget` へ描画し、Pass 2 でそのテクスチャを波長別屈折ベクトルでサンプリングする。
+
+```mermaid
+flowchart LR
+  A["Pass 1: Backdrop Studio<br/>(Hide Glass Mesh)"] --> B["WebGLRenderTarget<br/>(uBackbuffer Texture)"]
+  B --> C["Pass 2: Glass Shader<br/>6-Band Snell Refract + Fresnel"]
+  D["Procedural Geometry<br/>(TorusKnot / Crystal / Ribbon)"] --> C
+  C --> E["Screen Framebuffer"]
+```
+
+### リアルタイムプリズムラボ
+
+ドラッグでジオメトリを回転し、屈折率（IOR）・色分散・Fresnel 強度を調整できる。**Normals** と **Fresnel** デバッグ表示に切り替えると、曲率に応じた法線分布とリム反射強度を直接確認できる。
+
+<PrismDispersionLab locale="jp" client:visible />
+
+### 核心 GLSL と最適化ポイント
+
+RGB 3 チャンネルだけのサンプリングでは分散が大きいときに帯状の分離が目立つため、6 バンド（R, Y, G, C, B, V）を重み付き合成して滑らかなスペクトルを得ている。
+
+```glsl title="prismFragment.glsl"
+vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+float refrStrength = 0.24 * (uIor - 1.0) / 1.3;
+
+vec3 rR = refract(-VV, VN, 1.0 / max(1.01, uIor - uDispersion * 1.15));
+vec3 rG = refract(-VV, VN, 1.0 / max(1.01, uIor));
+vec3 rB = refract(-VV, VN, 1.0 / max(1.01, uIor + uDispersion * 1.05));
+```
+
+- **安全なテクスチャ形式**: `UnsignedByteType` を使うことでモバイル Safari やソフトウェア WebGL 環境でも拡張機能依存なく動作する。
+- **ジオメトリの即時解放**: 形状切り替え時はコンテキストを再生成せず、`mesh.geometry` を差し替えて旧ジオメトリを即座に `dispose()` する。
+
+---
+
+## ポリゴン 0 個の 3D: Raymarching と Smooth-Min SDF
+
+### 距離場と Smooth-Min
+
+画面全体を覆う 1 枚のクワッド上で、各ピクセルからレイ $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ を進め、符号付き距離関数（SDF）の値だけステップを進めるのが **スフィアトレーシング（Raymarching）** だ。多項式ベースの **Smooth Minimum (`smin`)** を用いると、複数の球体が液体金属のように滑らかに融合する。
+
+$$
+h = \operatorname{clamp}\!\left(\frac{1}{2} + \frac{b - a}{2k},\; 0,\; 1\right), \qquad \operatorname{smin}(a, b, k) = \operatorname{mix}(b, a, h) - k\,h(1 - h)
+$$
+
+### スフィアトレーシングと薄膜干渉
+
+法線は正四面体 4 点サンプリング（Tetrahedron 勾配）で推定し、表面シェーディングには光路差 $\Delta = 2 n_f d \cos\theta$ に基づく **薄膜干渉（Thin-Film Iridescence）** を適用している。
+
+$$
+\mathbf{N}(\mathbf{p}) = \operatorname{normalize}\!\left(\sum_{i=1}^{4} \mathbf{e}_i \, f(\mathbf{p} + \varepsilon \mathbf{e}_i)\right)
+$$
+
+```mermaid
+flowchart LR
+  A["Pixel UV -> Ray (ro, rd)"] --> B["Evaluate mapScene(p)<br/>6 Orbiting + Pointer SDFs"]
+  B --> C{"d < 0.0018?"}
+  C -- "No (t += d)" --> D{"steps < uMaxSteps<br/>and t < maxDist?"}
+  D -- "Yes" --> B
+  D -- "No" --> E["Background / Near-Miss Halo"]
+  C -- "Yes" --> F["Tetrahedron Normal + 4-Tap AO<br/>+ Thin-Film Iridescence"]
+```
+
+### リアルタイムレイマーチングラボ
+
+ポインターを動かすと追加のメタボールがカーソルへ引き寄せられる。**Step Heatmap** モードにして **Max March Steps** を 12〜20 付近へ下げると、輪郭をかすめるレイほどステップ数が急増し、上限到達時にシルエットが欠ける様子を観察できる。
+
+<RaymarchingMetaballsLab locale="jp" client:visible />
+
+### 核心 GLSL と最適化ポイント
+
+- **DPR 上限の制御**: 高解像度ディスプレイでは DPR を `1.5` に抑えることで、見た目の精細さを保ちながらフラグメント演算負荷を大幅に削減している。
+
+---
+
+## Curl Noise フォースフィールドと 14,000 GPU 粒子
+
+### 発散ゼロの非圧縮性流体場
+
+通常の 3D ノイズをそのまま速度場に使うと粒子が一点に偏りやすい。滑らかな 3D ベクトルポテンシャル $\boldsymbol{\Psi}$ の回転（Curl）をとることで、数学的に発散が常にゼロの非圧縮性流体場が得られる。
+
+$$
+\mathbf{v} = \nabla \times \boldsymbol{\Psi}, \qquad \nabla \cdot (\nabla \times \boldsymbol{\Psi}) \equiv 0
+$$
+
+### リアルタイムフォースフィールドラボ
+
+ポインターを動かしながら **Attract / Repel / Vortex** を切り替え、14,000 粒子の渦構造と速度グラデーションを確認できる。
+
+<CurlNoiseFieldLab locale="jp" client:visible />
+
+### 実装とパフォーマンス設計
+
+- **事前確保バッファ**: 最大密度（14,000）の `Float32Array` を初回のみ確保し、密度変更時は `geometry.setDrawRange()` のみ更新する。
+- **GC フリーの更新ループ**: 毎フレームの積分ループ内で一時オブジェクトを生成せず、加算合成とガウス減衰スプライトで滑らかな光のフィラメントを描画する。
+
+---
+
+## 同じ 3D シーン、異なる質感: カスタムポストプロセス
+
+### fBM 頂点変位とスクリーンスペースパス
+
+頂点シェーダーで 3 オクターブ 3D Simplex fBM とクリック由来の減衰波紋を加え、接平面上の有限差分で法線を再構成した球体を FBO へ描画する。続くポストプロセスパスで **Rim Gloss** / **4×4 Ordered Bayer Dither** / **Chromatic Halftone**（$15^\circ / 75^\circ / 45^\circ$）/ **Scanline CRT + CA** を即座に切り替える。
+
+```mermaid
+flowchart LR
+  A["Pass 1: Vertex Shader<br/>3D Simplex fBM + Pointer Ripple"] --> B["Tangent-Plane<br/>Normal Reconstruction"]
+  B --> C["FBO RenderTarget<br/>(uSceneTex)"]
+  C --> D["Pass 2: Post-FX Quad<br/>Split Compare (Raw vs Styled)"]
+  D --> E["Rim Gloss / Bayer Dither<br/>Halftone / Scanline CRT"]
+```
+
+### リアルタイムポストプロセススタジオ
+
+球体をクリックすると波紋が広がり、中央ハンドルを左右に動かして元の 3D レンダリングとポストプロセス結果を一目で比較できる。
+
+<PostProcessStudioLab locale="jp" client:visible />
+
+### 核心 GLSL と最適化ポイント
+
+- **モアレ抑制**: Halftone では R/G/B に印刷標準のスクリーン角度（$15^\circ / 75^\circ / 45^\circ$）を割り当てて干渉縞を防ぐ。
+
+---
+
+## 1 ページで 4 つの WebGL コンテキストを安全に運用する
+
+1. **遅延マウントと画面外停止**: `IntersectionObserver` でビューポート接近時に初期化し、画面外や非表示タブでは描画ループを即座にスキップする。
+2. **厳格なリソース解放**: アンマウント時に `geometry` / `material` / `renderTarget` / `renderer.dispose()` をすべて実行し、GPU メモリリークを防ぐ。
+3. **モーション軽減とフォールバック**: `prefers-reduced-motion: reduce` では自動回転のみ停止し手動操作を維持する。WebGL 初期化失敗時もエラーで崩れず案内表示へフォールバックする。
