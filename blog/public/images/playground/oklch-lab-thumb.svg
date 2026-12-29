@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" role="img" aria-label="OKLCH Color Scale &amp; APCA Contrast Lab">
+  <defs>
+    <linearGradient id="gamutFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ecfdf5" />
+      <stop offset="48%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#022c22" />
+    </linearGradient>
+    <linearGradient id="p3Fill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0.15" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="420" fill="#09090b" />
+
+  <!-- Subtle grid -->
+  <g stroke="#27272a" stroke-width="1">
+    <line x1="48" y1="56" x2="48" y2="276" />
+    <line x1="48" y1="276" x2="420" y2="276" />
+    <line x1="48" y1="166" x2="420" y2="166" stroke-dasharray="4 4" />
+    <line x1="234" y1="56" x2="234" y2="276" stroke-dasharray="4 4" />
+  </g>
+
+  <!-- P3 outer gamut curve -->
+  <path d="M 48 60 C 160 88, 378 134, 386 156 C 350 206, 178 248, 48 272 Z" fill="url(#p3Fill)" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="6 4" />
+  <!-- sRGB inner gamut curve -->
+  <path d="M 48 60 C 145 92, 316 138, 324 158 C 292 204, 152 246, 48 272 Z" fill="url(#gamutFill)" stroke="#fafafa" stroke-width="2" />
+
+  <!-- Reticle -->
+  <circle cx="242" cy="158" r="9" fill="none" stroke="#09090b" stroke-width="3.5" />
+  <circle cx="242" cy="158" r="7.5" fill="none" stroke="#ffffff" stroke-width="2" />
+
+  <!-- Right-side title + APCA readout -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+    <text x="464" y="96" fill="#fafafa" font-size="24" font-weight="700">OKLCH × APCA</text>
+    <text x="464" y="126" fill="#a1a1aa" font-size="14">oklch(69.6% 0.149 162.5)</text>
+    <rect x="464" y="148" width="288" height="1" fill="#27272a" />
+    <text x="464" y="182" fill="#d4d4d8" font-size="13">WCAG 2.1   4.82:1  AA</text>
+    <text x="464" y="208" fill="#d4d4d8" font-size="13">APCA Lc    +76     Body</text>
+    <text x="464" y="234" fill="#71717a" font-size="12">sRGB · Display-P3 · 50–950</text>
+  </g>
+
+  <!-- 50-950 scale swatches -->
+  <g transform="translate(48, 308)">
+    <rect x="0" y="0" width="58" height="64" rx="6" fill="#ecfdf5" />
+    <rect x="64" y="0" width="58" height="64" rx="6" fill="#d1fae5" />
+    <rect x="128" y="0" width="58" height="64" rx="6" fill="#a7f3d0" />
+    <rect x="192" y="0" width="58" height="64" rx="6" fill="#6ee7b7" />
+    <rect x="256" y="0" width="58" height="64" rx="6" fill="#34d399" />
+    <rect x="320" y="0" width="58" height="64" rx="6" fill="#10b981" stroke="#ffffff" stroke-width="2" />
+    <rect x="384" y="0" width="58" height="64" rx="6" fill="#059669" />
+    <rect x="448" y="0" width="58" height="64" rx="6" fill="#047857" />
+    <rect x="512" y="0" width="58" height="64" rx="6" fill="#065f46" />
+    <rect x="576" y="0" width="58" height="64" rx="6" fill="#064e3b" />
+    <rect x="640" y="0" width="64" height="64" rx="6" fill="#022c22" />
+  </g>
+</svg>
