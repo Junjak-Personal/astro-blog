@@ -1,0 +1,178 @@
+/* Scoped styles for OKLCH Lab — neutralizes .article-entry markdown typography rules */
+.oklch-lab {
+  color-scheme: light dark;
+}
+
+.article-entry .oklch-lab h1,
+.article-entry .oklch-lab h2,
+.article-entry .oklch-lab h3,
+.article-entry .oklch-lab h4,
+.article-entry .oklch-lab p {
+  margin: 0;
+  padding: 0;
+  line-height: 1.35;
+}
+
+.article-entry .oklch-lab h1 {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.article-entry .oklch-lab h2 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.article-entry .oklch-lab h2::before,
+.article-entry .oklch-lab h2::after {
+  display: none;
+  content: none;
+}
+
+.article-entry .oklch-lab code,
+.article-entry .oklch-lab pre {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.article-entry .oklch-lab pre {
+  padding: 0.75rem;
+}
+
+/* Color-essential surfaces: preserve author colors under Windows Forced Colors Mode */
+.oklch-lab-swatch,
+.oklch-lab-canvas {
+  forced-color-adjust: none;
+}
+
+/* Progressive enhancement with CSS contrast-color() + RCS color(from ... xyz) fallback */
+.oklch-auto-fg {
+  background-color: var(--swatch-bg);
+  color: var(--swatch-fg-fallback, #000000);
+}
+
+@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+  .oklch-auto-fg {
+    --wcag-y-threshold: 0.17913;
+    --y: max(0, sign(var(--wcag-y-threshold) - y));
+    color: color(from var(--swatch-bg) xyz calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+  }
+}
+
+@supports (color: contrast-color(red)) {
+  .oklch-auto-fg {
+    color: contrast-color(var(--swatch-bg));
+  }
+}
+
+/* Native accessible range slider with separate WebKit & Firefox pseudo-elements */
+.oklch-slider {
+  --slider-track-size: 0.375rem;
+  --slider-thumb-size: 0.9375rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 999px;
+  --slider-track-color: hsl(var(--muted-foreground) / 0.28);
+  --slider-fill-color: hsl(var(--foreground));
+  --slider-thumb-color: hsl(var(--background));
+  --slider-thumb-border: hsl(var(--foreground));
+  --slider-direction: to right;
+  --slider-progress: calc(progress(var(--control-value, 50), var(--attr-min, 0), var(--attr-max, 100)) * 100%);
+
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  block-size: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  .oklch-slider {
+    --slider-progress: calc(
+      (var(--control-value, 50) - var(--attr-min, 0)) / (var(--attr-max, 100) - var(--attr-min, 0)) * 100%
+    );
+  }
+}
+
+.oklch-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(
+    --slider-track-bg,
+    linear-gradient(
+      var(--slider-direction),
+      var(--slider-fill-color) var(--slider-progress),
+      var(--slider-track-color) var(--slider-progress)
+    )
+  );
+}
+
+.oklch-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+  border: 2px solid var(--slider-thumb-border);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.oklch-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-bg, var(--slider-track-color));
+}
+
+.oklch-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-progress-bg, var(--slider-fill-color));
+}
+
+.oklch-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid var(--slider-thumb-border);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.oklch-slider:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Copy status bubble: visible via opacity only so screen readers keep it in the accessibility tree */
+.oklch-copy-status {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.oklch-copy-status[data-visible='true'] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oklch-lab,
+  .oklch-lab *,
+  .oklch-lab *::before,
+  .oklch-lab *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
