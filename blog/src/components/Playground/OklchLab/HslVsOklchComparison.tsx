@@ -46,8 +46,8 @@ export function HslVsOklchComparison({ initialLightness = 0.65 }: HslVsOklchComp
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-36">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <div className="min-w-[140px] flex-1 sm:w-36 sm:flex-none">
             <RangeSlider
               label="기준 명도 L"
               value={lightness}
@@ -67,7 +67,7 @@ export function HslVsOklchComparison({ initialLightness = 0.65 }: HslVsOklchComp
             data-testid="grayscale-toggle"
             onClick={() => setGrayscale((prev) => !prev)}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:min-h-0 sm:px-2.5',
               grayscale
                 ? 'border-foreground bg-foreground text-background'
                 : 'border-border bg-background text-foreground hover:bg-muted',
@@ -84,7 +84,7 @@ export function HslVsOklchComparison({ initialLightness = 0.65 }: HslVsOklchComp
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {/* HSL Strip */}
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
             <span className="font-mono font-medium text-foreground">
               HSL (S 80%, L
               {' '}
@@ -127,7 +127,7 @@ export function HslVsOklchComparison({ initialLightness = 0.65 }: HslVsOklchComp
 
         {/* OKLCH Strip */}
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
             <span className="font-mono font-medium text-foreground">
               OKLCH (L
               {' '}

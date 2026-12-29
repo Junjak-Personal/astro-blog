@@ -19,6 +19,8 @@ import { renderSampleToCanvas, SAMPLE_HEIGHT, SAMPLE_WIDTH, SAMPLES } from './sa
 import './dithering-lab.css';
 
 const MAX_IMAGE_EDGE = 960;
+const MOBILE_MAX_IMAGE_EDGE = 720;
+const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|bmp|avif|heic|heif|svg)$/i;
 
 const DEFAULT_PARAMS: DitherParams = {
   algorithm: 'atkinson',
@@ -74,7 +76,6 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
   const [splitEnabled, setSplitEnabled] = useState(true);
   const [splitRatio, setSplitRatio] = useState(0.5);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
-  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [sourceInfo, setSourceInfo] = useState<{ width: number; height: number; label: string }>({
     width: SAMPLE_WIDTH,
     height: SAMPLE_HEIGHT,
@@ -87,12 +88,15 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
     announcement: '',
   });
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const originalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ditherCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scratchCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const sourceRef = useRef<SourceImageState | null>(null);
+  const paramsRef = useRef<DitherParams>(params);
+  paramsRef.current = params;
+  const isDraggingSplitRef = useRef(false);
   const copyTimerRef = useRef<number | null>(null);
   const lastAnnouncementRef = useRef<string>('');
 
@@ -171,48 +175,84 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
     runRender(nextParams);
   }, [locale, runRender]);
 
-  const loadImageFile = useCallback((file: File) => {
-    if (!file.type.startsWith('image/'))
+  const commitLoadedSource = useCallback((
+    sourceDrawable: CanvasImageSource,
+    naturalW: number,
+    naturalH: number,
+    fileName: string,
+  ) => {
+    const origCanvas = originalCanvasRef.current;
+    if (!origCanvas || naturalW <= 0 || naturalH <= 0)
       return;
 
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const origCanvas = originalCanvasRef.current;
-      if (!origCanvas)
-        return;
+    const maxEdge = typeof window !== 'undefined' && window.innerWidth < 640
+      ? MOBILE_MAX_IMAGE_EDGE
+      : MAX_IMAGE_EDGE;
+    const scale = Math.min(1, maxEdge / Math.max(naturalW, naturalH));
+    const targetW = Math.max(32, Math.round(naturalW * scale));
+    const targetH = Math.max(32, Math.round(naturalH * scale));
 
-      const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
-      const targetW = Math.max(32, Math.round(img.naturalWidth * scale));
-      const targetH = Math.max(32, Math.round(img.naturalHeight * scale));
+    origCanvas.width = targetW;
+    origCanvas.height = targetH;
+    const ctx = origCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx)
+      return;
 
-      origCanvas.width = targetW;
-      origCanvas.height = targetH;
-      const ctx = origCanvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx)
-        return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, targetW, targetH);
+    ctx.drawImage(sourceDrawable, 0, 0, targetW, targetH);
+    const imageData = ctx.getImageData(0, 0, targetW, targetH);
 
-      ctx.clearRect(0, 0, targetW, targetH);
-      ctx.drawImage(img, 0, 0, targetW, targetH);
-      const imageData = ctx.getImageData(0, 0, targetW, targetH);
+    const label = fileName || copy.customImage;
+    sourceRef.current = {
+      width: targetW,
+      height: targetH,
+      data: imageData.data,
+      label,
+    };
+    setSampleId(null);
+    setSourceInfo({ width: targetW, height: targetH, label });
+    runRender(paramsRef.current);
+  }, [copy.customImage, runRender]);
 
-      const label = file.name || copy.customImage;
-      sourceRef.current = {
-        width: targetW,
-        height: targetH,
-        data: imageData.data,
-        label,
+  const loadImageFile = useCallback((file: File) => {
+    const isImage = file.type.startsWith('image/') || IMAGE_EXT_RE.test(file.name);
+    if (!isImage)
+      return;
+
+    const loadViaHtmlImage = () => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        commitLoadedSource(img, img.naturalWidth, img.naturalHeight, file.name);
       };
-      setSampleId(null);
-      setSourceInfo({ width: targetW, height: targetH, label });
-      runRender(params);
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
     };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
-  }, [copy.customImage, params, runRender]);
+
+    // Prefer createImageBitmap for large smartphone photos so full-res bitmaps can be closed immediately after downscaling
+    if (typeof createImageBitmap === 'function' && file.type !== 'image/svg+xml') {
+      void createImageBitmap(file)
+        .then((bitmap) => {
+          try {
+            commitLoadedSource(bitmap, bitmap.width, bitmap.height, file.name);
+          }
+          finally {
+            bitmap.close();
+          }
+        })
+        .catch(() => {
+          loadViaHtmlImage();
+        });
+      return;
+    }
+
+    loadViaHtmlImage();
+  }, [commitLoadedSource]);
 
   // Initial mount: render default sample once
   useEffect(() => {
@@ -291,10 +331,10 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
   }
 
   function updateSplitFromClientX(clientX: number) {
-    const stage = stageRef.current;
-    if (!stage)
+    const frame = canvasFrameRef.current;
+    if (!frame)
       return;
-    const rect = stage.getBoundingClientRect();
+    const rect = frame.getBoundingClientRect();
     if (rect.width <= 0)
       return;
     const ratio = (clientX - rect.left) / rect.width;
@@ -302,22 +342,38 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
   }
 
   function handleSplitPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse' && event.button !== 0)
+      return;
     event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setIsDraggingSplit(true);
+    isDraggingSplitRef.current = true;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    catch {
+      // Synthetic pointer events may not support pointer capture
+    }
     updateSplitFromClientX(event.clientX);
   }
 
   function handleSplitPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!isDraggingSplit)
+    if (!isDraggingSplitRef.current)
       return;
     updateSplitFromClientX(event.clientX);
   }
 
   function handleSplitPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    setIsDraggingSplit(false);
+    isDraggingSplitRef.current = false;
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId))
+        event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    catch {
+      // Ignore capture release errors
+    }
+  }
+
+  function handleSplitLostCapture() {
+    isDraggingSplitRef.current = false;
   }
 
   function handleSplitKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -344,11 +400,34 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
     const canvas = ditherCanvasRef.current;
     if (!canvas)
       return;
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = `dither-${params.algorithm}-${params.paletteId}.png`;
-    link.click();
+    const filename = `dither-${params.algorithm}-${params.paletteId}.png`;
+
+    const triggerAnchorDownload = (href: string, revokeAfter?: () => void) => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (revokeAfter) {
+        window.setTimeout(revokeAfter, 10_000);
+      }
+    };
+
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          triggerAnchorDownload(canvas.toDataURL('image/png'));
+          return;
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        triggerAnchorDownload(objectUrl, () => URL.revokeObjectURL(objectUrl));
+      }, 'image/png');
+      return;
+    }
+
+    triggerAnchorDownload(canvas.toDataURL('image/png'));
   }
 
   async function handleCopyText() {
@@ -426,7 +505,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                   aria-pressed={active}
                   onClick={() => handleSelectSample(sample.id)}
                   className={cn(
-                    'dithering-lab-btn inline-flex h-8 items-center rounded-md border px-2.5 text-[0.8125rem] font-medium',
+                    'dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center rounded-md border px-2.5 text-[0.8125rem] font-medium sm:h-8 sm:min-h-0',
                     active
                       ? 'border-emerald-600 bg-emerald-600/10 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300'
                       : 'border-border bg-background text-foreground hover:bg-muted',
@@ -450,7 +529,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
             type="button"
             data-testid="upload-btn"
             onClick={() => fileInputRef.current?.click()}
-            className="dithering-lab-btn inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-[0.8125rem] font-medium text-foreground hover:bg-muted"
+            className="dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-[0.8125rem] font-medium text-foreground hover:bg-muted sm:h-8 sm:min-h-0"
           >
             <Upload className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{copy.upload}</span>
@@ -464,7 +543,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             data-testid="render-timing"
-            className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2 font-mono text-[0.8125rem] tabular-nums text-muted-foreground"
+            className="inline-flex min-h-[36px] items-center rounded-md border border-border bg-background px-2 font-mono text-xs tabular-nums text-muted-foreground sm:h-8 sm:min-h-0 sm:text-[0.8125rem]"
           >
             {`${renderMs.toFixed(1)} ms · ${sourceInfo.width}×${sourceInfo.height}`}
           </span>
@@ -475,7 +554,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
             aria-pressed={splitEnabled}
             onClick={() => setSplitEnabled((prev) => !prev)}
             className={cn(
-              'dithering-lab-btn inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[0.8125rem] font-medium',
+              'dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-md border px-2.5 text-[0.8125rem] font-medium sm:h-8 sm:min-h-0',
               splitEnabled
                 ? 'border-emerald-600 bg-emerald-600/10 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300'
                 : 'border-border bg-background text-foreground hover:bg-muted',
@@ -491,7 +570,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                 type="button"
                 data-testid="copy-text-btn"
                 onClick={handleCopyText}
-                className="dithering-lab-btn inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-[0.8125rem] font-medium text-foreground hover:bg-muted"
+                className="dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-[0.8125rem] font-medium text-foreground hover:bg-muted sm:h-8 sm:min-h-0"
               >
                 {copyFeedback.status === 'copied'
                   ? <Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -512,7 +591,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
             type="button"
             data-testid="download-png-btn"
             onClick={handleDownloadPng}
-            className="dithering-lab-btn inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-700 bg-emerald-600 px-3 text-[0.8125rem] font-medium text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            className="dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-md border border-emerald-700 bg-emerald-600 px-3 text-[0.8125rem] font-medium text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500 sm:h-8 sm:min-h-0"
           >
             <Download className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{copy.downloadPng}</span>
@@ -525,16 +604,18 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
         {/* Left: Canvas Stage & Optional Text Preview */}
         <div className="flex min-w-0 flex-col border-b border-border lg:border-b-0 lg:border-r">
           <div
-            ref={stageRef}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             className={cn(
-              'dithering-lab-stage relative flex min-h-[260px] flex-1 select-none items-center justify-center overflow-hidden bg-zinc-100 p-3 dark:bg-zinc-950 sm:p-4',
+              'dithering-lab-stage relative flex min-h-[240px] flex-1 select-none items-center justify-center overflow-hidden bg-zinc-100 p-2.5 dark:bg-zinc-950 sm:min-h-[260px] sm:p-4',
               isDraggingFile && 'outline-2 outline-dashed -outline-offset-4 outline-emerald-500',
             )}
           >
-            <div className="relative w-full max-w-[720px] overflow-hidden rounded border border-border bg-background shadow-sm">
+            <div
+              ref={canvasFrameRef}
+              className="relative w-full max-w-[720px] overflow-hidden rounded border border-border bg-background shadow-sm"
+            >
               {/* Base layer: Dithered result */}
               <canvas
                 ref={ditherCanvasRef}
@@ -578,13 +659,15 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                   onPointerMove={handleSplitPointerMove}
                   onPointerUp={handleSplitPointerUp}
                   onPointerCancel={handleSplitPointerUp}
+                  onLostPointerCapture={handleSplitLostCapture}
+                  onContextMenu={(e) => e.preventDefault()}
                   onKeyDown={handleSplitKeyDown}
-                  className="group absolute inset-y-0 z-10 w-6 -translate-x-1/2 cursor-ew-resize touch-none focus-visible:outline-none"
+                  className="dithering-lab-split group absolute inset-y-0 z-10 w-11 -translate-x-1/2 cursor-ew-resize touch-none select-none focus-visible:outline-none sm:w-8"
                   style={{ left: `${splitRatio * 100}%` }}
                 >
                   <div className="mx-auto h-full w-0.5 bg-emerald-500 shadow-[0_0_0_1px_rgba(0,0,0,0.45)]" />
-                  <div className="dithering-lab-handle absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-emerald-600 bg-background text-foreground shadow-md group-focus-visible:ring-2 group-focus-visible:ring-emerald-500 group-focus-visible:ring-offset-2">
-                    <MoveHorizontal className="size-3.5" aria-hidden="true" />
+                  <div className="dithering-lab-handle absolute left-1/2 top-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-emerald-600 bg-background text-foreground shadow-md group-focus-visible:ring-2 group-focus-visible:ring-emerald-500 group-focus-visible:ring-offset-2 sm:size-7">
+                    <MoveHorizontal className="size-4 sm:size-3.5" aria-hidden="true" />
                   </div>
                 </div>
               )}
@@ -603,8 +686,8 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
 
           {/* Live Braille / ASCII Text Preview */}
           {isTextMode && textPreview && (
-            <div className="border-t border-border bg-muted/20" data-testid="text-preview-panel">
-              <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
+            <div className="min-w-0 max-w-full overflow-hidden border-t border-border bg-muted/20" data-testid="text-preview-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1.5">
                 <span className="text-[0.8125rem] font-medium text-muted-foreground">
                   {copy.textPreview}
                   {' · '}
@@ -623,7 +706,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                     type="button"
                     data-testid="preview-copy-btn"
                     onClick={handleCopyText}
-                    className="dithering-lab-btn inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-background px-2 text-[0.8125rem] font-medium text-foreground hover:bg-muted"
+                    className="dithering-lab-btn inline-flex min-h-[36px] touch-manipulation items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-[0.8125rem] font-medium text-foreground hover:bg-muted sm:h-7 sm:min-h-0 sm:px-2"
                   >
                     {copyFeedback.status === 'copied'
                       ? <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -635,7 +718,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
               <pre
                 data-testid="text-preview-output"
                 tabIndex={0}
-                className="!m-0 max-h-56 overflow-auto bg-background px-3 py-2 font-mono text-[10px] leading-[1.08] tracking-normal text-foreground"
+                className="!m-0 max-h-56 max-w-full overflow-x-auto overflow-y-auto bg-background px-3 py-2 font-mono text-[10px] leading-[1.08] tracking-normal text-foreground"
               >
                 {textPreview.text}
               </pre>
@@ -656,7 +739,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                   <div className="mb-1 text-[0.8125rem] text-muted-foreground">
                     {group.title}
                   </div>
-                  <div className="grid grid-cols-3 gap-1">
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-1">
                     {group.items.map((algo) => {
                       const active = params.algorithm === algo.id;
                       return (
@@ -668,7 +751,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                           onClick={() => setAlgorithm(algo.id)}
                           title={algo.label}
                           className={cn(
-                            'dithering-lab-btn inline-flex h-8 items-center justify-center truncate rounded-md border px-1.5 text-[0.8125rem] font-medium',
+                            'dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center justify-center truncate rounded-md border px-1.5 text-xs font-medium sm:h-8 sm:min-h-0 sm:text-[0.8125rem]',
                             active
                               ? 'border-emerald-600 bg-emerald-600/10 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300'
                               : 'border-border bg-background text-foreground hover:bg-muted',
@@ -700,7 +783,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                     aria-pressed={active}
                     onClick={() => setPalette(preset.id)}
                     className={cn(
-                      'dithering-lab-btn inline-flex h-8 items-center gap-2 rounded-md border px-2 text-[0.8125rem] font-medium',
+                      'dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center gap-2 rounded-md border px-2 text-[0.8125rem] font-medium sm:h-8 sm:min-h-0',
                       active
                         ? 'border-emerald-600 bg-emerald-600/10 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300'
                         : 'border-border bg-background text-foreground hover:bg-muted',
@@ -727,7 +810,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                 aria-pressed={params.paletteId === 'custom'}
                 onClick={() => setPalette('custom')}
                 className={cn(
-                  'dithering-lab-btn inline-flex h-8 items-center gap-2 rounded-md border px-2 text-[0.8125rem] font-medium',
+                  'dithering-lab-btn inline-flex min-h-[38px] touch-manipulation items-center gap-2 rounded-md border px-2 text-[0.8125rem] font-medium sm:h-8 sm:min-h-0',
                   params.paletteId === 'custom'
                     ? 'border-emerald-600 bg-emerald-600/10 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300'
                     : 'border-border bg-background text-foreground hover:bg-muted',
@@ -752,24 +835,24 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
             {/* Custom 2-color pickers */}
             {params.paletteId === 'custom' && (
               <div className="mt-2 grid grid-cols-2 gap-1.5" data-testid="custom-color-controls">
-                <label className="flex h-8 cursor-pointer items-center justify-between gap-1.5 rounded-md border border-border bg-background px-2 text-[0.8125rem]">
+                <label className="flex min-h-[40px] cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-md border border-border bg-background px-2.5 text-[0.8125rem] sm:h-8 sm:min-h-0 sm:px-2">
                   <span className="text-muted-foreground">{copy.foreground}</span>
                   <input
                     type="color"
                     data-testid="custom-fg-input"
                     value={params.customForeground}
                     onChange={(e) => setParams((prev) => ({ ...prev, customForeground: e.target.value }))}
-                    className="size-5 cursor-pointer border-0 bg-transparent p-0"
+                    className="size-6 cursor-pointer border-0 bg-transparent p-0 sm:size-5"
                   />
                 </label>
-                <label className="flex h-8 cursor-pointer items-center justify-between gap-1.5 rounded-md border border-border bg-background px-2 text-[0.8125rem]">
+                <label className="flex min-h-[40px] cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-md border border-border bg-background px-2.5 text-[0.8125rem] sm:h-8 sm:min-h-0 sm:px-2">
                   <span className="text-muted-foreground">{copy.background}</span>
                   <input
                     type="color"
                     data-testid="custom-bg-input"
                     value={params.customBackground}
                     onChange={(e) => setParams((prev) => ({ ...prev, customBackground: e.target.value }))}
-                    className="size-5 cursor-pointer border-0 bg-transparent p-0"
+                    className="size-6 cursor-pointer border-0 bg-transparent p-0 sm:size-5"
                   />
                 </label>
               </div>
@@ -887,7 +970,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                   aria-pressed={params.invert}
                   onClick={() => setParams((prev) => ({ ...prev, invert: !prev.invert }))}
                   className={cn(
-                    'dithering-lab-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-2 text-[0.8125rem] font-medium',
+                    'dithering-lab-btn inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-md border px-2 text-[0.8125rem] font-medium sm:h-8 sm:min-h-0',
                     params.invert
                       ? 'border-emerald-600 bg-emerald-600/10 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300'
                       : 'border-border bg-background text-foreground hover:bg-muted',
@@ -900,7 +983,7 @@ export function DitheringLab({ locale = 'ko' }: DitheringLabProps) {
                   type="button"
                   data-testid="reset-btn"
                   onClick={handleResetAdjustments}
-                  className="dithering-lab-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 text-[0.8125rem] font-medium text-foreground hover:bg-muted"
+                  className="dithering-lab-btn inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 text-[0.8125rem] font-medium text-foreground hover:bg-muted sm:h-8 sm:min-h-0"
                 >
                   <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{copy.reset}</span>

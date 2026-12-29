@@ -35,6 +35,7 @@ export class ProceduralAudioEngine {
   private holdNodes: HoldNodes | null = null;
   private muted = false;
   private volume = 0.72;
+  private iosWarmedUp = false;
   private onTrigger: ((meta: SoundEventMeta) => void) | null = null;
 
   setTriggerListener(listener: ((meta: SoundEventMeta) => void) | null): void {
@@ -72,7 +73,39 @@ export class ProceduralAudioEngine {
     this.masterGain.gain.setTargetAtTime(target, now, 0.012);
   }
 
+  private warmupIosAudio(ctx: AudioContext): void {
+    try {
+      const silentBuffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = silentBuffer;
+      source.connect(ctx.destination);
+      source.start(0);
+      this.iosWarmedUp = true;
+    }
+    catch {
+      // Ignore if context is closing or destination is unavailable
+    }
+  }
+
+  /**
+   * Synchronously unlocks Web Audio inside a user gesture handler (pointerdown / touchend / click).
+   * Required on iOS Safari where AudioContext starts suspended or becomes 'interrupted' after backgrounding.
+   */
+  unlock(): void {
+    const ctx = this.ensureContext();
+    if (!ctx)
+      return;
+    if ((ctx.state as string) !== 'running') {
+      void ctx.resume().catch(() => {});
+      this.warmupIosAudio(ctx);
+    }
+    else if (!this.iosWarmedUp) {
+      this.warmupIosAudio(ctx);
+    }
+  }
+
   private ensureContext(): AudioContext | null {
+    let created = false;
     if (!this.ctx) {
       const Ctor = getAudioContextCtor();
       if (!Ctor)
@@ -103,10 +136,17 @@ export class ProceduralAudioEngine {
       this.analyser = analyser;
       this.whiteNoiseBuffer = this.createWhiteNoiseBuffer(ctx);
       this.pinkNoiseBuffer = this.createPinkNoiseBuffer(ctx);
+      this.iosWarmedUp = false;
+      created = true;
     }
 
-    if (this.ctx.state === 'suspended') {
+    // Handle both 'suspended' and iOS Safari's 'interrupted' AudioContext state
+    if ((this.ctx.state as string) !== 'running') {
       void this.ctx.resume().catch(() => {});
+      this.warmupIosAudio(this.ctx);
+    }
+    else if (created || !this.iosWarmedUp) {
+      this.warmupIosAudio(this.ctx);
     }
 
     return this.ctx;

@@ -101,6 +101,10 @@ export function WebAudioLab() {
     engine.playPreview(nextParams, 'Reset');
   }, [activePreset, engine]);
 
+  const handleUnlockGesture = useCallback(() => {
+    engine.unlock();
+  }, [engine]);
+
   const handleAudition = useCallback(() => {
     engine.playPreview(paramsRef.current, 'Preview');
   }, [engine]);
@@ -115,10 +119,13 @@ export function WebAudioLab() {
     <div
       data-webaudio-lab
       data-testid="webaudio-lab"
+      onPointerDownCapture={handleUnlockGesture}
+      onTouchEndCapture={handleUnlockGesture}
+      onClickCapture={handleUnlockGesture}
       className="my-6 overflow-hidden rounded-lg border border-border bg-card"
     >
       {/* Top control strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/30 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-muted/30 px-3 py-2.5 sm:px-4">
         <div className="flex items-center gap-2 text-xs">
           <span
             aria-hidden="true"
@@ -176,7 +183,7 @@ export function WebAudioLab() {
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
             onClick={() => setMuted((m) => !m)}
             className={cn(
-              'inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500',
+              'inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:h-8 sm:w-8',
               muted
                 ? 'border-destructive/50 bg-destructive/10 text-destructive'
                 : 'border-border bg-card text-foreground hover:bg-muted/60',

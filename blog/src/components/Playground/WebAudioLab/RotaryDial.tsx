@@ -12,11 +12,13 @@ type RotaryDialProps = {
 
 export function RotaryDial({ onDetent }: RotaryDialProps) {
   const [step, setStep] = useState(8);
-  const [dragging, setDragging] = useState(false);
   const stepRef = useRef(step);
   const dialRef = useRef<HTMLDivElement | null>(null);
-  const dragOriginYRef = useRef(0);
-  const dragOriginStepRef = useRef(8);
+  const draggingRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
+  const prevPointRef = useRef({ x: 0, y: 0 });
+  const centerRef = useRef({ x: 0, y: 0 });
+  const accumStepRef = useRef(8);
 
   stepRef.current = step;
 
@@ -49,28 +51,94 @@ export function RotaryDial({ onDetent }: RotaryDialProps) {
   }, [commitStep]);
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.focus();
-    setDragging(true);
-    dragOriginYRef.current = e.clientY;
-    dragOriginStepRef.current = stepRef.current;
+    if (e.pointerType === 'mouse' && e.button !== 0)
+      return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    catch {
+      // Synthetic pointer events may not support pointer capture
+    }
+    e.currentTarget.focus({ preventScroll: true });
+    const rect = e.currentTarget.getBoundingClientRect();
+    centerRef.current = {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    };
+    prevPointRef.current = { x: e.clientX, y: e.clientY };
+    accumStepRef.current = stepRef.current;
+    draggingRef.current = true;
+    activePointerIdRef.current = e.pointerId;
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragging)
+    if (!draggingRef.current)
       return;
-    const dy = dragOriginYRef.current - e.clientY;
-    const deltaSteps = Math.round(dy / 9);
-    commitStep(dragOriginStepRef.current + deltaSteps);
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current)
+      return;
+
+    const prev = prevPointRef.current;
+    const cx = centerRef.current.x;
+    const cy = centerRef.current.y;
+    const prevDx = prev.x - cx;
+    const prevDy = prev.y - cy;
+    const currDx = e.clientX - cx;
+    const currDy = e.clientY - cy;
+    const prevR = Math.hypot(prevDx, prevDy);
+    const currR = Math.hypot(currDx, currDy);
+
+    let deltaSteps = 0;
+
+    // Hybrid gesture: circular orbiting around the outer ring OR intuitive vertical drag
+    if (prevR >= 22 && currR >= 22) {
+      const prevAngle = Math.atan2(prevDy, prevDx);
+      const currAngle = Math.atan2(currDy, currDx);
+      let dAngle = currAngle - prevAngle;
+      if (dAngle > Math.PI)
+        dAngle -= Math.PI * 2;
+      else if (dAngle < -Math.PI)
+        dAngle += Math.PI * 2;
+
+      const tangential = Math.abs(dAngle) * ((prevR + currR) * 0.5);
+      const radial = Math.abs(currR - prevR);
+      if (tangential > radial * 1.15 && tangential > 0.5) {
+        const dAngleDeg = (dAngle * 180) / Math.PI;
+        deltaSteps = (dAngleDeg / TOTAL_SWEEP) * MAX_STEP * 1.15;
+      }
+      else {
+        const pxPerStep = e.pointerType === 'touch' ? 11 : 9;
+        deltaSteps = (prev.y - e.clientY) / pxPerStep;
+      }
+    }
+    else {
+      const pxPerStep = e.pointerType === 'touch' ? 11 : 9;
+      deltaSteps = (prev.y - e.clientY) / pxPerStep;
+    }
+
+    prevPointRef.current = { x: e.clientX, y: e.clientY };
+    accumStepRef.current = Math.max(0, Math.min(MAX_STEP, accumStepRef.current + deltaSteps));
+    commitStep(accumStepRef.current);
   }
 
   function handlePointerEnd(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragging)
+    if (!draggingRef.current)
       return;
-    setDragging(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    draggingRef.current = false;
+    activePointerIdRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     }
+    catch {
+      // Ignore release errors
+    }
+  }
+
+  function handleLostPointerCapture() {
+    draggingRef.current = false;
+    activePointerIdRef.current = null;
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -103,7 +171,7 @@ export function RotaryDial({ onDetent }: RotaryDialProps) {
   const angle = START_ANGLE + (step / MAX_STEP) * TOTAL_SWEEP;
 
   return (
-    <div className="min-w-[152px] space-y-2">
+    <div className="min-w-0 space-y-2 sm:min-w-[152px]">
       <div className="flex items-center justify-between gap-3 text-xs">
         <h2 className="whitespace-nowrap text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Rotary Detent
@@ -130,9 +198,11 @@ export function RotaryDial({ onDetent }: RotaryDialProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
+          onLostPointerCapture={handleLostPointerCapture}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={handleKeyDown}
-          style={{ touchAction: 'pan-x' }}
-          className="relative flex size-[104px] cursor-ns-resize select-none items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-emerald-500"
+          style={{ touchAction: 'none' }}
+          className="wal-dial relative flex size-[116px] cursor-ns-resize touch-none select-none items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-emerald-500 sm:size-[104px]"
         >
           {/* Detent scale ring */}
           <svg

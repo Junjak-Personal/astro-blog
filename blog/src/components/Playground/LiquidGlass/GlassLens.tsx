@@ -43,22 +43,38 @@ function buildLensStyle({
     };
   }
 
-  // Fallback for Safari / Firefox where backdrop-filter: url(#id) does not render SVG displacement.
+  // Fallback for iOS Safari / WebKit / Firefox where backdrop-filter: url(#id) does not render SVG displacement.
   if (!svgBackdropSupported) {
-    const fallbackBlur = Math.max(settings.blur, 6);
-    const backdrop = `blur(${fallbackBlur}px) saturate(1.75) contrast(1.06)`;
+    const scaleRatio = Math.min(1, settings.scale / 80);
+    const chromaRatio = (settings.chromatic / 100) * scaleRatio;
+    const fallbackBlur = Math.max(settings.blur, 6 + Math.round(scaleRatio * 4));
+    const saturate = (1.55 + scaleRatio * 0.45).toFixed(2);
+    const contrast = (1.04 + scaleRatio * 0.08).toFixed(2);
+    const backdrop = `blur(${fallbackBlur}px) saturate(${saturate}) contrast(${contrast})`;
+    const shadows = [
+      `inset 0 1.5px 2px rgba(255, 255, 255, ${topRim})`,
+      `inset 0 -2px 5px rgba(255, 255, 255, ${bottomRim})`,
+      `inset 2px 0 6px rgba(255, 255, 255, ${(0.12 + rimRatio * 0.28).toFixed(3)})`,
+      `inset 0 0 ${Math.round(8 + scaleRatio * 14)}px rgba(255, 255, 255, ${(0.08 + scaleRatio * 0.14).toFixed(3)})`,
+    ];
+
+    if (chromaRatio > 0.02) {
+      const chromaAlpha = (0.14 + chromaRatio * 0.32).toFixed(3);
+      shadows.push(
+        `inset 2.5px 0 6px rgba(56, 189, 248, ${chromaAlpha})`,
+        `inset -2.5px 0 6px rgba(251, 113, 133, ${chromaAlpha})`,
+      );
+    }
+
+    shadows.push('0 14px 36px rgba(0, 0, 0, 0.24)');
+
     return {
       backdropFilter: backdrop,
       WebkitBackdropFilter: backdrop,
       background:
-        'linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 52%, rgba(255,255,255,0.16) 100%)',
+        'linear-gradient(135deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 48%, rgba(255,255,255,0.18) 100%)',
       border: `1px solid rgba(255, 255, 255, ${outerBorder})`,
-      boxShadow: [
-        `inset 0 1.5px 2px rgba(255, 255, 255, ${topRim})`,
-        `inset 0 -2px 4px rgba(255, 255, 255, ${bottomRim})`,
-        `inset 2px 0 6px rgba(255, 255, 255, ${(rimRatio * 0.25).toFixed(3)})`,
-        '0 14px 36px rgba(0, 0, 0, 0.24)',
-      ].join(', '),
+      boxShadow: shadows.join(', '),
     };
   }
 
@@ -110,6 +126,8 @@ export function GlassLens({
   const filterId = `lg-filter-${rawId.replace(/[^a-z0-9]/gi, '')}`;
 
   const [isDragging, setIsDragging] = useState(false);
+  const draggingRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
   const dragOffsetRef = useRef<Point>({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -137,12 +155,21 @@ export function GlassLens({
       y: pointerY - position.y,
     };
 
-    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingRef.current = true;
+    activePointerIdRef.current = event.pointerId;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    catch {
+      // Synthetic pointer events may not support pointer capture
+    }
     setIsDragging(true);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId))
+    if (!draggingRef.current)
+      return;
+    if (activePointerIdRef.current !== null && event.pointerId !== activePointerIdRef.current)
       return;
     const parent = containerRef.current?.parentElement;
     if (!parent)
@@ -154,7 +181,27 @@ export function GlassLens({
     onMove(clampPosition({ x: rawX, y: rawY }));
   }
 
+  function endDrag(event?: PointerEvent<HTMLDivElement>) {
+    if (!draggingRef.current)
+      return;
+    draggingRef.current = false;
+    activePointerIdRef.current = null;
+    if (event) {
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      }
+      catch {
+        // Ignore capture release errors
+      }
+    }
+    setIsDragging(false);
+  }
+
   function handleLostPointerCapture() {
+    draggingRef.current = false;
+    activePointerIdRef.current = null;
     setIsDragging(false);
   }
 
@@ -294,7 +341,10 @@ export function GlassLens({
         aria-label="Draggable glass lens. Drag or use arrow keys to move."
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
         onLostPointerCapture={handleLostPointerCapture}
+        onContextMenu={(e) => e.preventDefault()}
         onKeyDown={handleKeyDown}
         onClick={(e) => e.stopPropagation()}
         className="lg-lens-handle lg-lens-motion absolute left-0 top-0 z-10 flex items-center gap-3 focus-visible:rounded-2xl"

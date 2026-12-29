@@ -93,7 +93,7 @@ export function SynthTuner({
                 aria-pressed={isActive}
                 onClick={() => onSelectPreset(preset.id)}
                 className={cn(
-                  'h-7 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500',
+                  'min-h-[36px] touch-manipulation rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500 sm:h-7 sm:min-h-0 sm:px-2',
                   isActive
                     ? 'border-emerald-500 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                     : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -113,7 +113,7 @@ export function SynthTuner({
           <div
             role="group"
             aria-label="Oscillator waveform"
-            className="inline-flex h-7 rounded-md border border-border bg-muted/40 p-0.5"
+            className="inline-flex min-h-[36px] rounded-md border border-border bg-muted/40 p-0.5 sm:h-7 sm:min-h-0"
           >
             {WAVEFORMS.map((wf) => (
               <button
@@ -126,7 +126,7 @@ export function SynthTuner({
                   onAudition();
                 }}
                 className={cn(
-                  'rounded-[4px] px-2 font-mono text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500',
+                  'min-w-[38px] touch-manipulation rounded-[4px] px-2 font-mono text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500 sm:min-w-0',
                   params.waveform === wf.id
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -143,7 +143,7 @@ export function SynthTuner({
           <div
             role="group"
             aria-label="Biquad filter mode"
-            className="inline-flex h-7 rounded-md border border-border bg-muted/40 p-0.5"
+            className="inline-flex min-h-[36px] rounded-md border border-border bg-muted/40 p-0.5 sm:h-7 sm:min-h-0"
           >
             {FILTERS.map((fl) => (
               <button
@@ -156,7 +156,7 @@ export function SynthTuner({
                   onAudition();
                 }}
                 className={cn(
-                  'rounded-[4px] px-2 font-mono text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500',
+                  'min-w-[38px] touch-manipulation rounded-[4px] px-2 font-mono text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500 sm:min-w-0',
                   params.filterType === fl.id
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -219,7 +219,7 @@ export function SynthTuner({
             type="button"
             data-testid="audition-btn"
             onClick={onAudition}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:h-8 sm:min-h-0 sm:px-2.5"
           >
             <Play className="size-3.5" aria-hidden="true" />
             Test
@@ -228,7 +228,7 @@ export function SynthTuner({
             type="button"
             data-testid="reset-btn"
             onClick={onReset}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:h-8 sm:min-h-0 sm:px-2.5"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             Reset
@@ -241,7 +241,7 @@ export function SynthTuner({
             data-testid="toggle-code-btn"
             aria-expanded={showCode}
             onClick={() => setShowCode((v) => !v)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:h-8 sm:min-h-0 sm:px-2.5"
           >
             <Code2 className="size-3.5" aria-hidden="true" />
             TS
@@ -251,7 +251,7 @@ export function SynthTuner({
             data-testid="copy-snippet-btn"
             onClick={() => void handleCopy()}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500',
+              'inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:h-8 sm:min-h-0 sm:px-2.5',
               copied
                 ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                 : 'border-border bg-primary text-primary-foreground hover:bg-primary/90',
@@ -268,7 +268,7 @@ export function SynthTuner({
       {showCode && (
         <pre
           data-testid="snippet-preview"
-          className="max-h-56 overflow-x-auto overflow-y-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground"
+          className="max-h-56 max-w-full overflow-x-auto overflow-y-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground"
         >
           <code>{snippet}</code>
         </pre>

@@ -236,7 +236,8 @@ ${filterPrimitives}
 
 /**
  * Detects whether the current browser reliably renders SVG url(#id) filters inside backdrop-filter.
- * Currently Chromium-based engines render SVG backdrop filters; Safari & Firefox need CSS fallback.
+ * Currently Chromium-based desktop/Android engines render SVG backdrop filters;
+ * iOS (all browsers use WebKit), macOS Safari, and Firefox need the CSS glass fallback.
  */
 export function detectSvgBackdropSupport(): boolean {
   if (typeof window === 'undefined' || typeof CSS === 'undefined' || typeof CSS.supports !== 'function') {
@@ -249,6 +250,8 @@ export function detectSvgBackdropSupport(): boolean {
 
   const ua = navigator.userAgent;
   const isFirefox = /Firefox\//i.test(ua);
-  const isSafariOnly = /Safari\//i.test(ua) && !/Chrome\/|Chromium\/|Edg\/|OPR\/|CriOS\//i.test(ua);
-  return !isFirefox && !isSafariOnly;
+  // Every browser on iOS / iPadOS (Safari, CriOS, FxiOS, EdgiOS) runs on WebKit.
+  const isIosWebKit = /iPhone|iPad|iPod|CriOS\/|FxiOS\/|EdgiOS\//i.test(ua);
+  const isSafariOnly = /Safari\//i.test(ua) && !/Chrome\/|Chromium\/|Edg\/|OPR\//i.test(ua);
+  return !isFirefox && !isIosWebKit && !isSafariOnly;
 }

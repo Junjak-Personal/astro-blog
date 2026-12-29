@@ -111,14 +111,14 @@ export function TokenExporter({
     <section
       aria-label="Export color tokens"
       data-testid="token-exporter"
-      className="flex flex-col gap-2"
+      className="flex min-w-0 max-w-full flex-col gap-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold tracking-tight text-foreground">
           토큰 내보내기
         </h2>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={prefixId} className="sr-only">
             Token prefix
           </label>
@@ -130,13 +130,13 @@ export function TokenExporter({
             placeholder="brand"
             aria-label="Token prefix"
             data-testid="token-prefix-input"
-            className="h-8 w-24 rounded-md border border-border bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-10 w-28 rounded-md border border-border bg-background px-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:h-8 sm:w-24 sm:text-xs"
           />
 
           <div
             role="tablist"
             aria-label="Export format"
-            className="inline-flex h-8 items-center rounded-md border border-border bg-muted/50 p-0.5"
+            className="inline-flex min-h-[40px] items-center rounded-md border border-border bg-muted/50 p-0.5 sm:h-8 sm:min-h-0"
           >
             {FORMAT_TABS.map((tab) => {
               const active = format === tab.id;
@@ -149,7 +149,7 @@ export function TokenExporter({
                   data-testid={`export-tab-${tab.id}`}
                   onClick={() => setFormat(tab.id)}
                   className={cn(
-                    'inline-flex h-7 items-center rounded px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+                    'inline-flex min-h-[34px] touch-manipulation items-center rounded px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:h-7 sm:min-h-0 sm:px-2',
                     active
                       ? 'bg-background text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground',
@@ -163,8 +163,8 @@ export function TokenExporter({
         </div>
       </div>
 
-      <div className="relative flex flex-1 flex-col overflow-hidden rounded-lg border border-border bg-muted/30">
-        <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
+      <div className="relative flex min-w-0 max-w-full flex-1 flex-col overflow-hidden rounded-lg border border-border bg-muted/30">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1.5">
           <span className="font-mono text-[11px] text-muted-foreground">
             {format === 'css' && 'tokens.css (@supports oklch)'}
             {format === 'tailwind' && 'theme.css (Tailwind v4)'}
@@ -187,7 +187,7 @@ export function TokenExporter({
               data-copied={copyState === 'copied' ? '' : undefined}
               data-failed={copyState === 'failed' ? '' : undefined}
               data-testid="export-copy-button"
-              className="inline-flex min-h-7 min-w-16 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-[38px] min-w-16 touch-manipulation items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:min-h-7"
             >
               {copyState === 'copied'
                 ? <Check className="size-3.5" aria-hidden="true" />
@@ -199,7 +199,7 @@ export function TokenExporter({
 
         <pre
           tabIndex={0}
-          className="max-h-72 flex-1 overflow-auto font-mono text-foreground focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-ring"
+          className="max-h-72 max-w-full flex-1 overflow-x-auto overflow-y-auto font-mono text-foreground focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-ring"
         >
           <code id={codeId} ref={codeRef} data-testid="export-code">
             {output}

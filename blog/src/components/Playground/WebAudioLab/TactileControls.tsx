@@ -146,10 +146,10 @@ export function TactileControls({
     <div className="divide-y divide-border">
       {/* Row 1: Toggle Switch + Segmented Control */}
       <div className="grid grid-cols-1 gap-3 pb-3 sm:grid-cols-2 sm:items-center">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex min-h-[40px] items-center justify-between gap-3 sm:min-h-0">
           <label
             htmlFor={switchId}
-            className="cursor-pointer text-xs font-medium tracking-wide text-muted-foreground uppercase"
+            className="cursor-pointer touch-manipulation py-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
           >
             Toggle
             {' '}
@@ -174,7 +174,7 @@ export function TactileControls({
           <div
             role="group"
             aria-label="Segmented pitch control"
-            className="inline-flex h-8 rounded-md border border-border bg-muted/40 p-0.5"
+            className="inline-flex min-h-[38px] rounded-md border border-border bg-muted/40 p-0.5 sm:h-8 sm:min-h-0"
           >
             {SEGMENT_OPTIONS.map((label, idx) => {
               const active = idx === segmentIdx;
@@ -186,7 +186,7 @@ export function TactileControls({
                   aria-pressed={active}
                   onClick={() => handleSegmentSelect(idx)}
                   className={cn(
-                    'min-w-[34px] rounded-[4px] px-2 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500',
+                    'min-w-[38px] touch-manipulation rounded-[4px] px-2 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500 sm:min-w-[34px]',
                     active
                       ? 'bg-background text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground',
@@ -254,10 +254,32 @@ export function TactileControls({
           type="button"
           data-testid="hold-button"
           aria-label={confirmed ? 'Hold action confirmed' : 'Press and hold to confirm'}
-          onPointerDown={startHold}
-          onPointerUp={stopHoldEarly}
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0)
+              return;
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
+            catch {
+              // Ignore synthetic pointer capture errors
+            }
+            startHold();
+          }}
+          onPointerUp={(e) => {
+            try {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+            }
+            catch {
+              // Ignore
+            }
+            stopHoldEarly();
+          }}
           onPointerLeave={stopHoldEarly}
           onPointerCancel={stopHoldEarly}
+          onLostPointerCapture={stopHoldEarly}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
               e.preventDefault();
@@ -271,7 +293,7 @@ export function TactileControls({
             }
           }}
           className={cn(
-            'relative inline-flex h-9 min-w-[156px] select-none items-center justify-center overflow-hidden rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500',
+            'wal-hold-btn relative inline-flex min-h-[44px] min-w-[156px] touch-none select-none items-center justify-center overflow-hidden rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:h-9 sm:min-h-0',
             confirmed
               ? 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
               : 'border-border bg-card text-foreground hover:bg-muted/60',

@@ -49,6 +49,14 @@
   forced-color-adjust: none;
 }
 
+.oklch-lab-canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Progressive enhancement with CSS contrast-color() + RCS color(from ... xyz) fallback */
 .oklch-auto-fg {
   background-color: var(--swatch-bg);
@@ -91,6 +99,15 @@
   border: 0;
   background: transparent;
   cursor: pointer;
+  touch-action: pan-y;
+}
+
+@media (pointer: coarse), (max-width: 639px) {
+  .oklch-slider {
+    --slider-track-size: 0.4375rem;
+    --slider-thumb-size: 1.375rem;
+    block-size: 2.5rem;
+  }
 }
 
 @supports not (opacity: progress(1, 0, 100)) {

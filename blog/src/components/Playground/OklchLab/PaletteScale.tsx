@@ -54,7 +54,7 @@ export function PaletteScale({
   return (
     <section aria-label="50 to 950 color scale" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <h2 className="text-sm font-semibold tracking-tight text-foreground">
             50–950 스케일
           </h2>
@@ -102,7 +102,7 @@ export function PaletteScale({
                 style={style}
                 aria-pressed={isSelected}
                 aria-label={`Select step ${swatch.step}, ${swatch.hex}, auto foreground ${swatch.autoForeground}`}
-                className="oklch-lab-swatch oklch-auto-fg flex h-16 flex-col justify-between p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                className="oklch-lab-swatch oklch-auto-fg flex h-16 touch-manipulation flex-col justify-between p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               >
                 <div className="flex items-center justify-between gap-1 font-mono text-[11px] font-semibold">
                   <span>{swatch.step}</span>
@@ -130,12 +130,12 @@ export function PaletteScale({
                     onClick={() => handleCopy(hexKey, swatch.hex, `${swatch.step} HEX`)}
                     aria-label={`Copy step ${swatch.step} HEX ${swatch.hex}`}
                     data-testid={`copy-hex-${swatch.step}`}
-                    className="inline-flex min-h-6 min-w-0 flex-1 items-center justify-between gap-1 rounded px-1 font-mono text-[10px] text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-[36px] min-w-0 flex-1 touch-manipulation items-center justify-between gap-1 rounded px-1.5 font-mono text-[11px] text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:min-h-6 sm:px-1 sm:text-[10px]"
                   >
                     <span className="truncate">{swatch.hex}</span>
                     {copiedKey === hexKey
                       ? <Check className="size-3 shrink-0" aria-hidden="true" />
-                      : <Copy className="size-2.5 shrink-0 opacity-60" aria-hidden="true" />}
+                      : <Copy className="size-3 shrink-0 opacity-60 sm:size-2.5" aria-hidden="true" />}
                   </button>
                 </div>
 
@@ -144,7 +144,7 @@ export function PaletteScale({
                   onClick={() => handleCopy(oklchKey, swatch.cssOklch, `${swatch.step} OKLCH`)}
                   aria-label={`Copy step ${swatch.step} OKLCH ${swatch.cssOklch}`}
                   data-testid={`copy-oklch-${swatch.step}`}
-                  className="inline-flex min-h-6 w-full items-center justify-between gap-1 rounded px-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-[36px] w-full touch-manipulation items-center justify-between gap-1 rounded px-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:min-h-6 sm:px-1 sm:text-[10px]"
                 >
                   <span className="truncate">
                     L
@@ -155,7 +155,7 @@ export function PaletteScale({
                   </span>
                   {copiedKey === oklchKey
                     ? <Check className="size-3 shrink-0 text-foreground" aria-hidden="true" />
-                    : <Copy className="size-2.5 shrink-0 opacity-50" aria-hidden="true" />}
+                    : <Copy className="size-3 shrink-0 opacity-50 sm:size-2.5" aria-hidden="true" />}
                 </button>
 
                 <div className="mt-0.5 flex flex-col gap-0.5 border-t border-border pt-1 font-mono text-[10px] tabular-nums text-muted-foreground">
