@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bgLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#27272a" />
+      <stop offset="100%" stop-color="#18181b" />
+    </linearGradient>
+    <radialGradient id="sphereGrad" cx="38%" cy="34%" r="64%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="45%" stop-color="#a1a1aa" />
+      <stop offset="82%" stop-color="#27272a" />
+      <stop offset="100%" stop-color="#09090b" />
+    </radialGradient>
+    <pattern id="bayerLight" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#f7f7f5" />
+      <rect x="0" y="0" width="2" height="2" fill="#18181b" />
+      <rect x="4" y="4" width="2" height="2" fill="#18181b" />
+    </pattern>
+    <pattern id="bayerMid" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#f7f7f5" />
+      <rect x="0" y="0" width="2" height="2" fill="#18181b" />
+      <rect x="4" y="0" width="2" height="2" fill="#18181b" />
+      <rect x="2" y="2" width="2" height="2" fill="#18181b" />
+      <rect x="6" y="2" width="2" height="2" fill="#18181b" />
+      <rect x="0" y="4" width="2" height="2" fill="#18181b" />
+      <rect x="4" y="4" width="2" height="2" fill="#18181b" />
+      <rect x="2" y="6" width="2" height="2" fill="#18181b" />
+      <rect x="6" y="6" width="2" height="2" fill="#18181b" />
+    </pattern>
+    <pattern id="bayerDark" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#18181b" />
+      <rect x="2" y="2" width="2" height="2" fill="#f7f7f5" />
+      <rect x="6" y="6" width="2" height="2" fill="#f7f7f5" />
+    </pattern>
+    <clipPath id="leftHalf">
+      <rect x="0" y="0" width="320" height="360" />
+    </clipPath>
+    <clipPath id="rightHalf">
+      <rect x="320" y="0" width="320" height="360" />
+    </clipPath>
+    <clipPath id="rightSphere">
+      <circle cx="320" cy="180" r="108" />
+    </clipPath>
+  </defs>
+
+  <!-- Left half: smooth continuous tone -->
+  <g clip-path="url(#leftHalf)">
+    <rect width="640" height="360" fill="url(#bgLeft)" />
+    <circle cx="320" cy="180" r="108" fill="url(#sphereGrad)" />
+  </g>
+
+  <!-- Right half: 1-bit dithered tone -->
+  <g clip-path="url(#rightHalf)">
+    <rect width="640" height="360" fill="url(#bayerDark)" />
+    <g clip-path="url(#rightSphere)">
+      <rect x="212" y="72" width="216" height="216" fill="url(#bayerMid)" />
+      <circle cx="290" cy="146" r="78" fill="url(#bayerLight)" />
+      <path d="M 358 102 A 108 108 0 0 1 320 288 L 428 288 L 428 102 Z" fill="url(#bayerDark)" opacity="0.92" />
+    </g>
+    <circle cx="320" cy="180" r="108" fill="none" stroke="#18181b" stroke-width="2" />
+  </g>
+
+  <!-- Split divider line with emerald thread -->
+  <line x1="320" y1="0" x2="320" y2="360" stroke="#10b981" stroke-width="3" />
+  <circle cx="320" cy="180" r="14" fill="#ffffff" stroke="#059669" stroke-width="2.5" />
+  <path d="M 315 180 L 325 180 M 317.5 176.5 L 314 180 L 317.5 183.5 M 322.5 176.5 L 326 180 L 322.5 183.5" fill="none" stroke="#09090b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
