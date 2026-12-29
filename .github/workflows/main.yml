@@ -9,6 +9,12 @@ on:
     paths:
       - 'blog/**'
       - '.github/workflows/main.yml'
+  pull_request:
+    branches:
+      - prd/blog
+    paths:
+      - 'blog/**'
+      - '.github/workflows/main.yml'
 
 permissions: {}
 
