@@ -1,0 +1,406 @@
+---
+title: Local-First CRDT Lab
+category: Web
+thumbnail: /images/blog/local-first-crdt-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['local-first', 'crdt', 'distributed-systems', 'opfs', 'web-locks', 'frontend-trend', 'ai']
+description: Four interactive labs dissecting HLC, join-semilattice CRDTs, RGA collaborative text, Merkle delta sync, and browser OPFS, Web Locks, and BroadcastChannel.
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCrdtLab.astro';
+
+<TableOfContents>
+- Overview
+  - Limits of Optimistic UI and the Seven Local-First Ideals
+  - Local-First Ecosystem Landscape as of December 2026
+- Network Partitions and Join-Semilattices: HLC · LWW · PN-Counter · OR-Set
+  - The Three Semilattice Axioms and Hybrid Logical Clocks
+  - Interactive Merge Model Lab
+  - Core TypeScript Implementation and Pitfalls
+- Index-Free Collaborative Text: RGA Sequence CRDT
+  - Causal Trees and Tombstone Ordering
+  - Interactive RGA Dual Editor Lab
+  - Core TypeScript Implementation and Optimization Notes
+- Deltas Instead of Full State: State Vectors and Merkle Buckets
+  - Anti-Entropy Protocols and Bucket Hash Trees
+  - Interactive 4-Node Topology & Merkle Delta Lab
+  - Core TypeScript Implementation and Bandwidth Optimization
+- Browser Local-First Primitives: OPFS · Web Locks · BroadcastChannel
+  - Browser Support Matrix as of December 2026
+  - Interactive Browser Primitives Probe Lab
+  - Core Implementation and Safari / Multi-Tab Pitfalls
+- Adopting Local-First and Its Real Costs
+  - Server-Centric State vs Local-First Comparison
+  - Tombstone GC, Schema Migrations, and Authorization
+- References
+</TableOfContents>
+
+> This post and its interactive demos were written and built with AI.
+
+## Overview
+
+### Limits of Optimistic UI and the Seven Local-First Ideals
+
+Traditional web applications bind every state mutation to a server request-response round trip. Even when teams add **Optimistic UI** to mutate the interface immediately and roll back on failure, cache invalidation and rollback reconciliation quickly tangle as soon as a device goes offline for more than a few seconds or two peers edit the same document concurrently. As long as client state remains a disposable cache of the server, offline editing and multiplayer collaboration turn into layers of edge-case handling.
+
+In 2019, researchers at Ink & Switch inverted this architecture in their essay *Local-first software: You own your data, in spite of the cloud*, defining seven ideals:
+
+1. No spinners: reads and writes complete immediately against local storage.
+2. Data is not trapped on one device: background synchronization keeps devices aligned.
+3. The network is optional: core editing continues to work offline.
+4. Seamless collaboration: concurrent edits merge deterministically without manual locking.
+5. The Long Now: local data outlives any single hosted service.
+6. Security and privacy by default: end-to-end encryption keeps relay servers blind to plaintext.
+7. User ownership and control: data remains inspectable and exportable in open formats.
+
+Turning those ideals into production web software rests on two technical pillars: **Conflict-free Replicated Data Types (CRDTs)** for mathematical convergence, and native browser primitives (**OPFS, Web Locks, and BroadcastChannel**) for durable local persistence and multi-tab coordination.
+
+### Local-First Ecosystem Landscape as of December 2026
+
+As of December 2026, the ecosystem has matured along two main tracks: pure CRDT libraries and Postgres-backed sync engines.
+
+- **Yjs**: A pure JavaScript YATA-based CRDT library deeply integrated with ProseMirror, Tiptap, and CodeMirror, serving as the de facto standard for collaborative rich-text editors. Stable v13.6.x runs widely in production while v14 release candidates continue development.
+- **Automerge**: Automerge 3.0 shipped in July 2025 with a columnar in-memory storage engine that dramatically reduced memory overhead on large histories. Later 3.5/3.6 releases in 2026 added author tracking and Ed25519 history signing, followed by Automerge Repo 3.0 in December 2026 built on its next-generation Subduction sync protocol.
+- **Figma & Linear**: Not every real-time product needs full peer-to-peer CRDTs. Figma avoids general CRDT complexity by combining a centralized server arrival order for per-property LWW with fractional indexing for sibling layer order. Linear popularized the object sync engine pattern by hydrating its graph directly from IndexedDB for instant local reads while queuing mutations over WebSockets and GraphQL for server-ordered resolution.
+- **ElectricSQL · Rocicorp Zero · LiveStore**: Postgres WAL-driven sync engines also reached production maturity. ElectricSQL reached 1.0 GA in March 2025 as an HTTP-native read-path sync engine and was acquired by Databricks in August 2026; while the managed Electric Cloud service wound down, the core Apache 2.0 sync engine and PGlite remain open source. Rocicorp Zero reached 1.0 GA in June 2026, pairing `zero-client` (IndexedDB/ZQL) with `zero-cache` over Postgres WAL. LiveStore entered beta in mid-2025, combining event sourcing with reactive local SQLite across WebAssembly, Node.js, and React Native.
+
+Rather than wrapping an external framework, this post implements a zero-dependency TypeScript CRDT engine from scratch and lets you inspect partitions, clock skew, shuffled packets, serialized byte savings, and native browser locks across four live labs.
+
+---
+
+## Network Partitions and Join-Semilattices: HLC · LWW · PN-Counter · OR-Set
+
+### The Three Semilattice Axioms and Hybrid Logical Clocks
+
+State-based CRDTs (CvRDTs), formalized by Shapiro et al. (2011), model replica states as a set $S$ equipped with a merge operator $\sqcup: S \times S \to S$ forming a **join-semilattice**. When merge satisfies three algebraic axioms for all states $a, b, c \in S$, every replica converges to the exact same state regardless of packet delay, reordering, or duplicate delivery (Strong Eventual Consistency):
+
+$$
+\begin{aligned}
+a \sqcup b &= b \sqcup a && \text{(Commutativity)} \\
+(a \sqcup b) \sqcup c &= a \sqcup (b \sqcup c) && \text{(Associativity)} \\
+a \sqcup a &= a && \text{(Idempotence)}
+\end{aligned}
+$$
+
+Relying solely on physical wall time (`Date.now()`) to order updates fails because NTP adjustments and device clock skew can invert causality. The **Hybrid Logical Clock (HLC)** by Kulkarni et al. (2014) pairs bounded physical time $l$, a monotonic logical counter $c$, and a deterministic node identifier tie-breaker $id$ into a tuple $(l, c, id)$ that preserves causal order and establishes a strict total order:
+
+$$
+l' = \max(l_{\text{local}}, l_{\text{remote}}, pt), \qquad
+c' = \begin{cases}
+\max(c_{\text{local}}, c_{\text{remote}}) + 1 & \text{if } l' = l_{\text{local}} = l_{\text{remote}} \\
+c_{\text{local}} + 1 & \text{if } l' = l_{\text{local}} > l_{\text{remote}} \\
+c_{\text{remote}} + 1 & \text{if } l' = l_{\text{remote}} > l_{\text{local}} \\
+0 & \text{otherwise}
+\end{cases}
+$$
+
+Even within the same join-semilattice framework, conflict semantics depend entirely on the chosen data structure:
+
+```mermaid
+flowchart LR
+  Base["Shared Initial State"] --> A["Alice (Offline Edit)"]
+  Base --> B["Bob (Offline Edit)"]
+  A --> Join["Merge Operator (A ⊔ B)"]
+  B --> Join
+  Join --> LWW["LWW-Register: Highest HLC Wins"]
+  Join --> PN["PN-Counter: Pointwise Max Join"]
+  Join --> OR["OR-Set: Added Tags Minus Tombstones"]
+```
+
+- **LWW-Register**: Keeps whichever write carries the greatest HLC timestamp. It is compact and simple, but concurrent edits to the same field during a partition silently drop one side (**Lost Update**), and a peer whose clock runs ahead wins even when it wrote earlier in wall time.
+- **PN-Counter**: Maintains separate per-replica increment ($P$) and decrement ($N$) vectors, merging via element-wise $\max$ and evaluating $\sum_i P[i] - \sum_i N[i]$.
+- **OR-Set (Observed-Remove Set)**: Assigns a fresh unique tag on every insertion $(v, t)$, while deletion tombstones only the tags currently observed by that replica. If Alice deletes a tag while Bob concurrently adds the same value with a new tag, Bob's tag is absent from Alice's tombstone set and survives merge (**Add-Wins**).
+
+### Interactive Merge Model Lab
+
+Keep the network **Partitioned**, switch across LWW-Register, PN-Counter, and OR-Set, edit both Alice and Bob concurrently, and click **Sync & Merge**. In the LWW tab, slide Bob's clock skew negative or positive to watch the winning write flip. Click **Verify Axioms** at any time to evaluate commutativity, idempotence, and associativity against the live replica states.
+
+<LocalFirstCrdtLab lab="conflict" />
+
+### Core TypeScript Implementation and Pitfalls
+
+Below are the HLC receive update rule and OR-Set join operator powering the lab above.
+
+```ts title="hlc.ts & crdtPrimitives.ts"
+export function receiveHlc(
+  local: HlcTimestamp,
+  remote: HlcTimestamp,
+  physicalNowMs: number,
+): HlcTimestamp {
+  const pt = Math.max(0, Math.floor(physicalNowMs));
+  const nextWall = Math.max(local.wallMs, remote.wallMs, pt);
+
+  let nextCounter = 0;
+  if (nextWall === local.wallMs && nextWall === remote.wallMs) {
+    nextCounter = Math.max(local.counter, remote.counter) + 1;
+  }
+  else if (nextWall === local.wallMs) {
+    nextCounter = local.counter + 1;
+  }
+  else if (nextWall === remote.wallMs) {
+    nextCounter = remote.counter + 1;
+  }
+
+  return { wallMs: nextWall, counter: nextCounter, nodeId: local.nodeId };
+}
+
+export function mergeOrSet(a: OrSet, b: OrSet): OrSet {
+  return {
+    added: canonicalizeEntries([...a.added, ...b.added]),
+    removed: canonicalizeTags([...a.removed, ...b.removed]),
+  };
+}
+```
+
+Three practical pitfalls appear quickly in production:
+
+- **Clock Drift Bounding in LWW**: If one client's system clock jumps hours ahead, HLC latches $l$ into the future and lets that client win subsequent LWW merges indefinitely. Production systems enforce a maximum drift guard on `|pt - remote.wallMs|` (for example 60 seconds) and reject or clamp out-of-bounds timestamps at the sync boundary.
+- **Replica ID Growth in PN-Counters**: Generating a new random UUID on every page load causes the $P$ and $N$ maps to grow unboundedly with session count. Persist a stable replica ID per device profile or periodically compact historical counts into snapshots.
+- **OR-Set Tombstone Accumulation**: Because `removed` grows monotonically, tags older than the causal stability horizon observed by all active peers must eventually be garbage-collected.
+
+---
+
+## Index-Free Collaborative Text: RGA Sequence CRDT
+
+### Causal Trees and Tombstone Ordering
+
+Positional indices (`insert(2, 'a')`) work locally, but as soon as Alice and Bob insert at index 2 while partitioned, their coordinate systems diverge. Operational Transformation (OT) transforms indices through server-ordered functions $T(op_1, op_2)$, which becomes notoriously fragile without a central authority.
+
+**RGA (Replicated Growable Array)** by Roh et al. (2011) replaces positional indices with globally unique causal character identifiers $id = (\text{clock}, \text{replicaId})$ and stores an immutable `afterId` pointer to the left neighbor present at insertion time. Deletions never splice nodes out of the sequence; instead they mark `deleted = true` (**tombstones**) so concurrent remote inserts referencing a deleted predecessor keep their anchor intact.
+
+$$
+\text{id}_1 < \text{id}_2 \iff (\text{clock}_1 < \text{clock}_2) \lor (\text{clock}_1 = \text{clock}_2 \land \text{replica}_1 < \text{replica}_2)
+$$
+
+When multiple concurrent characters share the same `afterId`, RGA places the **higher ID to the left** (descending sibling order). Because Lamport clocks guarantee every descendant has an ID strictly greater than its parent, scanning forward from `afterId + 1` while `nodes[cursor].id > newNode.id` skips entire higher-priority sibling subtrees cleanly and produces the exact same linear sequence regardless of delivery order.
+
+```mermaid
+flowchart LR
+  ROOT["ROOT"] --> C1["1@S 'C'"]
+  C1 --> C2["2@S 'R'"]
+  C2 --> B1["5@B '2' (Concurrent, Higher ID First)"]
+  B1 --> B2["6@B 'B'"]
+  C2 -. "afterId = 2@S" .-> A1["5@A '1' (Lower ID After Subtree)"]
+  C2 --> C3["3@S 'D'"]
+  C3 --> C4["4@S '†' (Tombstone)"]
+```
+
+### Interactive RGA Dual Editor Lab
+
+In **Offline queue** mode, edit both Alice and Bob's inputs or trigger **Concurrent insert at same index**. Shuffle the queued operation packets, duplicate the head packet, and deliver them one by one or all at once. Both editors and the internal linked-list inspector converge to identical character sequences every time.
+
+<LocalFirstCrdtLab lab="rga" />
+
+### Core TypeScript Implementation and Optimization Notes
+
+Under real networks, a child character can arrive before its `afterId` parent, and a delete packet can arrive before the character it deletes. The implementation below buffers out-of-order operations in `pendingInserts` and `pendingDeletes` and drains them as causal dependencies arrive.
+
+```ts title="rgaText.ts"
+function insertNodeIntoArray(
+  nodes: readonly RgaNode[],
+  op: RgaInsertOp,
+  isTombstoned: boolean,
+): RgaNode[] | null {
+  if (nodes.some((n) => n.idKey === op.idKey))
+    return [...nodes];
+
+  let startIndex = 0;
+  if (op.afterId !== RGA_ROOT_ID) {
+    const parentIndex = nodes.findIndex((n) => n.idKey === op.afterId);
+    if (parentIndex === -1)
+      return null;
+    startIndex = parentIndex + 1;
+  }
+
+  let cursor = startIndex;
+  while (cursor < nodes.length && compareRgaId(nodes[cursor].id, op.id) > 0) {
+    cursor++;
+  }
+
+  const next = [...nodes];
+  next.splice(cursor, 0, {
+    id: op.id,
+    idKey: op.idKey,
+    afterId: op.afterId,
+    char: op.char,
+    deleted: isTombstoned,
+  });
+  return next;
+}
+```
+
+Three optimizations separate a pedagogical RGA from a production collaborative text engine:
+
+- **Run-Length Block Merging**: Allocating one JS object per character explodes heap usage on 100k-character documents. Yjs `Item` structs and Automerge's columnar runs coalesce contiguous keystrokes from the same author into a single run and split only when a remote edit lands in the middle.
+- **Logarithmic Indexing**: Linear `findIndex` and `splice` cost $O(N)$ per keystroke. Production implementations maintain B-trees or skip lists with subtree visible-length counts for $O(\log N)$ offset lookup.
+- **Interleaving Edge Cases**: Standard RGA preserves sibling subtrees for forward concurrent typing, preventing most character-by-character interleaving of words like "Hello" and "World". However, backward concurrent typing (repeatedly inserting at the front of a shared anchor) can still interleave; newer algorithms such as YATA (Yjs) and Fugue record both left and right origin anchors to eliminate this anomaly.
+
+---
+
+## Deltas Instead of Full State: State Vectors and Merkle Buckets
+
+### Anti-Entropy Protocols and Bucket Hash Trees
+
+The simplest CvRDT sync protocol serializes the entire local state and sends it to the peer on every round. Once a workspace holds thousands of entries, transmitting the entire snapshot when only one field changed wastes bandwidth and CPU serialization time.
+
+Anti-entropy protocols solve this by combining **State Vectors** with a **Merkle Bucket Hash Tree**:
+
+1. Each peer partitions keys into $k$ deterministic buckets (`config`, `doc`, `task`, `user` in this lab), hashes each bucket's sorted entries with a deterministic 32-bit FNV-1a digest $h_i$, and rolls them up into a root hash $H_{\text{root}} = \text{Hash}(h_1 \parallel \dots \parallel h_k)$.
+2. In Round 1, peers exchange only the compact $H_{\text{root}}$. If the roots match, synchronization terminates immediately.
+3. Only when roots differ do peers exchange the 4 bucket hashes and state vectors in Round 2, then transmit **only the newer entries inside differing buckets** in Round 3.
+
+$$
+\text{SavedRatio} = 1 - \frac{\text{Bytes}_{\text{root}} + \text{Bytes}_{\text{buckets}} + \text{Bytes}_{\Delta}}{\text{Bytes}_{\text{full}}(A) + \text{Bytes}_{\text{full}}(B)}
+$$
+
+```mermaid
+sequenceDiagram
+  participant A as "Peer A"
+  participant B as "Peer B"
+  A->>B: "Round 1: rootHash (A)"
+  B->>A: "Round 1: rootHash (B)"
+  Note over A,B: "Stop immediately if root hashes match"
+  A->>B: "Round 2: bucketHashes[4] + stateVector"
+  B->>A: "Round 2: bucketHashes[4] + stateVector"
+  Note over A,B: "Select only differing buckets (e.g. doc/*)"
+  A->>B: "Round 3: delta entries in doc/*"
+  B->>A: "Round 3: delta entries in doc/*"
+```
+
+### Interactive 4-Node Topology & Merkle Delta Lab
+
+The network starts partitioned into two islands `(A-B)` and `(C-D)` with only Peer A's `doc/title` modified. Click edges to toggle links, mutate keys on individual peers, and compare **Full state transfer** against **Merkle + State Vector delta** by running **Sync step**. All byte counts are measured directly from serialized UTF-8 JSON payloads.
+
+<LocalFirstCrdtLab lab="merkle" />
+
+### Core TypeScript Implementation and Bandwidth Optimization
+
+```ts title="merkleSync.ts"
+export function computeMerkleDigest(entries: Readonly<Record<string, KvEntry>>): MerkleDigest {
+  const bucketHashes = {} as Record<BucketId, string>;
+  for (const bucket of BUCKET_IDS) {
+    const bucketEntries = Object.values(entries)
+      .filter((entry) => entry.bucket === bucket)
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((e) => `${e.key}=${e.value}@${e.ts.wallMs}:${e.ts.counter}:${e.ts.nodeId}`)
+      .join('|');
+    bucketHashes[bucket] = fnv1aHex(`${bucket}#${bucketEntries}`);
+  }
+  const rootHash = fnv1aHex(BUCKET_IDS.map((b) => `${b}:${bucketHashes[b]}`).join('|'));
+  return { rootHash, bucketHashes };
+}
+```
+
+Key engineering trade-offs when tuning delta sync:
+
+- **RTT vs Bandwidth**: Deeper Merkle trees narrow down single-key diffs tightly but cost extra network round trips. Production protocols (such as Automerge's Bloom-filter sync or Negentropy range reconciliation) widen tree fan-out or piggyback compact state vectors in Round 1 to resolve diffs in 1–2 RTTs.
+- **Hash Collision Resistance**: 32-bit FNV-1a is fast and clear for simulation, but large production datasets face birthday-paradox collision risk that could skip a changed bucket. Production sync engines use at least 128-bit cryptographic hashes (such as BLAKE3 or truncated SHA-256).
+- **Idle Re-verification Cost**: Re-running sync across already-converged peers costs kilobytes under full-state transfer, whereas a Merkle root check terminates after exchanging a few dozen bytes.
+
+---
+
+## Browser Local-First Primitives: OPFS · Web Locks · BroadcastChannel
+
+### Browser Support Matrix as of December 2026
+
+In-memory CRDT convergence alone is not enough once a user closes a tab or opens three tabs of the same application simultaneously. Local-first web apps rely on durable storage plus cross-tab locking and fan-out. According to MDN compatibility data as of December 2026, all three core web platform primitives are **Baseline: Widely available**:
+
+| API | Role | Baseline Status (as of December 2026) | Browser Support Floor | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **OPFS** (`navigator.storage.getDirectory`) | Origin-private high-speed virtual file system | Widely available | Chrome 86 · Edge 86 · Firefox 111 · Safari 15.2 | Requires HTTPS (Secure Context). User-facing file pickers (`showOpenFilePicker`) remain Chromium-only |
+| **Web Locks API** (`navigator.locks`) | Same-origin `exclusive` / `shared` locks across tabs and workers | Widely available (since March 2022) | Chrome 69 · Edge 79 · Firefox 96 · Safari 15.4 | Requires HTTPS. Lock auto-releases when callback Promise settles or tab crashes |
+| **BroadcastChannel** | Same-origin pub/sub across tabs, iframes, and workers | Widely available (since March 2022) | Chrome 54 · Edge 79 · Firefox 38 · Safari 15.4 | Does not echo back to the sender context. Always call `close()` on unmount |
+
+One write-path nuance matters for cross-browser OPFS: `FileSystemFileHandle.createSyncAccessHandle()` inside a Dedicated Web Worker is supported across Chrome 102+, Firefox 111+, and Safari 15.2+ (stabilized synchronous methods in 16.4+), making it the standard persistence layer for SQLite WASM. Main-thread `createWritable()` is supported across Chromium, Firefox (on OPFS handles), and modern Safari (16.4+/26), but older Safari builds or restrictive private-browsing policies can still reject writes—so feature-detect `createWritable` at runtime and pair it with an IndexedDB or in-memory fallback.
+
+```mermaid
+flowchart TB
+  TabA["Tab A (UI + CRDT Store)"] -- "BroadcastChannel delta" --> TabB["Tab B (UI + CRDT Store)"]
+  TabA -- "navigator.locks.request('crdt-doc')" --> Lock["Web Locks Coordinator"]
+  TabB -- "navigator.locks.request('crdt-doc')" --> Lock
+  Lock -- "Serialized snapshot commit" --> OPFS["OPFS (snapshot.json / SQLite WASM)"]
+```
+
+### Interactive Browser Primitives Probe Lab
+
+This lab calls your browser's real `navigator.locks`, `navigator.storage.getDirectory()`, and `BroadcastChannel` APIs directly (falling back automatically to an in-memory implementation with identical semantics if a context restricts an API).
+
+1. **Web Locks contention timeline**: Compare `Exclusive × 3` (strict non-overlapping FIFO serialization) against `Shared × 2 + Exclusive` (two readers execute concurrently while the exclusive writer waits until both release).
+2. **OPFS snapshot & BroadcastChannel**: Write and read real JSON snapshots to OPFS with measured millisecond latency and byte size. Open this article in a second browser tab and click **Broadcast tab** to observe real cross-tab delivery.
+
+<LocalFirstCrdtLab lab="primitives" />
+
+### Core Implementation and Safari / Multi-Tab Pitfalls
+
+```ts title="browserPrimitives.ts"
+export async function writeOpfsSnapshot(payload: SnapshotPayload): Promise<SnapshotOpResult> {
+  const start = performance.now();
+  const json = JSON.stringify(payload, null, 2);
+  const bytes = new TextEncoder().encode(json).byteLength;
+
+  if (navigator.storage?.getDirectory) {
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle('jun-devlog-crdt-lab', { create: true });
+    const file = await dir.getFileHandle('snapshot.json', { create: true });
+    if (typeof file.createWritable === 'function') {
+      const writable = await file.createWritable();
+      await writable.write(json);
+      await writable.close();
+      return { backend: 'opfs', bytes, durationMs: performance.now() - start, payload };
+    }
+  }
+  return { backend: 'memory', bytes, durationMs: performance.now() - start, payload };
+}
+```
+
+Four operational pitfalls deserve explicit safeguards in multi-tab local-first apps:
+
+- **Deadlocks and Leader Election**: Because the browser automatically reclaims a Web Lock when a tab crashes, `navigator.locks` eliminates the stale-lock bugs that plagued `localStorage` mutex hacks. Still, acquiring multiple locks in inconsistent order can deadlock. Always acquire locks in a fixed canonical order, or use `ifAvailable: true` to elect a single leader tab that owns the upstream WebSocket connection.
+- **Exclusive Ownership of `createSyncAccessHandle()`**: When a SQLite WASM worker opens an OPFS file via `createSyncAccessHandle()`, other tabs cannot open the same handle simultaneously. Combining a Web Locks leader worker with `BroadcastChannel` RPC for follower tabs is the standard remedy.
+- **Storage Eviction**: Under disk pressure, browsers can evict origin storage. Call `navigator.storage.persist()` for critical local workspaces and track the last server-acknowledged sync checkpoint explicitly.
+- **No Self-Echo on BroadcastChannel**: `BroadcastChannel.postMessage()` delivers only to *other* same-origin contexts, never to the sender instance itself. Apply mutations to local UI state directly on the sender side.
+
+---
+
+## Adopting Local-First and Its Real Costs
+
+### Server-Centric State vs Local-First Comparison
+
+Local-first is not a universal replacement for request-response APIs. Trading network latency for local responsiveness moves distributed-systems complexity into the client and sync layer.
+
+| Dimension | Traditional Server-Centric (REST / Query Cache) | Local-First (CRDT / Sync Engine) |
+| :--- | :--- | :--- |
+| **Read / Write Latency** | Bound to network RTT (optimistic rollbacks grow complex) | Direct local disk/memory access (instant feedback) |
+| **Offline Editing** | Limited read caching; write queues are fragile | Native behavior with deterministic convergence on reconnect |
+| **Concurrent Conflicts** | Server transactions or optimistic locks (409 Conflict) | Join-semilattice, sequence CRDT, or server-ordered sync log |
+| **Initial Hydration Cost** | Fetches only the current page slice | Requires workspace snapshot or partial query (Shape / ZQL) hydration |
+| **Authorization & Invariants** | Enforced synchronously per API request | Offline writes allowed locally, then re-validated or quarantined at server boundary |
+| **Best-Fit Domains** | Payments, inventory ledgers, strict transactional systems | Documents, notes, canvases, issue trackers, offline field tools |
+
+### Tombstone GC, Schema Migrations, and Authorization
+
+Three real-world costs show up once a local-first system runs in production:
+
+1. **Tombstone Growth and Compaction**: As Lab 2 demonstrated, deleted characters and removed OR-Set tags remain as tombstones. Long-lived documents can accumulate several times more tombstones than visible content. A practical mitigation is coordinator-assisted compaction: once every active replica has synced past a causal stability vector, emit a compacted checkpoint snapshot and require very stale offline clients to re-sync from that checkpoint.
+2. **Schema Migrations Across Offline Clients**: A server database migrates once during deployment, whereas a local-first app inevitably reconnects to a tablet that edited offline for two weeks on an older schema. Favor additive (Expand-Contract) schema changes and keep upcasters in the sync pipeline that can ingest legacy operation shapes safely.
+3. **Authorization and Business Invariants**: Pure CRDT merges cannot enforce global invariants such as "inventory never drops below zero" or "reject edits after permissions were revoked". Hybrid architectures combine local CRDT responsiveness with signed operation histories (such as Automerge's Ed25519 author signing) or server-side custom mutators, quarantining unauthorized offline edits into a fork or surfacing a reconciliation UI.
+
+---
+
+## References
+
+- [Ink & Switch — Local-first software: You own your data, in spite of the cloud (2019)](https://www.inkandswitch.com/local-first/)
+- [Marc Shapiro et al. — A comprehensive study of Convergent and Commutative Replicated Data Types (INRIA RR-7506, 2011)](https://inria.hal.science/inria-00555588)
+- [Sandeep S. Kulkarni et al. — Logical Physical Clocks and Consistent Snapshots in Globally Distributed Databases (2014)](https://cse.buffalo.edu/tech-reports/2014-04.pdf)
+- [Hyun-Gul Roh et al. — Replicated Abstract Data Types: Building Blocks for Collaborative Applications (RGA, 2011)](https://doi.org/10.1016/j.jpdc.2010.12.006)
+- [MDN Web Docs — Origin private file system (OPFS)](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system)
+- [MDN Web Docs — Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+- [MDN Web Docs — Broadcast Channel API](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API)
+- [Yjs Documentation & GitHub](https://docs.yjs.dev/)
+- [Automerge Official Blog & Documentation](https://automerge.org/blog/)
+- [Figma Engineering — How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)
+- [Rocicorp Zero Documentation](https://zero.rocicorp.dev/)
+- [ElectricSQL Documentation](https://electric-sql.com/)
+- [LiveStore Documentation](https://livestore.dev/)
