@@ -40,15 +40,21 @@ import WebGpuComputeLab from '@/components/Blog/WebGpuComputePost/WebGpuComputeL
 
 ## Introduction: General-Purpose GPU Compute Beyond Graphics Pipelines
 
-The earlier [Three.js 3D Shader Lab](/blog/web/graphics/3d-shaders-interactive) focused on the graphics pipeline (Vertex → Rasterizer → Fragment) that computes pixel colors on screen. WebGL 2 can emulate physics simulations or GPGPU workloads by packing floating-point state into offscreen textures (FBOs), yet because it builds on OpenGL ES 3.0, its structural limits for general-purpose parallel compute are clear.
+The earlier [Three.js 3D Shader Lab](/en/blog/web/graphics/3d-shaders-interactive) focused on the graphics pipeline (Vertex → Rasterizer → Fragment) that computes pixel colors on screen.
+
+WebGL 2 can emulate physics simulations or GPGPU workloads by packing floating-point state into offscreen textures (FBOs). Because it builds on OpenGL ES 3.0, however, its structural limits for general-purpose parallel compute are clear.
 
 - **No Compute Shader stage**: There is no `@compute` stage to dispatch threads across an arbitrary 1D array or 2D grid. You must draw a fullscreen quad to force fragment shaders to execute.
 - **No arbitrary memory scatter**: A fragment shader can only write to its own pixel output. Patterns where a particle deposits pheromone into an arbitrary grid cell, or threads accumulate partial sums in shared memory, cannot be expressed directly.
 - **Global state machine and validation overhead**: Global bindings such as `gl.bindBuffer` and `gl.useProgram` mutate on every draw call, forcing the driver to validate state at draw time.
 
-**WebGPU** brings the explicit design of modern low-level GPU APIs (Vulkan, Metal, Direct3D 12) onto the web security model. Pipelines (`GPUComputePipeline`) and resource bindings (`GPUBindGroup`) are built upfront as immutable objects, compute passes are recorded into a `GPUCommandEncoder`, and work is submitted in batches through `device.queue.submit()`. Instead of GLSL strings, shaders use **WGSL (WebGPU Shading Language)** with explicit types, address spaces, and memory layout rules.
+**WebGPU** brings the explicit design of modern low-level GPU APIs (Vulkan, Metal, Direct3D 12) onto the web security model.
 
-All four labs in this post prioritize a real **WebGPU `@compute` + WGSL pipeline**. In environments where `navigator.gpu` is absent or adapter acquisition fails (certain Linux setups, older devices, or headless test environments), each lab switches automatically to a **`Float32Array` + Canvas 2D fallback engine** running the exact same equations and parameters. On browsers with WebGPU support, click the backend badge at the top right of any lab to switch between `WebGPU Compute` and `CPU Fallback` and measure frame time (ms) and FPS directly.
+Pipelines (`GPUComputePipeline`) and resource bindings (`GPUBindGroup`) are built upfront as immutable objects, compute passes are recorded into a `GPUCommandEncoder`, and work is submitted in batches through `device.queue.submit()`. Instead of GLSL strings, shaders use **WGSL (WebGPU Shading Language)** with explicit types, address spaces, and memory layout rules.
+
+All four labs in this post prioritize a real **WebGPU `@compute` + WGSL pipeline**. Where `navigator.gpu` is absent or adapter acquisition fails (certain Linux setups, older devices, or headless test environments), each lab switches automatically to a **`Float32Array` + Canvas 2D fallback engine** running the exact same equations and parameters.
+
+On browsers with WebGPU support, click the backend badge at the top right of any lab to toggle between `WebGPU Compute` and `CPU Fallback` and measure frame time (ms) and FPS directly.
 
 ---
 
@@ -56,7 +62,9 @@ All four labs in this post prioritize a real **WebGPU `@compute` + WGSL pipeline
 
 ### Three-Tier Thread Coordinates and Shared Memory
 
-Compute shaders execute a 3D grid of **invocations (threads)** instead of vertices or pixels. When the CPU calls `pass.dispatchWorkgroups(wx, wy, wz)`, the GPU assigns each workgroup to a compute unit (CU/SM), where threads sized by `@workgroup_size(x, y, z)` run together. Every invocation identifies its coordinates through three built-in vectors.
+Compute shaders execute a 3D grid of **invocations (threads)** instead of vertices or pixels.
+
+When the CPU calls `pass.dispatchWorkgroups(wx, wy, wz)`, the GPU assigns each workgroup to a compute unit (CU/SM), where threads sized by `@workgroup_size(x, y, z)` run together. Every invocation identifies its coordinates through three built-in vectors.
 
 $$
 \text{global\_invocation\_id} = \text{workgroup\_id} \times \text{workgroup\_size} + \text{local\_invocation\_id}
@@ -74,7 +82,9 @@ flowchart TB
   B1 --> P
 ```
 
-Threads inside the same workgroup share fast on-chip memory declared with `var<workgroup>`. Rather than reading and writing global `storage` memory on every step, each workgroup loads its slice into `shared`, synchronizes all writes with `workgroupBarrier()`, and folds pairs in half until the sum collapses from $O(N)$ sequential additions to $O(\log_2 N)$ parallel steps.
+Threads inside the same workgroup share fast on-chip memory declared with `var<workgroup>`.
+
+Rather than reading and writing global `storage` memory on every step, each workgroup loads its slice into `shared` and synchronizes writes with `workgroupBarrier()`. Folding pairs in half reduces the total sum from $O(N)$ sequential additions to $O(\log_2 N)$ parallel steps.
 
 $$
 T_{\text{seq}}(N) = N - 1, \qquad T_{\text{parallel}}(N) = \lceil \log_2 W \rceil + \lceil \log_2 (N / W) \rceil = \lceil \log_2 N \rceil
@@ -87,7 +97,9 @@ The pairing order inside the workgroup strongly affects real GPU hardware effici
 
 ### Live Workgroup Reduction Lab
 
-Use **Prev/Next** or **Play** to step through shared memory loading, intra-workgroup reduction, and partial-sum merging. Toggle between **Sequential** and **Interleaved** addressing to observe how active thread lanes and reduction arcs reorganize immediately. Click any cell to inspect its `workgroup_id`, `local_invocation_id`, `global_invocation_id`, and exact operand pair. When WebGPU is available, the lab dispatches the real `@compute` shader and verifies the sum through a `MAP_READ` staging buffer.
+Use **Prev/Next** or **Play** to step through shared memory loading, intra-workgroup reduction, and partial-sum merging. Toggle between **Sequential** and **Interleaved** addressing to observe how active thread lanes and reduction arcs reorganize immediately.
+
+Click any cell to inspect its `workgroup_id`, `local_invocation_id`, `global_invocation_id`, and exact operand pair. When WebGPU is available, the lab dispatches the real `@compute` shader and verifies the sum through a `MAP_READ` staging buffer.
 
 <WebGpuComputeLab lab="workgroup" />
 
@@ -137,7 +149,9 @@ fn main(
 
 ### Reaction-Diffusion Equations and the 9-Point Laplacian
 
-In grid-based physical simulations, a cell's next state depends on the current state of its neighbors. Reading and writing the same buffer in place introduces data races depending on thread scheduling order. The **Ping-Pong Storage Buffer** pattern eliminates this hazard: bind buffer A as read-only and buffer B as read-write for one step, then swap their roles on the next step.
+In grid-based physical simulations, a cell's next state depends on the current state of its neighbors. Reading and writing the same buffer in place introduces data races depending on thread scheduling order.
+
+The **Ping-Pong Storage Buffer** pattern eliminates this hazard: bind buffer A as read-only and buffer B as read-write for one step, then swap their roles on the next step.
 
 ```mermaid
 flowchart LR
@@ -157,7 +171,9 @@ $$
 \frac{\partial u}{\partial t} = D_u \nabla^2 u - u v^2 + F(1 - u), \qquad \frac{\partial v}{\partial t} = D_v \nabla^2 v + u v^2 - (F + k)v
 $$
 
-Approximating the discrete Laplacian $\nabla^2$ with only a 4-neighbor cross kernel slows diagonal diffusion and creates axis-aligned artifacts. A **9-point isotropic Laplacian** assigns $-1.0$ to the center, $+0.2$ to orthogonal neighbors, and $+0.05$ to diagonal neighbors, keeping the weight sum at $0$ while yielding rotationally symmetric organic Turing patterns.
+Approximating the discrete Laplacian $\nabla^2$ with only a 4-neighbor cross kernel slows diagonal diffusion and creates axis-aligned artifacts.
+
+A **9-point isotropic Laplacian** assigns $-1.0$ to the center, $+0.2$ to orthogonal neighbors, and $+0.05$ to diagonal neighbors, keeping the weight sum at $0$ while yielding rotationally symmetric organic Turing patterns.
 
 $$
 \nabla^2 f_{x,y} \approx -f_{x,y} + 0.2 \sum_{\text{ortho}} f + 0.05 \sum_{\text{diag}} f
@@ -231,11 +247,15 @@ $$
 - **Alignment ($\bar{\mathbf{v}}_i - \mathbf{v}_i$)**: Steers toward the mean velocity heading of nearby flockmates.
 - **Cohesion ($\bar{\mathbf{p}}_i - \mathbf{p}_i$)**: Pulls toward the local center of mass so the group stays together.
 
-Because each boid $i \in [0, N)$ computes its next position and velocity independently from the previous snapshot, the update maps cleanly onto `@compute @workgroup_size(64)`. WGSL structs enforce strict host-shareable alignment rules: pairing `pos: vec2<f32>` (8 bytes) and `vel: vec2<f32>` (8 bytes) yields an exact 16-byte stride with zero padding, matching JavaScript's `Float32Array(count * 4)` one-to-one.
+Because each boid $i \in [0, N)$ computes its next position and velocity independently from the previous snapshot, the update maps cleanly onto `@compute @workgroup_size(64)`.
+
+WGSL structs enforce strict host-shareable alignment rules. Pairing `pos: vec2<f32>` (8 bytes) and `vel: vec2<f32>` (8 bytes) yields an exact 16-byte stride with zero padding, matching JavaScript's `Float32Array(count * 4)` one-to-one.
 
 ### Live Boids Lab
 
-Switch between 256, 512, and 1024 agents, then drag across the stage in Repel (Predator) or Attract (Lure) mode. Setting any single rule slider to `0` isolates the exact role that force plays in emergent flocking. On WebGPU-capable browsers, compare `WebGPU Compute` against `CPU Fallback` at 1024 agents to observe the live frame-time gap.
+Switch between 256, 512, and 1024 agents, then drag across the stage in Repel (Predator) or Attract (Lure) mode. Setting any single rule slider to `0` isolates the exact role that force plays in emergent flocking.
+
+On WebGPU-capable browsers, compare `WebGPU Compute` against `CPU Fallback` at 1024 agents to observe the live frame-time gap.
 
 <WebGpuComputeLab lab="boids" />
 
@@ -338,7 +358,9 @@ $$
 - $S_R > S_L$: turn right by $\Delta \theta$.
 - $S_F < S_L$ and $S_F < S_R$: choose left or right via deterministic hash noise.
 
-When multiple agents step onto the same grid cell concurrently, plain floating-point writes (`trail[idx] += amount`) suffer lost updates. Because core WGSL does not offer floating-point atomics, Pass 1 scales each deposit into fixed-point integers (`1024`) and calls `atomicAdd` on `array<atomic<u32>>`, while Pass 2 reads and zeroes each cell in one step using `atomicExchange(&deposit[idx], 0u)`.
+When multiple agents step onto the same grid cell concurrently, plain floating-point writes (`trail[idx] += amount`) suffer lost updates.
+
+Because core WGSL does not offer floating-point atomics, Pass 1 scales each deposit into fixed-point integers (`1024`) and calls `atomicAdd` on `array<atomic<u32>>`. Pass 2 then reads and zeroes each cell in one step using `atomicExchange(&deposit[idx], 0u)`.
 
 ### Live Physarum Network Lab
 
@@ -426,7 +448,7 @@ fn diffuseMain(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 ### Browser Support Status (as of December 2026)
 
-As of December 2026, the W3C GPU for the Web Working Group maintains both the WebGPU API and WGSL specifications as active **Candidate Recommendation Drafts** backed by the Conformance Test Suite (CTS), and all three major browser engines (Chromium, WebKit, Gecko) now ship WebGPU by default on primary platforms.
+As of December 2026, the W3C GPU for the Web Working Group maintains both the WebGPU API and WGSL specifications as active **Candidate Recommendation Drafts** backed by the Conformance Test Suite (CTS). All three major browser engines (Chromium, WebKit, Gecko) now ship WebGPU by default on primary platforms.
 
 - **Chrome / Edge (Chromium)**: Enabled by default since Chrome 113 (May 2023) on Windows, macOS, and ChromeOS, and since Chrome 121 (January 2024) on Android 12+ devices with Qualcomm or ARM GPUs. Linux rollout began in Chrome 144 (January 2026), focusing initially on Intel Gen12+ GPUs.
 - **Safari (WebKit)**: Enabled by default starting in Safari 26 (September 2025) across macOS 26 (Tahoe), iOS 26, iPadOS 26, and visionOS. Desktop macOS requires macOS 26 or later.
