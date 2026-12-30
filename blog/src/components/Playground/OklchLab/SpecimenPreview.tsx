@@ -165,14 +165,14 @@ export function SpecimenPreview({ swatches, tokenName }: SpecimenPreviewProps) {
               </div>
 
               {/* Buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   style={{
                     backgroundColor: surface.btnBg,
                     color: surface.btnFg,
                   }}
-                  className="inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-medium"
+                  className="inline-flex min-h-[40px] touch-manipulation items-center justify-center rounded-md px-3 text-xs font-medium sm:h-8 sm:min-h-0"
                 >
                   Primary
                 </button>
@@ -183,7 +183,7 @@ export function SpecimenPreview({ swatches, tokenName }: SpecimenPreviewProps) {
                     color: surface.secondaryFg,
                     borderColor: surface.secondaryBorder,
                   }}
-                  className="inline-flex h-8 items-center justify-center rounded-md border px-3 text-xs font-medium"
+                  className="inline-flex min-h-[40px] touch-manipulation items-center justify-center rounded-md border px-3 text-xs font-medium sm:h-8 sm:min-h-0"
                 >
                   Secondary
                 </button>
@@ -209,7 +209,7 @@ export function SpecimenPreview({ swatches, tokenName }: SpecimenPreviewProps) {
                     borderColor: surface.inputBorder,
                     outlineColor: surface.inputFocus,
                   }}
-                  className="h-8 w-full rounded-md border px-2.5 font-mono text-xs focus-visible:outline-2 focus-visible:outline-offset-1"
+                  className="h-10 w-full rounded-md border px-2.5 font-mono text-base focus-visible:outline-2 focus-visible:outline-offset-1 sm:h-8 sm:text-xs"
                 />
               </div>
 

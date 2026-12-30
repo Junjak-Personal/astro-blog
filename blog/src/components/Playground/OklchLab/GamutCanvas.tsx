@@ -45,8 +45,10 @@ export function GamutCanvas({
   onChange,
 }: GamutCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const backdropCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDraggingRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
   const [size, setSize] = useState({ width: 340, height: 240 });
   const isDark = useSyncExternalStore(
     subscribeDarkTheme,
@@ -54,16 +56,15 @@ export function GamutCanvas({
     getDarkThemeServerSnapshot,
   );
 
-  // Keep canvas crisp on container resize.
+  // Measure the inner canvas frame (excluding border) so CSS pixels match backing pixels 1:1.
   useEffect(() => {
-    const el = containerRef.current;
+    const el = frameRef.current;
     if (!el)
       return;
 
     const updateSize = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0) {
-        const w = Math.round(rect.width);
+      const w = Math.round(el.clientWidth);
+      if (w > 0) {
         const h = Math.round(clamp(w * 0.68, 210, 270));
         setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
       }
@@ -75,25 +76,25 @@ export function GamutCanvas({
     return () => observer.disconnect();
   }, []);
 
-  // Render the 2D Lightness (Y) × Chroma (X) slice for the active Hue.
+  // Render the heavy 2D Lightness (Y) × Chroma (X) slice to an offscreen cache only when Hue / size / theme change.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas)
-      return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx)
-      return;
-
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = size.width;
     const cssH = size.height;
     const pxW = Math.max(1, Math.round(cssW * dpr));
     const pxH = Math.max(1, Math.round(cssH * dpr));
 
-    if (canvas.width !== pxW || canvas.height !== pxH) {
-      canvas.width = pxW;
-      canvas.height = pxH;
+    if (!backdropCanvasRef.current) {
+      backdropCanvasRef.current = document.createElement('canvas');
     }
+    const offscreen = backdropCanvasRef.current;
+    if (offscreen.width !== pxW || offscreen.height !== pxH) {
+      offscreen.width = pxW;
+      offscreen.height = pxH;
+    }
+    const ctx = offscreen.getContext('2d');
+    if (!ctx)
+      return;
 
     const imageData = ctx.createImageData(pxW, pxH);
     const data = imageData.data;
@@ -156,7 +157,7 @@ export function GamutCanvas({
 
     ctx.putImageData(imageData, 0, 0);
 
-    // Draw crisp Display-P3 boundary (dashed) and sRGB boundary (solid) curves.
+    // Draw crisp Display-P3 boundary (dashed) and sRGB boundary (solid) curves onto the cached backdrop.
     ctx.save();
     ctx.scale(dpr, dpr);
 
@@ -181,8 +182,37 @@ export function GamutCanvas({
 
     drawBoundary('p3', true, isDark ? 'rgba(255,255,255,0.6)' : 'rgba(24,24,27,0.5)');
     drawBoundary('srgb', false, isDark ? 'rgba(255,255,255,0.92)' : 'rgba(24,24,27,0.85)');
+    ctx.restore();
+  }, [hue, size, isDark]);
+
+  // Composite cached gamut field + active reticle at 60fps during touch drag.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const offscreen = backdropCanvasRef.current;
+    if (!canvas || !offscreen)
+      return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx)
+      return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = size.width;
+    const cssH = size.height;
+    const pxW = offscreen.width;
+    const pxH = offscreen.height;
+
+    if (canvas.width !== pxW || canvas.height !== pxH) {
+      canvas.width = pxW;
+      canvas.height = pxH;
+    }
+
+    ctx.clearRect(0, 0, pxW, pxH);
+    ctx.drawImage(offscreen, 0, 0);
 
     // Draw active selection reticle and sRGB-clip connector when picked in P3.
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
     const rawX = clamp((chroma / CANVAS_MAX_CHROMA) * cssW, 0, cssW);
     const rawY = clamp((1 - lightness) * cssH, 0, cssH);
     const gamutStatus = getGamutStatus({ l: lightness, c: chroma, h: hue });
@@ -211,13 +241,13 @@ export function GamutCanvas({
     // Outer & inner high-contrast ring for the main cursor.
     ctx.setLineDash([]);
     ctx.beginPath();
-    ctx.arc(rawX, rawY, 6.5, 0, Math.PI * 2);
+    ctx.arc(rawX, rawY, 7, 0, Math.PI * 2);
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = '#09090b';
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(rawX, rawY, 5.5, 0, Math.PI * 2);
+    ctx.arc(rawX, rawY, 6, 0, Math.PI * 2);
     ctx.lineWidth = 1.75;
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
@@ -240,20 +270,33 @@ export function GamutCanvas({
       const p3Max = maxChromaInGamut(nextL, hue, 'p3');
       const requestedC = normX * CANVAS_MAX_CHROMA;
       // Snap cleanly inside Display-P3 so users can explore both sRGB and P3 without getting lost in unrenderable space.
-      const nextC = clamp(Math.min(requestedC, p3Max), 0, CANVAS_MAX_CHROMA);
-      onChange(Number(nextL.toFixed(3)), Number(nextC.toFixed(4)));
+      const clampedC = clamp(Math.min(requestedC, p3Max), 0, CANVAS_MAX_CHROMA);
+      const nextC = Math.floor(clampedC * 10000) / 10000;
+      onChange(Number(nextL.toFixed(3)), nextC);
     },
     [hue, onChange],
   );
 
   function handlePointerDown(e: PointerEvent<HTMLCanvasElement>) {
+    if (e.pointerType === 'mouse' && e.button !== 0)
+      return;
+    e.preventDefault();
     isDraggingRef.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    activePointerIdRef.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    catch {
+      // Synthetic pointer events may not support pointer capture
+    }
+    e.currentTarget.focus({ preventScroll: true });
     pickFromClientPoint(e.clientX, e.clientY);
   }
 
   function handlePointerMove(e: PointerEvent<HTMLCanvasElement>) {
     if (!isDraggingRef.current)
+      return;
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current)
       return;
     pickFromClientPoint(e.clientX, e.clientY);
   }
@@ -262,8 +305,19 @@ export function GamutCanvas({
     if (!isDraggingRef.current)
       return;
     isDraggingRef.current = false;
-    if (e.currentTarget.hasPointerCapture(e.pointerId))
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    activePointerIdRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId))
+        e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    catch {
+      // Ignore release errors
+    }
+  }
+
+  function handleLostPointerCapture() {
+    isDraggingRef.current = false;
+    activePointerIdRef.current = null;
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLCanvasElement>) {
@@ -294,8 +348,8 @@ export function GamutCanvas({
   }
 
   return (
-    <div ref={containerRef} className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span className="font-medium text-foreground">
           L × C 가멋 평면 (H
           {' '}
@@ -314,7 +368,7 @@ export function GamutCanvas({
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-lg border border-border">
+      <div ref={frameRef} className="relative overflow-hidden rounded-lg border border-border">
         <canvas
           ref={canvasRef}
           tabIndex={0}
@@ -322,11 +376,13 @@ export function GamutCanvas({
           aria-label={`OKLCH Lightness and Chroma 2D picker at hue ${Math.round(hue)} degrees. Current lightness ${Math.round(lightness * 100)} percent, chroma ${chroma.toFixed(3)}. Use arrow keys or drag to adjust.`}
           data-testid="gamut-canvas"
           style={{ width: '100%', height: `${size.height}px` }}
-          className="oklch-lab-canvas block cursor-crosshair touch-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          className="oklch-lab-canvas block cursor-crosshair touch-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={handleLostPointerCapture}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={handleKeyDown}
         />
         <span

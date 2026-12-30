@@ -35,20 +35,20 @@ function SpecimenScene() {
       />
 
       {/* Editorial typography specimen */}
-      <div className="relative flex h-full flex-col justify-between p-4 sm:p-6 select-none">
-        <div className="flex items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.16em] text-zinc-600 dark:text-zinc-400">
+      <div className="relative flex h-full flex-col justify-between p-3 sm:p-6 select-none">
+        <div className="flex items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] sm:tracking-[0.16em] text-zinc-600 dark:text-zinc-400">
           <span className="truncate">Specimen 01</span>
           <span className="shrink-0">n = 1.52 · Snell</span>
         </div>
 
         <div className="my-auto space-y-2">
-          <div className="flex items-baseline gap-4">
-            <span className="text-6xl font-black tracking-tighter sm:text-8xl leading-none">Aa</span>
-            <div className="min-w-0 space-y-1">
-              <div className="text-2xl font-extrabold tracking-tight sm:text-4xl leading-none">
+          <div className="flex items-baseline gap-2.5 sm:gap-4">
+            <span className="text-5xl font-black tracking-tighter sm:text-8xl leading-none">Aa</span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="truncate text-xl font-extrabold tracking-tight sm:text-4xl leading-none">
                 Liquid Glass
               </div>
-              <div className="font-mono text-xs tracking-wider text-zinc-700 dark:text-zinc-300 sm:text-sm">
+              <div className="truncate font-mono text-[11px] tracking-wider text-zinc-700 dark:text-zinc-300 sm:text-sm">
                 ABCDEFGHIJKLMNOPQRSTUVWXYZ · 0123456789
               </div>
             </div>
@@ -56,25 +56,25 @@ function SpecimenScene() {
 
           <div className="h-0.5 w-full bg-zinc-900/80 dark:bg-zinc-100/80" />
 
-          <div className="grid grid-cols-3 gap-3 pt-1 text-xs font-semibold tracking-tight sm:text-sm">
-            <div className="border-l-2 border-sky-500 pl-2">
-              <div className="font-mono text-[10px] uppercase text-zinc-500 dark:text-zinc-400">Dispersion</div>
-              <div>RGB Channel Split</div>
+          <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-semibold tracking-tight sm:gap-3 sm:text-sm">
+            <div className="min-w-0 border-l-2 border-sky-500 pl-1.5 sm:pl-2">
+              <div className="truncate font-mono text-[9px] uppercase text-zinc-500 dark:text-zinc-400 sm:text-[10px]">Dispersion</div>
+              <div className="truncate">RGB Split</div>
             </div>
-            <div className="border-l-2 border-amber-500 pl-2">
-              <div className="font-mono text-[10px] uppercase text-zinc-500 dark:text-zinc-400">Surface</div>
-              <div>2D Normal Field</div>
+            <div className="min-w-0 border-l-2 border-amber-500 pl-1.5 sm:pl-2">
+              <div className="truncate font-mono text-[9px] uppercase text-zinc-500 dark:text-zinc-400 sm:text-[10px]">Surface</div>
+              <div className="truncate">Normal Field</div>
             </div>
-            <div className="border-l-2 border-rose-500 pl-2">
-              <div className="font-mono text-[10px] uppercase text-zinc-500 dark:text-zinc-400">Curvature</div>
-              <div>Bevel · Dome · Wave</div>
+            <div className="min-w-0 border-l-2 border-rose-500 pl-1.5 sm:pl-2">
+              <div className="truncate font-mono text-[9px] uppercase text-zinc-500 dark:text-zinc-400 sm:text-[10px]">Curvature</div>
+              <div className="truncate">Bevel · Wave</div>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
-          <span>feImage + feDisplacementMap</span>
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] text-zinc-600 dark:text-zinc-400">
+          <span className="truncate">feImage + feDisplacementMap</span>
+          <div className="flex shrink-0 items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-sky-500" />
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" />
@@ -147,12 +147,12 @@ function OpticalGridScene() {
         <rect x="618" y="308" width="72" height="14" rx="7" fill="#f59e0b" />
       </svg>
 
-      <div className="relative flex h-full flex-col justify-between p-4 font-mono text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
-        <div className="flex justify-between">
-          <span>CALIBRATION CHART · 28PX</span>
-          <span>ΔX / ΔY DISTORTION</span>
+      <div className="relative flex h-full flex-col justify-between p-3 sm:p-4 font-mono text-[9px] sm:text-[10px] uppercase tracking-wider sm:tracking-widest text-zinc-600 dark:text-zinc-400">
+        <div className="flex justify-between gap-2">
+          <span className="truncate">CALIBRATION · 28PX</span>
+          <span className="shrink-0">ΔX / ΔY DISTORTION</span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <span>X: -400 .. +400</span>
           <span>Y: -230 .. +230</span>
         </div>
@@ -178,7 +178,7 @@ const TELEMETRY_BARS = [
 
 function CardsMockupScene() {
   return (
-    <div className="relative h-full w-full overflow-hidden bg-zinc-100 p-4 sm:p-6 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 select-none">
+    <div className="relative h-full w-full overflow-hidden bg-zinc-100 p-2.5 sm:p-6 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 select-none">
       {/* Subtle ambient mesh */}
       <div
         aria-hidden="true"
@@ -189,26 +189,26 @@ function CardsMockupScene() {
         }}
       />
 
-      <div className="relative grid h-full grid-cols-2 grid-rows-2 gap-3 sm:gap-4">
+      <div className="relative grid h-full grid-cols-2 grid-rows-2 gap-2 sm:gap-4">
         {/* Card 1: Vibrant media cover mockup */}
-        <div className="flex flex-col justify-between rounded-xl border border-zinc-200/80 bg-white/90 p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
-          <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200/80 bg-white/90 p-2.5 sm:p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div
-              className="h-11 w-11 shrink-0 rounded-lg"
+              className="h-8 w-8 sm:h-11 sm:w-11 shrink-0 rounded-lg"
               style={{ background: 'linear-gradient(135deg, #06b6d4, #6366f1 55%, #ec4899)' }}
             />
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold leading-tight">Refraction Study</div>
-              <div className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+              <div className="truncate text-xs sm:text-sm font-bold leading-tight">Refraction</div>
+              <div className="truncate font-mono text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400">
                 02:41 · 48kHz
               </div>
             </div>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
               <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-rose-500" />
             </div>
-            <div className="flex justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+            <div className="flex justify-between font-mono text-[9px] sm:text-[10px] text-zinc-500 dark:text-zinc-400">
               <span>1:48</span>
               <span>2:41</span>
             </div>
@@ -216,14 +216,14 @@ function CardsMockupScene() {
         </div>
 
         {/* Card 2: High-contrast bar telemetry */}
-        <div className="flex flex-col justify-between rounded-xl border border-zinc-200/80 bg-white/90 p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
-          <div className="flex items-baseline justify-between">
-            <span className="font-mono text-[11px] uppercase text-zinc-500 dark:text-zinc-400">Throughput</span>
-            <span className="font-mono text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+        <div className="flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200/80 bg-white/90 p-2.5 sm:p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+          <div className="flex items-baseline justify-between gap-1">
+            <span className="truncate font-mono text-[9px] sm:text-[11px] uppercase text-zinc-500 dark:text-zinc-400">Throughput</span>
+            <span className="shrink-0 font-mono text-sm sm:text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
               98.4%
             </span>
           </div>
-          <div className="flex h-16 items-end gap-1">
+          <div className="flex h-10 sm:h-16 items-end gap-0.5 sm:gap-1">
             {TELEMETRY_BARS.map((bar) => (
               <div
                 key={bar.id}
@@ -238,13 +238,13 @@ function CardsMockupScene() {
         </div>
 
         {/* Card 3: Swatch & gradient tokens */}
-        <div className="flex flex-col justify-between rounded-xl border border-zinc-200/80 bg-white/90 p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
-          <div className="font-mono text-[11px] uppercase text-zinc-500 dark:text-zinc-400">Spectrum</div>
-          <div className="grid grid-cols-5 gap-1.5">
+        <div className="flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200/80 bg-white/90 p-2.5 sm:p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+          <div className="font-mono text-[9px] sm:text-[11px] uppercase text-zinc-500 dark:text-zinc-400">Spectrum</div>
+          <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
             {['#ef4444', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6'].map((hex) => (
-              <div key={hex} className="space-y-1">
-                <div className="h-9 rounded-md" style={{ backgroundColor: hex }} />
-                <div className="truncate font-mono text-[9px] text-zinc-500 dark:text-zinc-400">
+              <div key={hex} className="min-w-0 space-y-0.5 sm:space-y-1">
+                <div className="h-7 sm:h-9 rounded-md" style={{ backgroundColor: hex }} />
+                <div className="truncate font-mono text-[8px] sm:text-[9px] text-zinc-500 dark:text-zinc-400">
                   {hex.slice(1)}
                 </div>
               </div>
@@ -254,17 +254,17 @@ function CardsMockupScene() {
 
         {/* Card 4: Bold headline stripe card */}
         <div
-          className="flex flex-col justify-between rounded-xl p-3.5 text-white shadow-sm"
+          className="flex min-w-0 flex-col justify-between rounded-xl p-2.5 sm:p-3.5 text-white shadow-sm"
           style={{ background: 'linear-gradient(135deg, #0f172a 0%, #312e81 55%, #0e7490 100%)' }}
         >
-          <div className="font-mono text-[10px] uppercase tracking-widest text-sky-200/80">
+          <div className="truncate font-mono text-[9px] sm:text-[10px] uppercase tracking-wider sm:tracking-widest text-sky-200/80">
             Optical Index
           </div>
           <div>
-            <div className="text-2xl font-black tracking-tight sm:text-3xl leading-none">
+            <div className="text-lg font-black tracking-tight sm:text-3xl leading-none">
               1.52 IOR
             </div>
-            <div className="mt-1 font-mono text-[11px] text-sky-100/80">
+            <div className="mt-1 truncate font-mono text-[10px] sm:text-[11px] text-sky-100/80">
               Crown Glass · 589nm
             </div>
           </div>

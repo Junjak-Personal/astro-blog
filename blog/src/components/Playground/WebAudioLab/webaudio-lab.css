@@ -23,6 +23,23 @@
   content: none;
 }
 
+.article-entry [data-webaudio-lab] pre,
+.article-entry [data-webaudio-lab] code,
+[data-webaudio-lab] pre,
+[data-webaudio-lab] code {
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.article-entry [data-webaudio-lab] code,
+[data-webaudio-lab] code {
+  padding: 0;
+}
+
 /* Brand-consistent native range slider (WebKit & Firefox declared separately) */
 [data-webaudio-lab] input[type='range'].wal-slider {
   --slider-track-size: 0.25rem;
@@ -46,6 +63,7 @@
   border: 0;
   background: transparent;
   cursor: pointer;
+  touch-action: pan-y;
 }
 
 @supports not (opacity: progress(1, 0, 100)) {
@@ -119,6 +137,7 @@
   background: hsl(var(--muted));
   cursor: pointer;
   flex-shrink: 0;
+  touch-action: manipulation;
   accent-color: var(--accent-color, #10b981);
   transition:
     background-color 140ms ease,
@@ -170,9 +189,42 @@
   }
 }
 
-@media (pointer: coarse) {
+/* Touch-safe interactive surfaces: block iOS Safari callout, selection & double-tap zoom */
+[data-webaudio-lab] .wal-keycap {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-webaudio-lab] .wal-dial,
+[data-webaudio-lab] .wal-hold-btn {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: coarse), (max-width: 639px) {
   [data-webaudio-lab] input[type='range'].wal-slider {
-    --slider-thumb-size: 1.125rem;
-    block-size: 2.25rem;
+    --slider-track-size: 0.3125rem;
+    --slider-thumb-size: 1.375rem;
+    block-size: 2.5rem;
+  }
+
+  [data-webaudio-lab] input[type='checkbox'].wal-switch {
+    inline-size: 3rem;
+    block-size: 1.75rem;
+  }
+
+  [data-webaudio-lab] input[type='checkbox'].wal-switch::after {
+    inline-size: 1.375rem;
+    block-size: 1.375rem;
+  }
+
+  [data-webaudio-lab] input[type='checkbox'].wal-switch:checked::after {
+    transform: translateX(1.375rem);
   }
 }

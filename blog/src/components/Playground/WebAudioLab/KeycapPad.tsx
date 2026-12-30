@@ -120,10 +120,15 @@ export function KeycapPad({ onKeyStrike }: KeycapPadProps) {
               data-testid={`keycap-${def.label.toLowerCase()}`}
               aria-label={`Key ${def.label}`}
               aria-pressed={isPressed}
-              onPointerDown={() => pressKey(def)}
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0)
+                  return;
+                pressKey(def);
+              }}
               onPointerUp={() => releaseKey(def.code)}
               onPointerLeave={() => releaseKey(def.code)}
               onPointerCancel={() => releaseKey(def.code)}
+              onContextMenu={(e) => e.preventDefault()}
               onKeyDown={(e) => {
                 if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
                   e.preventDefault();
@@ -136,7 +141,7 @@ export function KeycapPad({ onKeyStrike }: KeycapPadProps) {
                 }
               }}
               className={cn(
-                'wal-keycap relative flex h-11 min-w-0 select-none items-center justify-center rounded-md border font-mono text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500',
+                'wal-keycap relative flex h-12 min-w-0 touch-manipulation select-none items-center justify-center rounded-md border font-mono text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:h-11',
                 isPressed
                   ? 'translate-y-[2px] border-emerald-500 bg-emerald-500/12 text-emerald-600 shadow-none dark:text-emerald-400'
                   : 'border-border bg-card text-foreground shadow-[0_2px_0_0_hsl(var(--border))] hover:bg-muted/60',

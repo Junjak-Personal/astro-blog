@@ -35,12 +35,14 @@
   font-size: 0.75rem;
 }
 
-/* Draggable lens handle — Safari requires -webkit-user-select before user-select */
+/* Draggable lens handle — Safari requires -webkit-user-select & -webkit-touch-callout */
 .lg-lens-handle {
   cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lg-lens-handle[data-dragging='true'] {
@@ -87,6 +89,15 @@
   border: 0;
   background: transparent;
   cursor: pointer;
+  touch-action: pan-y;
+}
+
+@media (pointer: coarse), (max-width: 639px) {
+  .lg-range {
+    --slider-track-size: 0.3125rem;
+    --slider-thumb-size: 1.375rem;
+    block-size: 2.5rem;
+  }
 }
 
 @supports not (opacity: progress(1, 0, 100)) {

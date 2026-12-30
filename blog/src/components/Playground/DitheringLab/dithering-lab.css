@@ -14,9 +14,16 @@
 
 .dithering-lab-range {
   width: 100%;
-  height: 1.25rem;
+  height: 1.5rem;
   cursor: pointer;
+  touch-action: pan-y;
   accent-color: var(--accent-color, #059669);
+}
+
+@media (pointer: coarse), (max-width: 639px) {
+  .dithering-lab-range {
+    height: 2.5rem;
+  }
 }
 
 /* Fallback for browsers without native accent-color support */
@@ -72,10 +79,20 @@
 }
 
 .dithering-lab-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color 140ms ease-out,
     border-color 140ms ease-out,
     color 140ms ease-out;
+}
+
+.dithering-lab-split {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .dithering-lab-handle {

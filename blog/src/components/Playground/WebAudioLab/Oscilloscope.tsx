@@ -131,7 +131,14 @@ export function Oscilloscope({ engine, params, lastEvent, muted, triggerSeq }: O
       ctx2d.setLineDash([]);
     };
 
+    let lastDraw: { samples: Float32Array | null; gainScale: number; alpha: number } = {
+      samples: null,
+      gainScale: 1,
+      alpha: 0.7,
+    };
+
     const drawWave = (samples: Float32Array | null, gainScale: number, alpha: number) => {
+      lastDraw = { samples, gainScale, alpha };
       const { w, h } = resizeCanvas();
       drawGrid(w, h);
 
@@ -171,9 +178,18 @@ export function Oscilloscope({ engine, params, lastEvent, muted, triggerSeq }: O
       ctx2d.stroke();
     };
 
+    const resizeObserver = new ResizeObserver(() => {
+      if (rafRef.current === null) {
+        drawWave(lastDraw.samples, lastDraw.gainScale, lastDraw.alpha);
+      }
+    });
+    resizeObserver.observe(canvas);
+
     if (triggerSeq === 0) {
       drawWave(null, 1, 0.7);
-      return;
+      return () => {
+        resizeObserver.disconnect();
+      };
     }
 
     const analyser = engine.getAnalyser();
@@ -198,7 +214,9 @@ export function Oscilloscope({ engine, params, lastEvent, muted, triggerSeq }: O
       else {
         drawWave(fallbackTrace, 0.85, muted ? 0.45 : 0.9);
       }
-      return;
+      return () => {
+        resizeObserver.disconnect();
+      };
     }
 
     const liveBuffer = analyser ? new Float32Array(analyser.fftSize) : null;
@@ -250,6 +268,7 @@ export function Oscilloscope({ engine, params, lastEvent, muted, triggerSeq }: O
     rafRef.current = window.requestAnimationFrame(tick);
 
     return () => {
+      resizeObserver.disconnect();
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;

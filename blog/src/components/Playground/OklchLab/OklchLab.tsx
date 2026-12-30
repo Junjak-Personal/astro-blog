@@ -146,7 +146,7 @@ export function OklchLab() {
               type="button"
               onClick={() => handlePresetSelect(preset)}
               data-testid={`preset-${preset.id}`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:h-8 sm:min-h-0 sm:px-2"
             >
               <span
                 style={{ backgroundColor: preset.hex }}
@@ -162,7 +162,7 @@ export function OklchLab() {
             onClick={handleReset}
             aria-label="초기화"
             data-testid="reset-button"
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex min-h-[38px] touch-manipulation items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:h-8 sm:min-h-0"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             <span>초기화</span>
@@ -232,7 +232,7 @@ export function OklchLab() {
                 onChange={(e) => handleHexChange(e.currentTarget.value)}
                 spellCheck={false}
                 data-testid="hex-input"
-                className="h-8 w-24 rounded-md border border-border bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                className="h-10 w-28 rounded-md border border-border bg-background px-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:h-8 sm:w-24 sm:text-xs"
               />
             </div>
           </div>
@@ -376,10 +376,10 @@ export function OklchLab() {
 
       {/* Bottom Row: Real-world UI Specimen + Token Exporter */}
       <div className="grid grid-cols-1 gap-5 border-t border-border pt-5 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+        <div className="min-w-0 lg:col-span-6">
           <SpecimenPreview swatches={swatches} tokenName={sanitizedName} />
         </div>
-        <div className="flex flex-col lg:col-span-6">
+        <div className="flex min-w-0 flex-col lg:col-span-6">
           <TokenExporter
             swatches={swatches}
             tokenName={tokenName}

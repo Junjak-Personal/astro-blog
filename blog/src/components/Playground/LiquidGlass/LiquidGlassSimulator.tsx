@@ -76,7 +76,7 @@ function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className="inline-flex h-8 items-center rounded-md border border-border bg-muted/60 p-0.5"
+      className="inline-flex min-h-[40px] w-full items-center rounded-md border border-border bg-muted/60 p-0.5 sm:h-8 sm:min-h-0 sm:w-auto"
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -88,7 +88,7 @@ function SegmentedControl<T extends string>({
             data-testid={`${testIdPrefix}-${opt.value}`}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'h-7 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'min-h-[36px] flex-1 touch-manipulation rounded-[4px] px-2 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:min-h-0 sm:flex-initial sm:px-2.5',
               active
                 ? 'bg-background text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground',
@@ -202,6 +202,7 @@ export function LiquidGlassSimulator() {
   const [userPosition, setUserPosition] = useState<Point | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [showCode, setShowCode] = useState(false);
+  const [showSupportInfo, setShowSupportInfo] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [copyStatusText, setCopyStatusText] = useState('');
   const [moveAnnouncement, setMoveAnnouncement] = useState('');
@@ -352,9 +353,9 @@ export function LiquidGlassSimulator() {
 
   return (
     <section className="liquid-glass-sim space-y-3" aria-label="Liquid Glass Refraction Simulator">
-      {/* Compact single-row toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Compact responsive toolbar */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <SegmentedControl
             ariaLabel="Background scene"
             options={SCENE_OPTIONS}
@@ -378,28 +379,37 @@ export function LiquidGlassSimulator() {
           />
         </div>
 
-        {/* Subtle browser support indicator */}
-        <div
+        {/* Tappable browser support indicator (works on touch devices without hover) */}
+        <button
+          type="button"
           data-testid="browser-support-status"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 font-mono text-[11px] text-muted-foreground"
-          title={
-            svgBackdropSupported
-              ? 'SVG feDisplacementMap backdrop-filter active (Chromium)'
-              : 'Safari/Firefox do not render SVG backdrop-filter; showing CSS glass fallback'
-          }
+          aria-expanded={showSupportInfo}
+          onClick={() => setShowSupportInfo((prev) => !prev)}
+          className="inline-flex min-h-[36px] max-w-full touch-manipulation items-center gap-1.5 self-start rounded-md border border-border bg-card px-2.5 py-1 text-left font-mono text-[11px] leading-snug text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-h-0 sm:self-auto"
         >
           <span
             aria-hidden="true"
             className={cn(
-              'h-1.5 w-1.5 rounded-full',
+              'h-1.5 w-1.5 shrink-0 rounded-full',
               svgBackdropSupported ? 'bg-emerald-500' : 'bg-amber-500',
             )}
           />
-          <span>
-            {svgBackdropSupported ? 'SVG Refraction' : 'Fallback Glass (Chromium for SVG)'}
+          <span className="min-w-0 break-words">
+            {svgBackdropSupported ? 'SVG Refraction' : 'WebKit/CSS Glass Fallback'}
           </span>
-        </div>
+        </button>
       </div>
+
+      {showSupportInfo && (
+        <div
+          data-testid="browser-support-details"
+          className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+        >
+          {svgBackdropSupported
+            ? 'SVG feDisplacementMap backdrop-filter is active on this browser engine. Drag the lens or tap anywhere on the stage to reposition.'
+            : 'iOS Safari / WebKit and Firefox do not render SVG url(#id) filters inside backdrop-filter yet. Displaying a hardware-accelerated -webkit-backdrop-filter glass fallback with rim specular & prism highlights (use desktop/Android Chromium for true SVG pixel displacement).'}
+        </div>
+      )}
 
       {/* Main 2-column workspace: Stage + Compact Inspector */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_272px]">
@@ -408,7 +418,7 @@ export function LiquidGlassSimulator() {
           ref={stageRef}
           data-testid="liquid-glass-stage"
           onClick={handleStageClick}
-          className="relative h-[340px] w-full overflow-hidden rounded-xl border border-border bg-card sm:h-[416px]"
+          className="relative h-[296px] w-full overflow-hidden rounded-xl border border-border bg-card sm:h-[416px]"
         >
           <StageScenes scene={settings.scene} />
 
@@ -442,7 +452,7 @@ export function LiquidGlassSimulator() {
                 onClick={handleReset}
                 data-testid="reset-settings"
                 aria-label="Reset parameters"
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:min-h-0 sm:px-2"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
@@ -467,7 +477,7 @@ export function LiquidGlassSimulator() {
                       data-testid={`profile-${opt.value}`}
                       onClick={() => updateSetting('profile', opt.value)}
                       className={cn(
-                        'h-7 rounded-[4px] px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'min-h-[36px] touch-manipulation rounded-[4px] px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:min-h-0',
                         active
                           ? 'bg-background text-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground',
@@ -542,7 +552,7 @@ export function LiquidGlassSimulator() {
                     <img
                       src={mapDataUrl}
                       alt={`Displacement map for ${settings.shape} ${settings.profile}`}
-                      className="max-h-24 w-auto object-contain"
+                      className="max-h-24 max-w-full w-auto object-contain"
                       style={{ borderRadius: lensDimensions.borderRadius }}
                     />
                   )}
@@ -565,7 +575,7 @@ export function LiquidGlassSimulator() {
                 data-testid="toggle-displacement-map"
                 onClick={() => setShowMap((v) => !v)}
                 className={cn(
-                  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-h-0',
                   showMap
                     ? 'border-foreground/40 bg-accent text-foreground'
                     : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -581,7 +591,7 @@ export function LiquidGlassSimulator() {
                 data-testid="toggle-code-snippet"
                 onClick={() => setShowCode((v) => !v)}
                 className={cn(
-                  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-h-0',
                   showCode
                     ? 'border-foreground/40 bg-accent text-foreground'
                     : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -599,7 +609,7 @@ export function LiquidGlassSimulator() {
                 data-copied={copyState === 'copied' ? '' : undefined}
                 data-failed={copyState === 'failed' ? '' : undefined}
                 onClick={handleCopySnippet}
-                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-border bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-md border border-border bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-h-0"
               >
                 {copyState === 'copied'
                   ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -623,17 +633,17 @@ export function LiquidGlassSimulator() {
       {showCode && (
         <div
           data-testid="code-snippet-panel"
-          className="overflow-hidden rounded-xl border border-border bg-card"
+          className="min-w-0 max-w-full overflow-hidden rounded-xl border border-border bg-card"
         >
-          <div className="flex items-center justify-between border-b border-border px-3 py-1.5 font-mono text-[11px] text-muted-foreground">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5 font-mono text-[11px] text-muted-foreground">
             <span>SVG Filter + CSS</span>
-            <span>
+            <span className="truncate">
               {settings.shape}
               {' · '}
               {settings.profile}
             </span>
           </div>
-          <pre className="max-h-56 overflow-auto p-3 font-mono text-xs leading-relaxed text-foreground">
+          <pre className="max-h-56 max-w-full overflow-x-auto overflow-y-auto p-3 font-mono text-xs leading-relaxed text-foreground">
             <code>{codeSnippet}</code>
           </pre>
         </div>
