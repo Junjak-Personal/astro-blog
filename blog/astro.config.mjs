@@ -47,6 +47,9 @@ export default defineConfig({
     routing: { prefixDefaultLocale: false },
   },
   redirects: {
+    '/blog/tasting/sake-guide': '/blog/tasting/nihonshu-guide',
+    '/jp/blog/tasting/sake-guide': '/jp/blog/tasting/nihonshu-guide',
+    '/en/blog/tasting/sake-guide': '/en/blog/tasting/nihonshu-guide',
     '/jp/project/sake-slide2': '/jp/playground/sake-slide2',
     '/en/project/sake-slide2': '/en/playground/sake-slide2',
     '/jp/project/sake-slide1': '/jp/playground/sake-slide1',

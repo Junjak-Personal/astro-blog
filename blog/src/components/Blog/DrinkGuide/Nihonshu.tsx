@@ -81,17 +81,17 @@ function Taste() {
         {' '}
         {sweet > 3 ? '달콤한' : '드라이한'}
         {' '}
-        사케가 있을까요?
+        니혼슈가 있을까요?
       </Result>
       개인의 체감을 표시하는 눈금이다. 라벨의 일본주도와 산도를 환산한 값은 아니다.
     </>
   );
 }
 
-export default function Sake({ lab }: { lab: 'rice' | 'label' | 'taste' }) {
+export default function Nihonshu({ lab }: { lab: 'rice' | 'label' | 'taste' }) {
   if (lab === 'rice')
-    return <Frame number={1} title="100kg의 쌀을 깎으면"><Rice /></Frame>;
+    return <Frame title="100kg의 쌀을 깎으면"><Rice /></Frame>;
   if (lab === 'label')
-    return <Frame number={2} title="라벨 한 단어씩 읽기"><Label /></Frame>;
-  return <Frame number={3} title="내 취향으로 주문하기"><Taste /></Frame>;
+    return <Frame title="라벨 한 단어씩 읽기"><Label /></Frame>;
+  return <Frame title="내 취향으로 주문하기"><Taste /></Frame>;
 }

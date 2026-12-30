@@ -91,8 +91,8 @@ function Water() {
 
 export default function Whisky({ lab }: { lab: 'blend' | 'wood' | 'water' }) {
   if (lab === 'blend')
-    return <Frame number={1} title="두 통을 섞으면 몇 년산일까?"><Blend /></Frame>;
+    return <Frame title="두 통을 섞으면 몇 년산일까?"><Blend /></Frame>;
   if (lab === 'wood')
-    return <Frame number={2} title="숙성통에 따라 향 찾기"><Wood /></Frame>;
-  return <Frame number={3} title="가수 전후 도수 비교"><Water /></Frame>;
+    return <Frame title="숙성통에 따라 향 찾기"><Wood /></Frame>;
+  return <Frame title="가수 전후 도수 비교"><Water /></Frame>;
 }

@@ -76,8 +76,8 @@ function Gravity() {
 
 export default function Beer({ lab }: { lab: 'flight' | 'hops' | 'gravity' }) {
   if (lab === 'flight')
-    return <Frame number={1} title="스타일 두 잔 비교"><Flight /></Frame>;
+    return <Frame title="스타일 두 잔 비교"><Flight /></Frame>;
   if (lab === 'hops')
-    return <Frame number={2} title="홉을 넣는 순간"><Hops /></Frame>;
-  return <Frame number={3} title="비중으로 도수 구하기"><Gravity /></Frame>;
+    return <Frame title="홉을 넣는 순간"><Hops /></Frame>;
+  return <Frame title="비중으로 도수 구하기"><Gravity /></Frame>;
 }

@@ -3,14 +3,13 @@ import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import './labs.css';
 
-export function Frame({ title, number, children }: { title: string; number: number; children: ReactNode }) {
+export function Frame({ title, children }: { title: string; children: ReactNode }) {
   const [revision, setRevision] = useState(0);
   return (
     <figure className="drink-lab not-prose border border-border bg-card text-card-foreground">
       <figcaption>
         <span className="dl-index">
-          LAB 0
-          {number}
+          LAB
         </span>
         <strong>{title}</strong>
         <button aria-label={`${title} 초기화`} type="button" onClick={() => setRevision((r) => r + 1)}>
