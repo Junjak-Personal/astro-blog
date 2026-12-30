@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070a10" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <radialGradient id="glowEmerald" cx="0.34" cy="0.46" r="0.48">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="0.72" cy="0.52" r="0.45">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="panelFill" x1="250" y1="110" x2="550" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.16" />
+    </linearGradient>
+    <linearGradient id="panelStroke" x1="250" y1="110" x2="550" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.75" />
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.7" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)" />
+  <rect width="800" height="450" fill="url(#glowEmerald)" />
+  <rect width="800" height="450" fill="url(#glowCyan)" />
+
+  <!-- Subtle layout grid -->
+  <g stroke="#94a3b8" stroke-opacity="0.11" stroke-width="1">
+    <path d="M0 90H800M0 180H800M0 270H800M0 360H800" />
+    <path d="M100 0V450M200 0V450M300 0V450M400 0V450M500 0V450M600 0V450M700 0V450" />
+  </g>
+
+  <!-- Left motif: radial sibling-index() nodes -->
+  <g stroke="#34d399" stroke-opacity="0.35" stroke-width="1.2">
+    <circle cx="165" cy="210" r="64" stroke-dasharray="4 5" />
+    <line x1="165" y1="210" x2="165" y2="146" />
+    <line x1="165" y1="210" x2="220" y2="178" />
+    <line x1="165" y1="210" x2="220" y2="242" />
+    <line x1="165" y1="210" x2="165" y2="274" />
+    <line x1="165" y1="210" x2="110" y2="242" />
+    <line x1="165" y1="210" x2="110" y2="178" />
+  </g>
+  <g fill="#0f172a" stroke="#34d399" stroke-width="1.8">
+    <circle cx="165" cy="210" r="14" fill="#059669" fill-opacity="0.85" stroke="#a7f3d0" />
+    <circle cx="165" cy="146" r="9" />
+    <circle cx="220" cy="178" r="9" />
+    <circle cx="220" cy="242" r="9" />
+    <circle cx="165" cy="274" r="9" />
+    <circle cx="110" cy="242" r="9" />
+    <circle cx="110" cy="178" r="9" />
+  </g>
+
+  <!-- Center motif: superellipse squircle frame + anchor-tethered popover -->
+  <path
+    d="M400 84 C508 84, 526 102, 526 210 C526 318, 508 336, 400 336 C292 336, 274 318, 274 210 C274 102, 292 84, 400 84 Z"
+    fill="url(#panelFill)"
+    stroke="url(#panelStroke)"
+    stroke-width="2.2"
+  />
+  <!-- Anchor chip -->
+  <rect x="316" y="130" width="94" height="32" rx="8" fill="#0f172a" fill-opacity="0.85" stroke="#34d399" stroke-width="1.8" />
+  <circle cx="332" cy="146" r="3" fill="#34d399" />
+  <rect x="342" y="142" width="52" height="8" rx="4" fill="#e2e8f0" fill-opacity="0.75" />
+
+  <!-- Tether connector + flip vector -->
+  <path d="M363 162 V186" stroke="#34d399" stroke-width="2" stroke-dasharray="3 3" />
+  <circle cx="363" cy="186" r="3.5" fill="#34d399" />
+
+  <!-- Anchored popover card -->
+  <rect x="316" y="190" width="168" height="92" rx="10" fill="#0f172a" fill-opacity="0.78" stroke="#e2e8f0" stroke-opacity="0.55" stroke-width="1.5" />
+  <rect x="334" y="210" width="84" height="9" rx="4.5" fill="#f8fafc" fill-opacity="0.82" />
+  <rect x="334" y="230" width="130" height="7" rx="3.5" fill="#94a3b8" fill-opacity="0.5" />
+  <rect x="334" y="246" width="106" height="7" rx="3.5" fill="#94a3b8" fill-opacity="0.38" />
+
+  <!-- Scroll marker dots inside bottom of squircle -->
+  <rect x="364" y="302" width="24" height="7" rx="3.5" fill="#34d399" />
+  <circle cx="400" cy="305.5" r="3.5" fill="#94a3b8" fill-opacity="0.5" />
+  <circle cx="414" cy="305.5" r="3.5" fill="#94a3b8" fill-opacity="0.5" />
+  <circle cx="428" cy="305.5" r="3.5" fill="#94a3b8" fill-opacity="0.5" />
+
+  <!-- Right motif: scoop / bevel corner geometry comparison -->
+  <path
+    d="M610 132 A26 26 0 0 1 584 158 V262 A26 26 0 0 1 610 288 H666 A26 26 0 0 1 692 262 V158 A26 26 0 0 1 666 132 Z"
+    fill="#38bdf8"
+    fill-opacity="0.1"
+    stroke="#38bdf8"
+    stroke-opacity="0.65"
+    stroke-width="1.8"
+  />
+  <path
+    d="M614 166 H662 L674 178 V242 L662 254 H614 L602 242 V178 Z"
+    fill="none"
+    stroke="#e2e8f0"
+    stroke-opacity="0.45"
+    stroke-width="1.3"
+    stroke-dasharray="4 4"
+  />
+
+  <text x="400" y="406" text-anchor="middle" fill="#e2e8f0" fill-opacity="0.9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600" letter-spacing="3.5">ANCHOR · DISCRETE · LOGIC · SCROLL · SHAPE</text>
+</svg>

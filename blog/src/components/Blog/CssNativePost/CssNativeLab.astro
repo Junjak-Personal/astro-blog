@@ -1,0 +1,27 @@
+---
+import { getLocaleFromUrl } from '@/i18n';
+import {
+  AnchorTetherLab,
+  CssLogicLab,
+  DiscreteTransitionLab,
+  ScrollCarouselLab,
+  ShapeCornerLab,
+} from './index';
+
+/**
+ * Picks the lab language from the page URL (/, /en/, /jp/), so one MDX embed line
+ * is identical in every translation of the post.
+ */
+interface Props {
+  lab: 'anchor' | 'discrete' | 'logic' | 'carousel' | 'shape';
+}
+
+const { lab } = Astro.props;
+const locale = getLocaleFromUrl(Astro.url);
+---
+
+{lab === 'anchor' && <AnchorTetherLab locale={locale} client:visible />}
+{lab === 'discrete' && <DiscreteTransitionLab locale={locale} client:visible />}
+{lab === 'logic' && <CssLogicLab locale={locale} client:visible />}
+{lab === 'carousel' && <ScrollCarouselLab locale={locale} client:visible />}
+{lab === 'shape' && <ShapeCornerLab locale={locale} client:visible />}
