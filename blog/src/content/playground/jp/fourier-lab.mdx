@@ -1,0 +1,18 @@
+---
+title: フーリエドローイング
+duration: 2026-12-30 ~ 2026-12-30
+techStacks: ['typescript', 'react', 'tailwindcss']
+thumbnail: /images/playground/fourier-lab-thumb.svg
+description: 描いた曲線をフーリエ変換で分解し、回転する円で描き直します。
+---
+
+import FourierLab from '@/components/Playground/FourierLab/FourierLab';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>FFT・エピサイクル・スペクトル・Gibbs 現象</p>
+</div>
+
+> このプレイグラウンドはAIで作成・実装しました。
+
+<FourierLab locale="jp" client:load />
