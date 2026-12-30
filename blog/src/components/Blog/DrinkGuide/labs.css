@@ -1,0 +1,190 @@
+.drink-lab {
+  --ink: #086650;
+  --wash: #e9f5ee;
+  margin: 1.75rem 0;
+  border-radius: 14px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.dark .drink-lab {
+  --ink: #83e0b7;
+  --wash: #173830;
+}
+.drink-lab figcaption,
+.drink-lab button,
+.dl-options,
+.dl-result,
+.dl-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.drink-lab figcaption {
+  padding: 10px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+  color: inherit;
+  text-align: left;
+  margin: 0;
+  font-size: 14px;
+}
+.dl-index {
+  color: var(--ink);
+  font: 600 12px monospace;
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+}
+.drink-lab button {
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 9px;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  font-size: 14px;
+}
+.drink-lab figcaption button {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 12px;
+  border: none;
+  padding: 4px;
+  gap: 5px;
+}
+.drink-lab button:hover {
+  background: hsl(var(--muted));
+}
+.drink-lab button[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--ink);
+  border-color: var(--ink);
+  font-weight: 650;
+}
+.drink-lab :is(button, input):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.dl-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px;
+}
+.dl-options,
+.dl-range {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dl-options button {
+  flex: 1 0 auto;
+}
+.dl-range {
+  justify-content: space-between;
+}
+.dl-range b {
+  color: var(--ink);
+}
+.dl-range input {
+  width: 100%;
+  margin: 0;
+  height: 30px;
+  cursor: pointer;
+  accent-color: var(--ink);
+  touch-action: pan-y;
+}
+.dl-result {
+  background: var(--wash);
+  border-radius: 10px;
+  padding: 16px;
+  gap: 16px;
+}
+.dl-result svg {
+  flex: none;
+}
+.dl-result strong {
+  display: block;
+  color: var(--ink);
+  font-size: clamp(18px, 4cqi, 24px);
+  line-height: 1.35;
+  margin-bottom: 6px;
+}
+.dl-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.dl-pair .dl-result {
+  flex-direction: column;
+  text-align: center;
+  gap: 8px;
+}
+.dl-track {
+  display: flex;
+  border-radius: 6px;
+  height: 14px;
+  overflow: hidden;
+  background: #c7b898;
+}
+.dl-track span {
+  background: #128060;
+}
+.dl-map {
+  display: grid;
+  position: relative;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  border: 1px solid hsl(var(--border));
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.dl-map span {
+  background: hsl(var(--muted));
+  padding: 4px 3px 68px;
+  text-align: center;
+}
+.dl-map .chosen {
+  color: var(--ink);
+  background: var(--wash);
+  font-weight: bold;
+}
+.dl-map i {
+  width: 14px;
+  height: 14px;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #cc581b;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #713818;
+}
+@container (max-width:430px) {
+  .drink-lab figcaption {
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .dl-body,
+  .dl-result {
+    padding: 12px;
+    gap: 10px;
+  }
+  .dl-result svg {
+    width: 54px;
+    height: 74px;
+  }
+  .dl-options button {
+    padding: 6px 9px;
+  }
+  .dl-pair .dl-result {
+    padding: 10px 5px;
+  }
+}
+
+.dl-map span:nth-child(n + 3) {
+  padding: 68px 3px 4px;
+}
