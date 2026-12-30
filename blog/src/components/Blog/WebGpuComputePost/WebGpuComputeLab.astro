@@ -1,0 +1,25 @@
+---
+import { getLocaleFromUrl } from '@/i18n';
+import {
+  BoidsComputeLab,
+  PhysarumSlimeLab,
+  ReactionDiffusionLab,
+  WorkgroupReductionLab,
+} from './index';
+
+/**
+ * Picks the lab locale from the current page URL (/, /en/, /jp/) so the MDX embed
+ * line stays identical across all three translations.
+ */
+interface Props {
+  lab: 'workgroup' | 'rd' | 'boids' | 'slime';
+}
+
+const { lab } = Astro.props;
+const locale = getLocaleFromUrl(Astro.url);
+---
+
+{lab === 'workgroup' && <WorkgroupReductionLab locale={locale} client:visible />}
+{lab === 'rd' && <ReactionDiffusionLab locale={locale} client:visible />}
+{lab === 'boids' && <BoidsComputeLab locale={locale} client:visible />}
+{lab === 'slime' && <PhysarumSlimeLab locale={locale} client:visible />}

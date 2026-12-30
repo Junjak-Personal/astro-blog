@@ -1,0 +1,475 @@
+---
+title: WebGPU 컴퓨트 실험
+category: Web
+thumbnail: /images/blog/webgpu-compute-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['webgpu', 'wgsl', 'compute-shader', 'gpu', 'simulation', 'frontend-trend', 'ai']
+description: WGSL 컴퓨트 셰이더와 Storage Buffer, Workgroup 공유 메모리, Ping-Pong 시뮬레이션을 4개 실시간 랩으로 해부한다.
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import WebGpuComputeLab from '@/components/Blog/WebGpuComputePost/WebGpuComputeLab.astro';
+
+<TableOfContents>
+- 들어가며: 그래픽스 파이프라인 너머의 범용 GPU 연산
+- 워크그룹 실행 모델과 병렬 트리 리덕션
+  - 3계층 스레드 좌표와 공유 메모리
+  - 실시간 워크그룹 리덕션 랩
+  - 핵심 WGSL과 최적화 포인트
+- Ping-Pong Storage Buffer와 Gray-Scott 반응-확산
+  - 반응-확산 방정식과 9-점 라플라시안
+  - 실시간 반응-확산 랩
+  - 핵심 WGSL과 함정
+- GPU 병렬 군집 시뮬레이션: Boids Flocking
+  - 분리·정렬·응집 벡터 모델과 메모리 정렬
+  - 실시간 Boids 랩
+  - 핵심 WGSL과 최적화 포인트
+- 2-패스 컴퓨트 파이프라인과 점균류 네트워크
+  - 3-센서 조향과 원자적 페로몬 누적
+  - 실시간 점균류 네트워크 랩
+  - 핵심 WGSL과 함정
+- WebGL 2 vs WebGPU와 2026년 12월 기준 도입 전략
+  - 아키텍처 비교
+  - 브라우저 지원 현황 (2026년 12월 기준)
+  - 기능 감지와 폴백 설계
+- 참고 자료
+</TableOfContents>
+
+> 이 포스트와 인터랙티브 예제는 AI로 작성·구현했습니다.
+
+## 들어가며: 그래픽스 파이프라인 너머의 범용 GPU 연산
+
+앞서 다룬 [Three.js 셰이더 3D 실험](/blog/web/graphics/3d-shaders-interactive)은 화면의 픽셀 색상을 계산하는 그래픽스 파이프라인(Vertex → Rasterizer → Fragment)에 초점을 맞췄다. WebGL 2에서도 오프스크린 텍스처(FBO)에 부동소수점 상태를 욱여넣어 물리 시뮬레이션이나 GPGPU 연산을 흉내 낼 수는 있다. 하지만 WebGL 2는 OpenGL ES 3.0을 기반으로 설계됐기 때문에 범용 병렬 연산에 구조적 한계가 뚜렷하다.
+
+- **Compute Shader 부재**: 임의의 1차원 배열이나 격자에 스레드를 배치하는 `@compute` 스테이지가 없다. 화면을 덮는 가짜 사각형(fullscreen quad)을 그려 프래그먼트 셰이더를 억지로 실행해야 한다.
+- **임의 메모리 쓰기(Scatter) 불가**: 프래그먼트 셰이더는 자신이 담당한 단일 픽셀에만 출력할 수 있다. 입자 하나가 임의의 격자 셀에 페로몬을 누적하거나, 스레드들이 공유 메모리로 부분합을 모으는 패턴을 직관적으로 작성할 수 없다.
+- **전역 상태 머신과 검증 오버헤드**: `gl.bindBuffer`, `gl.useProgram` 같은 전역 슬롯을 매 드로우 콜마다 변경하고, 드라이버가 실행 시점에 상태를 검증해야 한다.
+
+**WebGPU**는 Vulkan, Metal, Direct3D 12 같은 현대 로우레벨 GPU API의 설계를 웹 보안 모델 위에 옮겨 놓은 표준이다. 파이프라인(`GPUComputePipeline`)과 리소스 바인딩(`GPUBindGroup`)을 미리 불변 객체로 생성하고, 커맨드 인코더(`GPUCommandEncoder`)에 연산 패스를 기록한 뒤 `device.queue.submit()`으로 일괄 제출한다. 셰이더 언어 역시 GLSL 문자열 대신 타입과 메모리 레이아웃 규칙이 명시적인 **WGSL(WebGPU Shading Language)** 을 사용한다.
+
+이 글의 네 가지 랩은 모두 실제 동작하는 **WebGPU `@compute` + WGSL 파이프라인**을 우선 시도한다. `navigator.gpu`가 없거나 어댑터 획득에 실패한 환경(일부 Linux 구성, 구형 기기, 헤드리스 테스트 환경 등)에서는 **동일한 수식과 파라미터로 실행되는 `Float32Array` + Canvas 2D 폴백 엔진**으로 자동 전환된다. WebGPU가 지원되는 브라우저에서는 각 랩 우측 상단의 백엔드 배지를 눌러 `WebGPU Compute`와 `CPU Fallback`을 오가며 실제 프레임 시간(ms)과 FPS 차이를 직접 측정할 수 있다.
+
+---
+
+## 워크그룹 실행 모델과 병렬 트리 리덕션
+
+### 3계층 스레드 좌표와 공유 메모리
+
+컴퓨트 셰이더는 정점이나 픽셀 대신 **스레드(Invocation)** 의 3차원 격자를 실행한다. CPU에서 `pass.dispatchWorkgroups(wx, wy, wz)`를 호출하면 GPU는 각 워크그룹(Workgroup)을 하나의 연산 유닛(CU/SM)에 배정하고, 워크그룹 내부의 스레드들이 `@workgroup_size(x, y, z)` 크기만큼 동시에 실행된다. 각 스레드는 세 가지 내장 좌표로 자신의 위치를 판별한다.
+
+$$
+\text{global\_invocation\_id} = \text{workgroup\_id} \times \text{workgroup\_size} + \text{local\_invocation\_id}
+$$
+
+```mermaid
+flowchart TB
+  D["dispatchWorkgroups(N / 8)"] --> W0["Workgroup 0 (workgroup_id.x = 0)"]
+  D --> W1["Workgroup 1 (workgroup_id.x = 1)"]
+  W0 --> S0["var<workgroup> shared: array<f32, 8>"]
+  W1 --> S1["var<workgroup> shared: array<f32, 8>"]
+  S0 --> B0["workgroupBarrier() × log2(8)"]
+  S1 --> B1["workgroupBarrier() × log2(8)"]
+  B0 --> P["partialSums[wid.x] (Global Storage)"]
+  B1 --> P
+```
+
+같은 워크그룹에 속한 스레드들은 온칩 고속 메모리인 `var<workgroup>` 영역을 공유한다. 전역 `storage` 버퍼를 매 스텝 읽고 쓰는 대신 워크그룹 시작 시 데이터를 `shared` 배열에 적재한 뒤, `workgroupBarrier()`로 모든 스레드의 쓰기가 끝날 때까지 동기화하며 반씩 접어 합산하면 전체 합을 구하는 병렬 단계가 $O(N)$에서 $O(\log_2 N)$으로 줄어든다.
+
+$$
+T_{\text{seq}}(N) = N - 1, \qquad T_{\text{parallel}}(N) = \lceil \log_2 W \rceil + \lceil \log_2 (N / W) \rceil = \lceil \log_2 N \rceil
+$$
+
+여기서 스레드를 어떤 순서로 짝짓느냐에 따라 실제 GPU 효율이 크게 달라진다.
+
+- **교차 주소 지정(Interleaved Addressing)**: `stride = 1, 2, 4`로 키우며 `lid % (2 * stride) == 0`인 스레드만 동작한다. 활성 스레드가 짝수 레인에 흩어져 있어 워프/서브그룹 내부 분기(divergence)가 끝까지 남는다.
+- **순차 주소 지정(Sequential Addressing)**: `stride = W/2, W/4, ..., 1`로 줄이며 `lid < stride`인 스레드만 동작한다. 활성 스레드가 앞쪽 레인 `[0 .. stride - 1]`에 연속으로 모여 분기 낭비와 공유 메모리 뱅크 충돌(bank conflict)을 함께 줄인다.
+
+### 실시간 워크그룹 리덕션 랩
+
+**다음/이전** 또는 **재생** 버튼으로 공유 메모리 적재 → 워크그룹 내부 리덕션 → 부분합 병합 과정을 단계별로 확인해 보자. **순차(Sequential)** 와 **교차(Interleaved)** 모드를 전환하면 활성 스레드 레인의 배치와 아크 패턴이 즉시 바뀐다. 임의의 셀을 클릭하면 해당 스레드의 `workgroup_id`, `local_invocation_id`, `global_invocation_id`와 연산 내역을 확인할 수 있다. WebGPU 지원 환경에서는 실제 `@compute` 파이프라인과 `MAP_READ` 스테이징 버퍼를 통해 GPU가 계산한 합과 일치하는지 실시간 검증한다.
+
+<WebGpuComputeLab lab="workgroup" />
+
+### 핵심 WGSL과 최적화 포인트
+
+```wgsl title="reduction_sequential.wgsl"
+@group(0) @binding(0) var<storage, read> inputData: array<f32>;
+@group(0) @binding(1) var<storage, read_write> partialSums: array<f32>;
+
+var<workgroup> shared: array<f32, 8>;
+
+@compute @workgroup_size(8)
+fn main(
+  @builtin(workgroup_id) wid: vec3<u32>,
+  @builtin(local_invocation_id) local_id: vec3<u32>,
+  @builtin(global_invocation_id) global_id: vec3<u32>,
+) {
+  let lid = local_id.x;
+  let gid = global_id.x;
+
+  shared[lid] = select(0.0, inputData[gid], gid < arrayLength(&inputData));
+  workgroupBarrier();
+
+  var stride: u32 = 4u;
+  loop {
+    if (stride == 0u) { break; }
+    if (lid < stride) {
+      shared[lid] = shared[lid] + shared[lid + stride];
+    }
+    workgroupBarrier();
+    stride = stride >> 1u;
+  }
+
+  if (lid == 0u) {
+    partialSums[wid.x] = shared[0];
+  }
+}
+```
+
+- **균일 제어 흐름(Uniform Control Flow) 준수**: WGSL 명세상 `workgroupBarrier()`는 워크그룹 내 모든 스레드가 동일하게 도달하는 균일 제어 흐름에서만 호출할 수 있다. `if (lid < stride) { ... workgroupBarrier(); }`처럼 분기 안쪽에 배리어를 넣으면 셰이더 컴파일 단계에서 거부된다.
+- **경계 밖 스레드 패딩**: 입력 배열 길이 $N$이 `workgroup_size`의 배수가 아닐 때 `if (gid >= len) { return; }`으로 조기 반환해 버리면 남은 스레드들이 `workgroupBarrier()`에서 영원히 대기하거나 검증 오류를 일으킨다. 위 코드처럼 `select(0.0, inputData[gid], gid < arrayLength(&inputData))`로 항등원(`0.0`)을 채운 뒤 모든 스레드가 배리어를 통과하게 작성해야 안전하다.
+- **실전 워크그룹 크기**: 시각화 랩에서는 구조를 한눈에 보기 위해 `@workgroup_size(8)`을 썼지만, 실제 대용량 리덕션에서는 GPU 워프/웨이브프론트 크기(32 또는 64)의 배수인 `64`, `128`, `256`을 선택해야 실행 유닛 점유율(occupancy)을 확보할 수 있다.
+
+---
+
+## Ping-Pong Storage Buffer와 Gray-Scott 반응-확산
+
+### 반응-확산 방정식과 9-점 라플라시안
+
+격자 기반 물리 시뮬레이션에서 한 셀의 다음 상태는 이웃 셀의 현재 상태에 의존한다. 같은 버퍼에 동시에 읽고 쓰면(in-place update) 어떤 스레드가 먼저 실행되느냐에 따라 이웃 값이 오염되는 데이터 레이스(data race)가 발생한다. 이를 피하기 위해 **Ping-Pong Storage Buffer** 패턴을 쓴다. 읽기 전용 버퍼 A와 쓰기 버퍼 B를 바인딩해 한 스텝을 계산하고, 다음 스텝에서는 A와 B의 역할을 맞바꾼다.
+
+```mermaid
+flowchart LR
+  U["Uniform Buffer<br/>(F, k, Du, Dv, dt, Brush)"] --> BG0["BindGroup 0<br/>Read A → Write B"]
+  U --> BG1["BindGroup 1<br/>Read B → Write A"]
+  BA["Storage Buffer A<br/>array<vec2<f32>>"] --> BG0
+  BG0 --> BB["Storage Buffer B<br/>array<vec2<f32>>"]
+  BB --> BG1
+  BG1 --> BA
+  BA -. "Zero-Copy Render Pass" .-> R["Fullscreen Fragment Shader"]
+  BB -. "Zero-Copy Render Pass" .-> R
+```
+
+**Gray-Scott 모델**은 두 화학물질 $U$(먹이)와 $V$(촉매)가 2차원 평면에서 확산하면서 반응($U + 2V \to 3V$)하고, 일정 비율 $F$로 $U$가 공급되며 $F + k$로 $V$가 소멸하는 편미분방정식이다.
+
+$$
+\frac{\partial u}{\partial t} = D_u \nabla^2 u - u v^2 + F(1 - u), \qquad \frac{\partial v}{\partial t} = D_v \nabla^2 v + u v^2 - (F + k)v
+$$
+
+이산 격자에서 라플라시안 $\nabla^2$를 4방향 십자 커널로만 근사하면 대각선 방향 확산이 느려 사각형 격자 무늬(anisotropy)가 드러난다. 대신 중심 $-1.0$, 상하좌우 $+0.2$, 대각선 $+0.05$ 가중치를 부여하는 **9-점 등방성 라플라시안(9-point isotropic Laplacian)** 을 쓰면 가중치 합이 $0$을 유지하면서 회전 대칭적인 유기적 튜링 패턴이 형성된다.
+
+$$
+\nabla^2 f_{x,y} \approx -f_{x,y} + 0.2 \sum_{\text{ortho}} f + 0.05 \sum_{\text{diag}} f
+$$
+
+### 실시간 반응-확산 랩
+
+캔버스 위를 포인터나 손가락으로 드래그하면 화학물질 $V$를 직접 칠해 새로운 산호 가지나 세포 분열을 키울 수 있다. `Coral`, `Mitosis`, `Labyrinth`, `Spots` 프리셋은 $F$와 $k$의 소수점 셋째 자리 차이만으로 패턴의 위상이 어떻게 갈리는지 보여 준다.
+
+<WebGpuComputeLab lab="rd" />
+
+### 핵심 WGSL과 함정
+
+```wgsl title="gray_scott_compute.wgsl"
+@group(0) @binding(0) var<uniform> params: Uniforms;
+@group(0) @binding(1) var<storage, read> stateIn: array<vec2<f32>>;
+@group(0) @binding(2) var<storage, read_write> stateOut: array<vec2<f32>>;
+
+fn sampleCell(x: i32, y: i32) -> vec2<f32> {
+  let w = i32(params.width);
+  let h = i32(params.height);
+  let wx = (x + w) % w;
+  let wy = (y + h) % h;
+  return stateIn[u32(wy * w + wx)];
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= params.width || gid.y >= params.height) {
+    return;
+  }
+
+  let x = i32(gid.x);
+  let y = i32(gid.y);
+  let c = sampleCell(x, y);
+
+  let ortho = sampleCell(x - 1, y) + sampleCell(x + 1, y)
+            + sampleCell(x, y - 1) + sampleCell(x, y + 1);
+  let diag  = sampleCell(x - 1, y - 1) + sampleCell(x + 1, y - 1)
+            + sampleCell(x - 1, y + 1) + sampleCell(x + 1, y + 1);
+  let lap = -c + ortho * 0.2 + diag * 0.05;
+
+  let u = c.x;
+  let v = c.y;
+  let uvv = u * v * v;
+
+  let nextU = u + (params.du * lap.x - uvv + params.feed * (1.0 - u)) * params.dt;
+  let nextV = v + (params.dv * lap.y + uvv - (params.feed + params.kill) * v) * params.dt;
+
+  stateOut[gid.y * params.width + gid.x] = clamp(vec2<f32>(nextU, nextV), vec2<f32>(0.0), vec2<f32>(1.0));
+}
+```
+
+- **한 프레임 다중 서브스텝(Substepping)**: 반응-확산 방정식은 명시적 오일러 적분의 안정성 조건 때문에 $\Delta t$를 크게 키울 수 없다. 대신 하나의 `GPUCommandEncoder` 안에서 `computeBG[0]`과 `computeBG[1]`을 번갈아 6~10회 `dispatchWorkgroups`한 뒤 마지막에 렌더 패스를 한 번만 수행하면 CPU-GPU 통신 오버헤드 없이 시뮬레이션 전개 속도를 끌어올릴 수 있다.
+- **제로 카피(Zero-Copy) 렌더링**: 컴퓨트 패스가 갱신한 `storage` 버퍼를 CPU로 `mapAsync`할 필요 없이 프래그먼트 셰이더의 `@binding(1) var<storage, read>`로 바로 연결해 색상 매핑을 수행한다.
+- **음수 나머지 함정**: WGSL에서 `-1 % w`는 음수 `-1`을 반환하므로 주기적 경계(toroidal wrap)를 구현할 때는 반드시 `(x + w) % w` 형태로 양수 오프셋을 더해야 한다.
+
+---
+
+## GPU 병렬 군집 시뮬레이션: Boids Flocking
+
+### 분리·정렬·응집 벡터 모델과 메모리 정렬
+
+Craig Reynolds가 제안한 **Boids** 모델은 각 개체가 전역 지휘자 없이 반경 $R$ 안의 이웃 개체들만 관찰해 세 가지 국소 가속도를 합산하는 것만으로 새 떼나 물고기 군집 같은 거시적 패턴을 만들어 낸다.
+
+$$
+\mathbf{a}_i = w_{\text{sep}} \hat{\mathbf{s}}_i + w_{\text{ali}} \left(\bar{\mathbf{v}}_i - \mathbf{v}_i\right) + w_{\text{coh}} \left(\bar{\mathbf{p}}_i - \mathbf{p}_i\right) + \mathbf{f}_{\text{pointer}}
+$$
+
+- **분리(Separation, $\hat{\mathbf{s}}_i$)**: 너무 가까운 이웃으로부터 거리의 제곱에 반비례하는 척력을 받아 충돌을 피한다.
+- **정렬(Alignment, $\bar{\mathbf{v}}_i - \mathbf{v}_i$)**: 시야 반경 내 이웃들의 평균 속도 벡터로 방향을 맞춘다.
+- **응집(Cohesion, $\bar{\mathbf{p}}_i - \mathbf{p}_i$)**: 이웃들의 무게중심 방향으로 이끌려 무리를 유지한다.
+
+이 모델은 모든 개체 $i \in [0, N)$의 다음 위치와 속도가 독립적으로 계산되므로 `@compute @workgroup_size(64)`에 그대로 매핑된다. 이때 WGSL의 `struct`는 **호스트 메모리 정렬 규칙(alignment & stride)** 을 엄격히 따르므로, `pos: vec2<f32>`(8바이트)와 `vel: vec2<f32>`(8바이트)를 묶어 정확히 16바이트 경계에 맞추면 자바스크립트의 `Float32Array(count * 4)`와 패딩 낭비 없이 1:1로 대응한다.
+
+### 실시간 Boids 랩
+
+개체 수(256 / 512 / 1024)를 바꾸고, 캔버스 위를 드래그해 포식자(회피)와 먹이(유인) 모드를 번갈아 시험해 보자. 분리·정렬·응집 슬라이더 중 하나를 `0`으로 내려 보면 각 규칙이 군집 역학에서 맡는 역할이 즉시 드러난다. WebGPU가 지원되는 환경이라면 1024개체에서 `WebGPU Compute`와 `CPU Fallback`의 프레임 시간 차이를 직접 비교해 볼 수 있다.
+
+<WebGpuComputeLab lab="boids" />
+
+### 핵심 WGSL과 최적화 포인트
+
+```wgsl title="boids_compute.wgsl"
+struct Boid {
+  pos: vec2<f32>,
+  vel: vec2<f32>,
+};
+
+@group(0) @binding(0) var<uniform> params: Uniforms;
+@group(0) @binding(1) var<storage, read> boidsIn: array<Boid>;
+@group(0) @binding(2) var<storage, read_write> boidsOut: array<Boid>;
+
+fn wrapDelta(d: vec2<f32>) -> vec2<f32> {
+  return d - round(d);
+}
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= params.count) { return; }
+
+  let selfBoid = boidsIn[i];
+  let percSq = params.perception * params.perception;
+  let sepSq = (params.perception * 0.42) * (params.perception * 0.42);
+
+  var sep = vec2<f32>(0.0);
+  var ali = vec2<f32>(0.0);
+  var coh = vec2<f32>(0.0);
+  var neighbors: u32 = 0u;
+
+  for (var j: u32 = 0u; j < params.count; j = j + 1u) {
+    if (j == i) { continue; }
+    let other = boidsIn[j];
+    let diff = wrapDelta(other.pos - selfBoid.pos);
+    let distSq = dot(diff, diff);
+
+    if (distSq > 0.0 && distSq < percSq) {
+      neighbors = neighbors + 1u;
+      ali = ali + other.vel;
+      coh = coh + diff;
+      if (distSq < sepSq) {
+        sep = sep - diff / max(distSq, 1e-5);
+      }
+    }
+  }
+
+  var acc = vec2<f32>(0.0);
+  if (neighbors > 0u) {
+    let invN = 1.0 / f32(neighbors);
+    acc = acc + (ali * invN - selfBoid.vel) * params.aliWeight * 2.4;
+    acc = acc + (coh * invN) * params.cohWeight * 4.8;
+  }
+  let sepLen = length(sep);
+  if (sepLen > 1e-6) {
+    acc = acc + (sep / sepLen) * params.sepWeight * 0.95;
+  }
+
+  var vel = selfBoid.vel + acc * params.dt;
+  let spd = clamp(length(vel), params.minSpeed, params.maxSpeed);
+  vel = select(vec2<f32>(params.minSpeed, 0.0), normalize(vel) * spd, length(vel) > 1e-6);
+
+  let pos = fract(selfBoid.pos + vel * params.dt + vec2<f32>(1.0));
+  boidsOut[i] = Boid(pos, vel);
+}
+```
+
+- **인스턴스드 버텍스 풀(Instanced Vertex Pull)**: 렌더 패스에서 별도의 정점 버퍼(`GPUVertexBufferLayout`)를 매 프레임 복사하지 않고, `pass.draw(3, count)` 한 번으로 버텍스 셰이더가 `@builtin(instance_index)`를 인덱스로 `boidsOut[iid]`를 직접 읽어 삼각형을 회전·배치한다.
+- **제곱 거리 비교와 `round` 래핑**: 이웃 탐색 루프는 $O(N^2)$이므로 매 반복에서 `sqrt`를 호출하지 않고 `dot(diff, diff) < percSq`로 거른다. 토러스 공간의 최단 변위도 분기문 대신 `d - round(d)` 한 줄로 분기 없는 벡터 연산으로 처리한다.
+- **수만 개체로의 확장**: 1,024~4,096 개체 수준에서는 단순 $O(N^2)$ 루프도 GPU 병렬성과 캐시 국소성 덕분에 1밀리초 안팎으로 끝나지만, 수만~수십만 개체로 늘리려면 2차원 공간 해시 격자(Uniform Grid)와 GPU Prefix Sum(Radix Sort)으로 이웃 탐색 범위를 $3 \times 3$ 셀로 좁히는 멀티패스 구조가 필요하다.
+
+---
+
+## 2-패스 컴퓨트 파이프라인과 점균류 네트워크
+
+### 3-센서 조향과 원자적 페로몬 누적
+
+앞선 두 시뮬레이션은 격자만 갱신하거나(Gray-Scott) 입자만 갱신하는(Boids) 단일 패스 구조였다. Jeff Jones(2010)의 **점균류(*Physarum polycephalum*) 수송 네트워크 모델**은 수천 개의 입자(에이전트)와 2차원 연속 격자(페로몬 트레일 맵)가 매 프레임 서로 데이터를 주고받는 **2-패스 컴퓨트 파이프라인**의 교과서적 사례다.
+
+```mermaid
+flowchart LR
+  A["Pass 1: Agent Compute<br/>@workgroup_size(64)<br/>3-Sensor Sample + Steer + Move"] -->|"atomicAdd(&deposit[cell], fixed)"| DEP["Atomic Deposit Buffer<br/>array<atomic<u32>>"]
+  T0["Trail Buffer A<br/>array<f32>"] --> A
+  T0 --> D["Pass 2: Diffuse & Decay<br/>@workgroup_size(8, 8)<br/>3×3 Blur + atomicExchange + Decay"]
+  DEP --> D
+  D --> T1["Trail Buffer B<br/>array<f32>"]
+  T1 --> R["Pass 3: Fullscreen Render"]
+```
+
+각 에이전트 $i$는 현재 위치 $\mathbf{p}_i$와 진행각 $\theta_i$를 가지며, 전방 거리 $d_s$의 좌·중·우 세 지점에서 페로몬 농도 $(S_L, S_F, S_R)$를 샘플링한다.
+
+$$
+\mathbf{s}(\alpha) = \mathbf{p}_i + d_s \begin{pmatrix} \cos(\theta_i + \alpha) \\ \sin(\theta_i + \alpha) \end{pmatrix}, \qquad \alpha \in \{-\phi_s,\ 0,\ +\phi_s\}
+$$
+
+- $S_F > S_L$ 이고 $S_F > S_R$: 현재 방향 $\theta_i$를 유지한다.
+- $S_L > S_R$: 왼쪽으로 회전각 $\Delta \theta$만큼 꺾는다.
+- $S_R > S_L$: 오른쪽으로 회전각 $\Delta \theta$만큼 꺾는다.
+- $S_F < S_L$ 이고 $S_F < S_R$: 의사난수 해시로 좌·우 중 하나를 선택한다.
+
+이동한 에이전트가 같은 픽셀에 동시에 페로몬을 기록할 때 일반 `f32` 덧셈(`trail[idx] += amount`)을 쓰면 동시 쓰기 손실(lost update)이 발생한다. WGSL은 부동소수점 원자적 덧셈을 기본 제공하지 않으므로, 고정소수점 스케일(`1024`)을 곱한 `array<atomic<u32>>` 버퍼에 `atomicAdd`로 누적하고, 두 번째 확산 패스에서 `atomicExchange(&deposit[idx], 0u)`로 값을 읽는 동시에 0으로 초기화한다.
+
+### 실시간 점균류 네트워크 랩
+
+캔버스 아무 곳이나 클릭하거나 탭하면 먹이원(강한 페로몬 스팟)이 투하되어 주변 점균류 에이전트들이 스스로 혈관 같은 최단 수송 관을 연결한다. `Veins`, `Rings`, `Web`, `Pulse` 프리셋과 **센서 각도**, **센서 거리**, **감쇠율** 슬라이더를 조절하면 완전히 다른 자기조직화 위상이 나타난다.
+
+<WebGpuComputeLab lab="slime" />
+
+### 핵심 WGSL과 함정
+
+```wgsl title="physarum_2pass_compute.wgsl"
+// Pass 1: Agent Sensing, Steering & Atomic Deposit
+@compute @workgroup_size(64)
+fn agentMain(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let idx = gid.x;
+  if (idx >= params.agentCount) { return; }
+
+  var a = agents[idx];
+  let pos = a.xy;
+  var angle = a.z;
+
+  let fwd = sampleTrail(pos + vec2<f32>(cos(angle), sin(angle)) * params.sensorDist);
+  let lft = sampleTrail(pos + vec2<f32>(cos(angle - params.sensorAngle), sin(angle - params.sensorAngle)) * params.sensorDist);
+  let rgt = sampleTrail(pos + vec2<f32>(cos(angle + params.sensorAngle), sin(angle + params.sensorAngle)) * params.sensorDist);
+
+  let rnd = hash01(idx * 1973u + params.frameTick * 9277u);
+  if (fwd < lft && fwd < rgt) {
+    angle = angle + select(params.turnAngle, -params.turnAngle, rnd < 0.5);
+  } else if (lft > rgt) {
+    angle = angle - params.turnAngle;
+  } else if (rgt > lft) {
+    angle = angle + params.turnAngle;
+  }
+
+  let nextPos = vec2<f32>(
+    wrapCoord(pos.x + cos(angle) * params.stepSize, f32(params.width)),
+    wrapCoord(pos.y + sin(angle) * params.stepSize, f32(params.height)),
+  );
+  agents[idx] = vec4<f32>(nextPos, angle, 0.0);
+
+  let cellIdx = u32(nextPos.y) * params.width + u32(nextPos.x);
+  atomicAdd(&deposit[cellIdx], u32(params.depositFixed));
+}
+
+// Pass 2: 3x3 Diffusion, Atomic Read-Clear & Multiplicative Decay
+@compute @workgroup_size(8, 8)
+fn diffuseMain(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= params.width || gid.y >= params.height) { return; }
+
+  let w = i32(params.width);
+  let h = i32(params.height);
+  var sum: f32 = 0.0;
+  for (var dy: i32 = -1; dy <= 1; dy = dy + 1) {
+    let wy = (i32(gid.y) + dy + h) % h;
+    for (var dx: i32 = -1; dx <= 1; dx = dx + 1) {
+      let wx = (i32(gid.x) + dx + w) % w;
+      sum = sum + trailIn[u32(wy * w + wx)];
+    }
+  }
+
+  let idx = gid.y * params.width + gid.x;
+  let added = f32(atomicExchange(&deposit[idx], 0u)) / 1024.0;
+  trailOut[idx] = clamp((sum / 9.0 + added) * params.decay, 0.0, 1.0);
+}
+```
+
+- **패스 간 암묵적 동기화**: WebGPU는 같은 `GPUCommandEncoder` 안에서 서로 다른 두 `GPUComputePassEncoder`가 동일한 스토리지 버퍼(`deposit`)를 각각 `read_write`로 사용할 때, 패스 경계에서 메모리 배리어를 자동으로 삽입한다. 별도의 전역 배리어 명령을 수동으로 넣을 필요가 없다.
+- **`atomicExchange`로 클리어 패스 절약**: Pass 2에서 누적된 `deposit[idx]`를 읽으면서 동시에 `0u`로 덮어쓰면, 다음 프레임을 위해 별도의 버퍼 초기화 패스나 `encoder.clearBuffer()`를 호출하는 비용을 줄일 수 있다.
+- **고정소수점 오버플로 경계**: 에이전트 수가 매우 많아 한 셀에 수만 마리가 몰릴 경우 `u32` 누적값이 포화되지 않도록 고정소수점 배율(`1024`)과 에이전트당 누적량을 보수적으로 잡고, Pass 2에서 `clamp(..., 0.0, 1.0)`으로 안정화한다.
+
+---
+
+## WebGL 2 vs WebGPU와 2026년 12월 기준 도입 전략
+
+### 아키텍처 비교
+
+| 항목 | WebGL 2 | WebGPU |
+| :--- | :--- | :--- |
+| 기반 설계 | OpenGL ES 3.0 (전역 상태 머신) | Vulkan / Metal / D3D12 (명시적 파이프라인·커맨드 버퍼) |
+| 컴퓨트 셰이더 | 미지원 (FBO + 프래그먼트 우회 필요) | `@compute` 네이티브 지원 |
+| 임의 메모리 쓰기 | 불가 (단일 픽셀 출력 고정) | `var<storage, read_write>` + `atomic<u32/i32>` 지원 |
+| 스레드 간 공유 메모리 | 미지원 | `var<workgroup>` + `workgroupBarrier()` 지원 |
+| 셰이더 언어 | GLSL ES 3.00 | WGSL (명시적 타입·주소 공간·정렬 규칙) |
+| 오류 모델 | 동기 `gl.getError()` (성능 저하 유발) | 비동기 검증 스코프(`pushErrorScope`) 및 `device.lost` |
+| CPU 드로우 오버헤드 | 상태 변경·검증 비용 높음 | 불변 파이프라인 + `GPURenderBundle`로 최소화 |
+
+### 브라우저 지원 현황 (2026년 12월 기준)
+
+2026년 12월 기준 W3C GPU for the Web Working Group의 WebGPU API와 WGSL 명세는 **Candidate Recommendation Draft** 단계에서 Conformance Test Suite(CTS) 검증과 함께 지속적으로 갱신되고 있으며, 주요 3대 브라우저 엔진(Chromium, WebKit, Gecko)이 모두 기본 활성화 대열에 합류했다.
+
+- **Chrome / Edge (Chromium)**: Windows·macOS·ChromeOS는 Chrome 113(2023년 5월)부터, Android 12+ Qualcomm/ARM GPU는 Chrome 121(2024년 1월)부터 기본 지원한다. Linux는 Chrome 144(2026년 1월)에서 Intel Gen12+ GPU를 중심으로 초기 롤아웃이 시작됐다.
+- **Safari (WebKit)**: Safari 26(2025년 9월)부터 macOS 26(Tahoe)·iOS 26·iPadOS 26·visionOS에서 기본 활성화됐다. 데스크톱에서는 macOS 26 이상이 필요하다.
+- **Firefox (Gecko / `wgpu`)**: Rust 기반 `wgpu` 구현을 플랫폼별로 순차 배포해, Windows는 Firefox 141(2025년 7월)에서 기본 활성화됐고, macOS Apple Silicon은 Firefox 145에서 초기 지원 후 Firefox 147(2026년 1월)에서 모든 macOS 버전의 Apple Silicon으로 확대됐다. Linux와 Android는 여전히 Nightly 또는 실험적 플래그 단계다.
+- **MDN / Baseline 상태**: 플랫폼·드라이버 의존 제약(Linux 및 일부 구형 모바일·OS 환경) 때문에 MDN은 WebGPU를 **Limited availability**로 표시하며, 아직 Baseline(Newly Available)에는 도달하지 않았다. 또한 `navigator.gpu`는 HTTPS 보안 컨텍스트(`window.isSecureContext`)에서만 노출된다.
+
+### 기능 감지와 폴백 설계
+
+WebGPU를 실무 기능이나 인터랙티브 콘텐츠에 도입할 때는 단순히 `'gpu' in navigator`만 검사해서는 안 된다. 드라이버 차단 목록(blocklist), 가상 머신, 헤드리스 브라우저, 혹은 절전 전환 시 `requestAdapter()`가 `null`을 반환하거나 실행 도중 `device.lost`가 발생할 수 있다.
+
+```ts title="webgpu-detect.ts"
+export async function acquireComputeDevice(): Promise<GPUDevice | null> {
+  if (typeof navigator === 'undefined' || !('gpu' in navigator) || !navigator.gpu) {
+    return null;
+  }
+
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+      return null;
+    }
+    const device = await adapter.requestDevice();
+    return device;
+  }
+  catch {
+    return null;
+  }
+}
+```
+
+이 글의 4개 랩에 적용한 실무 체크리스트는 다음과 같다.
+
+1. **어댑터·디바이스 획득 실패 시 무중단 폴백**: `acquireComputeDevice()`가 `null`을 반환하거나 `device.lost` 프로미스가 resolve되면 에러 화면 대신 동일 수식의 CPU(`Float32Array` + Canvas 2D) 또는 WebGL 2 경로로 즉시 전환한다.
+2. **컨텍스트 분리**: 하나의 `<canvas>` 요소는 `'webgpu'`와 `'2d'` 컨텍스트를 동시에 가질 수 없으므로, 백엔드를 전환할 때는 캔버스 요소를 새로 마운트한다.
+3. **생명주기와 절전 관리**: `IntersectionObserver`와 `document.visibilityState`로 화면 밖이거나 백그라운드 탭에 있는 랩의 `requestAnimationFrame`과 `queue.submit()`을 즉시 멈추고, 컴포넌트 언마운트 시 `GPUBuffer.destroy()`와 `GPUDevice.destroy()`로 GPU 메모리를 해제한다.
+4. **접근성과 모션 설정 존중**: `prefers-reduced-motion: reduce` 환경에서는 자동 루프를 멈추되, 초기 시뮬레이션 상태를 사전 예열(pre-warm)해 정지 화면에서도 의미 있는 패턴이 렌더링되도록 한다.
+
+---
+
+## 참고 자료
+
+- [W3C WebGPU Specification (Candidate Recommendation Draft)](https://www.w3.org/TR/webgpu/)
+- [W3C WebGPU Shading Language (WGSL) Specification](https://www.w3.org/TR/WGSL/)
+- [MDN Web Docs — WebGPU API](https://developer.mozilla.org/docs/Web/API/WebGPU_API)
+- [WebGPU Fundamentals — Compute Shaders & Storage Buffers](https://webgpufundamentals.org/)
+- [Jeff Jones (2010), "Characteristics of Pattern Formation and Evolution in Approximations of Physarum Transport Networks", Artificial Life 16(2)](https://doi.org/10.1162/artl.2010.16.2.16202)

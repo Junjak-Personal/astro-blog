@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070a0f" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <radialGradient id="glowEmerald" cx="0.34" cy="0.46" r="0.46">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.30" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="0.72" cy="0.52" r="0.44">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="tileStroke" x1="160" y1="88" x2="640" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.45" />
+    </linearGradient>
+    <linearGradient id="arcGrad" x1="180" y1="150" x2="620" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.9" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)" />
+  <rect width="800" height="450" fill="url(#glowEmerald)" />
+  <rect width="800" height="450" fill="url(#glowCyan)" />
+
+  <!-- Subtle dispatch grid -->
+  <g stroke="#94a3b8" stroke-opacity="0.11" stroke-width="1">
+    <path d="M0 90H800M0 180H800M0 270H800M0 360H800" />
+    <path d="M100 0V450M200 0V450M300 0V450M400 0V450M500 0V450M600 0V450M700 0V450" />
+  </g>
+
+  <!-- Subtle organic reaction-diffusion / physarum contours -->
+  <g stroke="#34d399" stroke-opacity="0.2" stroke-width="1.3" fill="none">
+    <path d="M36 330 C 120 270, 195 360, 290 305 S 475 265, 764 338" />
+    <path d="M36 112 C 155 150, 240 68, 360 118 S 555 162, 764 96" />
+  </g>
+
+  <!-- Outer Workgroup Dispatch Frame -->
+  <rect x="132" y="78" width="536" height="258" rx="14" fill="#090d14" fill-opacity="0.68" stroke="url(#tileStroke)" stroke-width="1.6" />
+
+  <!-- Left Workgroup (WG 0) -->
+  <rect x="156" y="102" width="232" height="210" rx="10" fill="#0f172a" fill-opacity="0.55" stroke="#34d399" stroke-opacity="0.45" stroke-width="1.2" />
+  <text x="172" y="124" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" letter-spacing="1.2">WORKGROUP 0 · shared[8]</text>
+
+  <!-- Right Workgroup (WG 1) -->
+  <rect x="412" y="102" width="232" height="210" rx="10" fill="#0f172a" fill-opacity="0.55" stroke="#38bdf8" stroke-opacity="0.42" stroke-width="1.2" />
+  <text x="428" y="124" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" letter-spacing="1.2">WORKGROUP 1 · shared[8]</text>
+
+  <!-- Reduction tree arcs inside WG 0 -->
+  <g stroke="url(#arcGrad)" stroke-width="2" fill="none" stroke-linecap="round">
+    <path d="M294 218 Q 238 148 182 218" />
+    <path d="M322 218 Q 266 156 210 218" />
+    <path d="M350 218 Q 294 164 238 218" />
+    <path d="M372 218 Q 319 172 266 218" />
+  </g>
+
+  <!-- Shared memory lane boxes in WG 0 -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" text-anchor="middle">
+    <rect x="170" y="222" width="22" height="32" rx="4" fill="#059669" fill-opacity="0.32" stroke="#34d399" stroke-width="1.3" />
+    <rect x="197" y="222" width="22" height="32" rx="4" fill="#059669" fill-opacity="0.32" stroke="#34d399" stroke-width="1.3" />
+    <rect x="224" y="222" width="22" height="32" rx="4" fill="#059669" fill-opacity="0.32" stroke="#34d399" stroke-width="1.3" />
+    <rect x="251" y="222" width="22" height="32" rx="4" fill="#059669" fill-opacity="0.32" stroke="#34d399" stroke-width="1.3" />
+    <rect x="278" y="222" width="22" height="32" rx="4" fill="#1e293b" fill-opacity="0.65" stroke="#475569" stroke-width="1" />
+    <rect x="305" y="222" width="22" height="32" rx="4" fill="#1e293b" fill-opacity="0.65" stroke="#475569" stroke-width="1" />
+    <rect x="332" y="222" width="22" height="32" rx="4" fill="#1e293b" fill-opacity="0.65" stroke="#475569" stroke-width="1" />
+    <rect x="359" y="222" width="22" height="32" rx="4" fill="#1e293b" fill-opacity="0.65" stroke="#475569" stroke-width="1" />
+    <text x="272" y="286" fill="#94a3b8" font-size="11">workgroupBarrier()</text>
+  </g>
+
+  <!-- Ping-Pong Storage Buffer diagram inside WG 1 -->
+  <g>
+    <rect x="434" y="150" width="82" height="44" rx="6" fill="#10b981" fill-opacity="0.18" stroke="#34d399" stroke-width="1.3" />
+    <text x="475" y="176" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">BUF A</text>
+
+    <rect x="540" y="150" width="82" height="44" rx="6" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8" stroke-width="1.3" />
+    <text x="581" y="176" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">BUF B</text>
+
+    <!-- Ping-pong arrows -->
+    <path d="M518 164 H536" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
+    <path d="M531 159 L537 164 L531 169" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M538 180 H520" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+    <path d="M525 175 L519 180 L525 185" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Subtle boid/agent darts below ping-pong -->
+    <g fill="#34d399" fill-opacity="0.85">
+      <polygon points="452,240 442,235 444,244" />
+      <polygon points="484,228 474,225 477,234" />
+      <polygon points="522,248 511,244 514,253" />
+      <polygon points="564,232 553,229 556,238" />
+      <polygon points="602,244 592,239 594,248" />
+    </g>
+    <g fill="#38bdf8" fill-opacity="0.8">
+      <polygon points="468,266 458,261 460,270" />
+      <polygon points="504,272 494,268 497,277" />
+      <polygon points="546,264 536,260 538,269" />
+      <polygon points="586,274 576,270 578,279" />
+    </g>
+    <text x="528" y="295" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">@compute @workgroup_size(8, 8)</text>
+  </g>
+
+  <text x="400" y="396" text-anchor="middle" fill="#e2e8f0" fill-opacity="0.92" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" letter-spacing="4">WGSL · @compute · WORKGROUP · PING-PONG</text>
+</svg>
