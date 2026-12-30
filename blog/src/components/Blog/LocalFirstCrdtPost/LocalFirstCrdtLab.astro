@@ -1,0 +1,25 @@
+---
+import { getLocaleFromUrl } from '@/i18n';
+import {
+  BrowserSyncPrimitivesLab,
+  ConflictModelLab,
+  MerkleSyncLab,
+  RgaTextCrdtLab,
+} from './index';
+
+/**
+ * Picks the lab language from the page URL (/, /en/, /jp/), so one MDX embed line
+ * stays identical across every translation of the post.
+ */
+interface Props {
+  lab: 'conflict' | 'rga' | 'merkle' | 'primitives';
+}
+
+const { lab } = Astro.props;
+const locale = getLocaleFromUrl(Astro.url);
+---
+
+{lab === 'conflict' && <ConflictModelLab locale={locale} client:visible />}
+{lab === 'rga' && <RgaTextCrdtLab locale={locale} client:visible />}
+{lab === 'merkle' && <MerkleSyncLab locale={locale} client:visible />}
+{lab === 'primitives' && <BrowserSyncPrimitivesLab locale={locale} client:visible />}

@@ -1,0 +1,431 @@
+---
+title: ローカルファーストCRDT実験
+category: Web
+thumbnail: /images/blog/local-first-crdt-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['local-first', 'crdt', 'distributed-systems', 'opfs', 'web-locks', 'frontend-trend', 'ai']
+description: HLC・結び半束・RGAテキストCRDT・マークル差分同期とブラウザ標準のOPFS・Web Locks・BroadcastChannelを4つのインタラクティブラボで解剖する。
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCrdtLab.astro';
+
+<TableOfContents>
+- はじめに
+  - 楽観的UIの限界とローカルファースト7原則
+  - 2026年12月時点のローカルファーストエコシステム
+- ネットワーク分断と結び半束: HLC · LWW · PN-Counter · OR-Set
+  - 結び半束の3公理とハイブリッド論理時計
+  - リアルタイムマージモデル比較ラボ
+  - コアTypeScript実装と落とし穴
+- インデックス不要の協調テキスト: RGAシーケンスCRDT
+  - 因果ツリーとトゥームストーンによる順序決定
+  - リアルタイムRGAデュアルエディタラボ
+  - コアTypeScript実装と最適化ポイント
+- 全状態ではなく差分だけ: 状態ベクトルとマークルバケット同期
+  - アンチエントロピープロトコルとバケットハッシュ木
+  - リアルタイム4ノード構成 & マークル差分ラボ
+  - コアTypeScript実装と帯域最適化
+- ブラウザのローカルファースト基盤: OPFS · Web Locks · BroadcastChannel
+  - 2026年12月時点のブラウザ対応状況
+  - リアルタイムブラウザプリミティブ実測ラボ
+  - コア実装とSafari・マルチタブの落とし穴
+- ローカルファースト導入の判断基準と現実的コスト
+  - サーバー中心状態管理 vs ローカルファースト比較
+  - トゥームストーンGC・スキーマ移行・権限検証
+- 参考資料
+</TableOfContents>
+
+> この記事とインタラクティブなデモはAIで作成・実装しました。
+
+## はじめに
+
+### 楽観的UIの限界とローカルファースト7原則
+
+従来のWebアプリケーションは、すべての状態更新をサーバーとの往復通信（request-response）に結び付けている。体感速度を補うためにUIを先に更新し失敗時に巻き戻す<strong>楽観的UI（Optimistic UI）</strong>を導入しても、ネットワークが数秒以上途切れたり複数端末が同じ文書を同時に編集したりすると、キャッシュ無効化とロールバック競合の複雑さが急増する。
+
+クライアント状態がサーバーの一時キャッシュにとどまる限り、オフライン編集とリアルタイム協調は例外処理の塊になりやすい。
+
+2019年に研究機関Ink & Switchが発表した論文 *Local-first software: You own your data, in spite of the cloud* は、この前提を逆転させる<strong>ローカルファースト（Local-First）</strong>の7原則を提示した。
+
+1. スピナーのない即時応答: 読み書きをローカルストレージ上で即座に完了させる。
+2. 単一端末に閉じないデータ: 複数端末間をバックグラウンドで同期する。
+3. ネットワークは任意: オフラインでも主要な編集機能がそのまま動作する。
+4. シームレスな協調編集: 同時編集をロックなしで決定論的にマージする。
+5. 長期保存（The Long Now）: クラウドサービスが終了してもローカルにデータが残る。
+6. デフォルトのセキュリティとプライバシー: 中継サーバーから内容を秘匿するE2E暗号化を可能にする。
+7. ユーザーによる所有権と制御: オープンな形式でデータをエクスポート・保管できる。
+
+この原則をWeb上で支える二つの柱が、数学的な収束を保証する<strong>CRDT（Conflict-free Replicated Data Types）</strong>と、ブラウザ標準の<strong>永続化・マルチタブ制御プリミティブ（OPFS・Web Locks・BroadcastChannel）</strong>である。
+
+### 2026年12月時点のローカルファーストエコシステム
+
+2026年12月時点の実務エコシステムは、純粋なCRDTライブラリとPostgres連携の同期エンジン（Sync Engine）という二つの潮流で成熟している。
+
+- **Yjs**: ProseMirror・Tiptap・CodeMirrorと密結合し、Web協調エディタの事実上の標準となっている純JavaScript製YATA系CRDTライブラリである。安定版v13.6系が広く稼働しつつ、v14リリース候補の開発が進められている。
+- **Automerge**: 2025年7月リリースのAutomerge 3.0でカラム指向（columnar）インメモリ格納構造を導入し、大規模履歴のメモリ消費を大幅に削減した。2026年後半の3.5/3.6では作成者追跡とEd25519履歴署名が加わり、2026年12月には次世代同期プロトコル（Subduction）を採用したAutomerge Repo 3.0が公開された。
+- **Figma & Linear**: すべての製品が純粋なP2P CRDTを採用するわけではない。Figmaは中央サーバー到着順によるプロパティ単位LWWと分数インデックス（Fractional Indexing）で複雑さを抑え、LinearはIndexedDBにオブジェクトグラフを常駐させて即時ローカル読み取りを実現しつつ、WebSocket・GraphQL経由のサーバー順序確定という同期エンジンパターンを広めた。
+- **Postgres同期エンジン（ElectricSQL · Rocicorp Zero · LiveStore）**: PostgresのWALをクライアントへ同期するエンジンも実用段階に入った。
+  - **ElectricSQL**: 2025年3月にHTTPネイティブ1.0 GAへ到達し、2026年8月にDatabricksへ買収された。マネージドのElectric Cloudは終了したものの、Apache 2.0のコア同期エンジンとPGliteはオープンソースとして維持されている。
+  - **Rocicorp Zero**: 2026年6月に1.0 GAとなり、`zero-client`（IndexedDB/ZQL）と`zero-cache`による同期を提供する。
+  - **LiveStore**: 2025年中盤のベータ公開以降、イベントソーシングとリアクティブSQLiteの組み合わせをWebAssembly・Node.js・React Nativeへ広げている。
+
+本記事では外部同期ライブラリに頼らず、純粋なTypeScriptでCRDTエンジンを一から実装する。
+
+4つのインタラクティブラボを通じて、ネットワーク分断・時計ずれ・パケット逆順配信・転送バイト数・実ブラウザAPIの挙動まで直接検証する。
+
+---
+
+## ネットワーク分断と結び半束: HLC · LWW · PN-Counter · OR-Set
+
+### 結び半束の3公理とハイブリッド論理時計
+
+Shapiro et al. (2011) が定式化した状態ベースCRDT（CvRDT）は、状態の集合 $S$ とマージ演算 $\sqcup: S \times S \to S$ が<strong>結び半束（Join-Semilattice）</strong>を成すように設計する。
+
+任意の状態 $a, b, c \in S$ に対して次の3公理が成立すれば、パケットの遅延・順序入れ替わり・重複配信が起きても全ピアが同一状態へ収束する（Strong Eventual Consistency）。
+
+$$
+\begin{aligned}
+a \sqcup b &= b \sqcup a && \text{(交換律, Commutativity)} \\
+(a \sqcup b) \sqcup c &= a \sqcup (b \sqcup c) && \text{(結合律, Associativity)} \\
+a \sqcup a &= a && \text{(冪等律, Idempotence)}
+\end{aligned}
+$$
+
+更新の新旧を物理時計（`Date.now()`）だけで判定すると、NTP補正や端末間の時計ずれ（Clock Skew）によって因果順序が逆転する。
+
+Kulkarni et al. (2014) の<strong>ハイブリッド論理時計（HLC, Hybrid Logical Clock）</strong>は、物理時刻 $l$、単調増加する論理カウンタ $c$、同値時のタイブレーク用ノードID $id$ の3つ組 $(l, c, id)$ で因果順序と全順序（total order）を同時に保証する。
+
+$$
+l' = \max(l_{\text{local}}, l_{\text{remote}}, pt), \qquad
+c' = \begin{cases}
+\max(c_{\text{local}}, c_{\text{remote}}) + 1 & \text{if } l' = l_{\text{local}} = l_{\text{remote}} \\
+c_{\text{local}} + 1 & \text{if } l' = l_{\text{local}} > l_{\text{remote}} \\
+c_{\text{remote}} + 1 & \text{if } l' = l_{\text{remote}} > l_{\text{local}} \\
+0 & \text{otherwise}
+\end{cases}
+$$
+
+同じ結び半束の枠組みでも、データ型によって競合解決の意味論は大きく異なる。
+
+```mermaid
+flowchart LR
+  Base["共通の初期状態"] --> A["Alice (オフライン編集)"]
+  Base --> B["Bob (オフライン編集)"]
+  A --> Join["マージ演算 (A ⊔ B)"]
+  B --> Join
+  Join --> LWW["LWW-Register: 最大HLCが勝利"]
+  Join --> PN["PN-Counter: 要素ごとのmax結合"]
+  Join --> OR["OR-Set: 追加タグ和集合 - 削除タグ"]
+```
+
+- **LWW-Register**: 最大のHLCタイムスタンプを持つ値を採用する。実装は単純だが、分断中に同じフィールドを双方で編集すると片方が静かに上書きされる**Lost Update**が起こり、時計が進んでいる端末が実時刻より後の更新として勝ってしまう。
+- **PN-Counter**: 各レプリカが加算ベクトル $P$ と減算ベクトル $N$ を独立に保持し、マージ時に要素ごとの最大値を取って $\sum_i P[i] - \sum_i N[i]$ を算出する。
+- **OR-Set（Observed-Remove Set）**: 要素の追加ごとに一意なタグ $(v, t)$ を発行し、削除時はその時点で観測済みのタグのみを削除集合 $R$ へ移す。分断中に片方が削除しもう片方が同じ値を新規追加した場合、新しいタグは $R$ に含まれないため残存する**Add-Wins**意味論が成り立つ。
+
+### リアルタイムマージモデル比較ラボ
+
+ネットワークを<strong>分断（オフライン）</strong>にしたまま、LWW-Register・PN-Counter・OR-Setの各タブでAliceとBobを同時に編集し、**同期マージ**を押してみよう。
+
+LWWタブではBobの時計ずれスライダーを動かして勝者が切り替わる様子を確認でき、**半束公理を検証**ボタンで交換律・冪等律・結合律の成立をその場で検証できる。
+
+<LocalFirstCrdtLab lab="conflict" />
+
+### コアTypeScript実装と落とし穴
+
+以下はラボを駆動する純粋TypeScriptのHLC受信更新とOR-Setマージの実装である。
+
+```ts title="hlc.ts & crdtPrimitives.ts"
+export function receiveHlc(
+  local: HlcTimestamp,
+  remote: HlcTimestamp,
+  physicalNowMs: number,
+): HlcTimestamp {
+  const pt = Math.max(0, Math.floor(physicalNowMs));
+  const nextWall = Math.max(local.wallMs, remote.wallMs, pt);
+
+  let nextCounter = 0;
+  if (nextWall === local.wallMs && nextWall === remote.wallMs) {
+    nextCounter = Math.max(local.counter, remote.counter) + 1;
+  }
+  else if (nextWall === local.wallMs) {
+    nextCounter = local.counter + 1;
+  }
+  else if (nextWall === remote.wallMs) {
+    nextCounter = remote.counter + 1;
+  }
+
+  return { wallMs: nextWall, counter: nextCounter, nodeId: local.nodeId };
+}
+
+export function mergeOrSet(a: OrSet, b: OrSet): OrSet {
+  return {
+    added: canonicalizeEntries([...a.added, ...b.added]),
+    removed: canonicalizeTags([...a.removed, ...b.removed]),
+  };
+}
+```
+
+実運用で直面しやすい落とし穴は次の3点である。
+
+- **LWWにおける時計ドリフト**: あるクライアントの端末時計が数時間進んでいると、HLCの $l$ が未来時刻に引きずられ、他端末の正常な書き込みを継続的に上書きしてしまう。本番環境では `|pt - remote.wallMs|` に許容上限（例: 60秒）を設け、超過パケットを拒否または同期境界で補正するガードが欠かせない。
+- **PN-CounterのレプリカID膨張**: ページを開くたびにランダムUUIDをレプリカIDとして払い出すと、$P, N$ ベクトルのキー数がセッション数に比例して増え続ける。端末プロファイル単位の永続IDを再利用するか、定期スナップショット圧縮を組み合わせる必要がある。
+- **OR-Setのトゥームストーン蓄積**: `removed` 集合は単調増加するため、全アクティブピアが観測済みの因果安定点（Causal Stability）より古いタグを回収するGC設計が求められる。
+
+---
+
+## インデックス不要の協調テキスト: RGAシーケンスCRDT
+
+### 因果ツリーとトゥームストーンによる順序決定
+
+配列インデックス（`insert(2, 'a')`）は単一端末では自然だが、分断中にAliceとBobが同時にインデックス2へ文字を挿入すると互いの座標系が破綻する。OT（Operational Transformation）はサーバー主導の変換関数 $T(op_1, op_2)$ でインデックスを補正するが、中央サーバーのないP2Pや長期オフラインキューでは変換の組み合わせが急激に複雑化する。
+
+Roh et al. (2011) の<strong>RGA（Replicated Growable Array）</strong>は、位置インデックスの代わりに全文字へ一意な因果ID $id = (\text{clock}, \text{replicaId})$ を与え、挿入時に直左にあった文字のIDを不変ポインタ `afterId` として記録する。
+
+削除時はノードを配列から取り除かず `deleted = true` の<strong>トゥームストーン（Tombstone）</strong>とすることで、削除済み文字の直後に同時挿入されたリモート演算も基準点を見失わない。
+
+$$
+\text{id}_1 < \text{id}_2 \iff (\text{clock}_1 < \text{clock}_2) \lor (\text{clock}_1 = \text{clock}_2 \land \text{replica}_1 < \text{replica}_2)
+$$
+
+同一の `afterId` に対して複数文字が同時挿入された場合、RGAは<strong>IDが大きい兄弟を左側（降順）</strong>に配置する。
+
+ランポート時計の性質上、すべての子孫ノードは親より大きいIDを持つため、`afterId` の次位置から `nodes[cursor].id > newNode.id` を満たす間カーソルを進めるだけで、優先度の高い兄弟サブツリー全体を飛び越え、あらゆる配信順序で同一の文字列へ収束する。
+
+```mermaid
+flowchart LR
+  ROOT["ROOT"] --> C1["1@S 'C'"]
+  C1 --> C2["2@S 'R'"]
+  C2 --> B1["5@B '2' (同時挿入・大ID優先)"]
+  B1 --> B2["6@B 'B'"]
+  C2 -. "afterId = 2@S" .-> A1["5@A '1' (小IDはサブツリー後続)"]
+  C2 --> C3["3@S 'D'"]
+  C3 --> C4["4@S '†' (Tombstone)"]
+```
+
+### リアルタイムRGAデュアルエディタラボ
+
+**オフラインキュー**モードでAliceとBobのエディタをそれぞれ編集するか、**同一位置への同時挿入**を押してみよう。
+
+待機キューのパケットを**シャッフル**で並べ替えたり**先頭を複製**して重複配信しても、最終的に両側の文字列と下部の内部連結リストが100%一致する。
+
+<LocalFirstCrdtLab lab="rga" />
+
+### コアTypeScript実装と最適化ポイント
+
+実際のネットワークでは親文字より子文字が先に届いたり、挿入より削除パケットが先行したりする。以下の実装では未到着の依存を `pendingInserts` と `pendingDeletes` に退避し、前提ノードが届いた瞬間にまとめて反映する。
+
+```ts title="rgaText.ts"
+function insertNodeIntoArray(
+  nodes: readonly RgaNode[],
+  op: RgaInsertOp,
+  isTombstoned: boolean,
+): RgaNode[] | null {
+  if (nodes.some((n) => n.idKey === op.idKey))
+    return [...nodes];
+
+  let startIndex = 0;
+  if (op.afterId !== RGA_ROOT_ID) {
+    const parentIndex = nodes.findIndex((n) => n.idKey === op.afterId);
+    if (parentIndex === -1)
+      return null;
+    startIndex = parentIndex + 1;
+  }
+
+  let cursor = startIndex;
+  while (cursor < nodes.length && compareRgaId(nodes[cursor].id, op.id) > 0) {
+    cursor++;
+  }
+
+  const next = [...nodes];
+  next.splice(cursor, 0, {
+    id: op.id,
+    idKey: op.idKey,
+    afterId: op.afterId,
+    char: op.char,
+    deleted: isTombstoned,
+  });
+  return next;
+}
+```
+
+実戦的な協調エディタへ発展させる際は次の3点がボトルネックになる。
+
+- **文字単位オブジェクトのRun-Length統合**: 1文字1オブジェクト構造は10万文字の文書でヒープ消費が跳ね上がる。Yjsの `Item` やAutomergeのカラム圧縮は、同一作成者の連続入力を1ブロック（run）にまとめ、途中挿入が起きた場合のみ分割する。
+- **線形探索の排除**: 上記の `findIndex` と `splice` は $O(N)$ である。実務ライブラリはB木やスキップリストで可視文字オフセットを $O(\log N)$ に保っている。
+- **インターリービング（文字交差）の境界条件**: RGAは通常の順方向入力では兄弟サブツリーを保つため "Hello" と "World" が1文字ずつ混ざる現象をほぼ防げるが、先頭方向へ逆順に連続挿入する特殊な同時編集では交差が起き得る。YATA（Yjs）やFugueなどのアルゴリズムは左右両側の原点ポインタを記録してこの境界条件まで抑え込んでいる。
+
+---
+
+## 全状態ではなく差分だけ: 状態ベクトルとマークルバケット同期
+
+### アンチエントロピープロトコルとバケットハッシュ木
+
+CvRDTの最も素朴な同期方法は、全状態を丸ごとシリアライズして交換することである。しかし数千件のキーを抱えるワークスペースで1項目だけ変わった際に毎回全状態を送ると、通信帯域とシリアライズCPUを浪費する。
+
+これを抑える代表的なアンチエントロピー（Anti-Entropy）手法が、<strong>状態ベクトル（State Vector）</strong>と<strong>マークルバケットハッシュ木（Merkle Bucket Tree）</strong>の組み合わせである。
+
+1. 各ピアはキー空間を固定の $k$ バケット（本ラボでは `config`・`doc`・`task`・`user` の4バケット）へ分割し、ソート済みエントリの決定論的ハッシュ（FNV-1a 32-bit）からバケットハッシュ $h_i$ とルートハッシュ $H_{\text{root}} = \text{Hash}(h_1 \parallel \dots \parallel h_k)$ を計算する。
+2. ラウンド1では数十バイトの $H_{\text{root}}$ のみを交換する。一致すれば同期は即座に完了する。
+3. ルートが異なるときだけラウンド2で4つのバケットハッシュと状態ベクトルを交換し、ラウンド3で**不一致バケット内の新しいエントリのみ**を転送する。
+
+$$
+\text{SavedRatio} = 1 - \frac{\text{Bytes}_{\text{root}} + \text{Bytes}_{\text{buckets}} + \text{Bytes}_{\Delta}}{\text{Bytes}_{\text{full}}(A) + \text{Bytes}_{\text{full}}(B)}
+$$
+
+```mermaid
+sequenceDiagram
+  participant A as "Peer A"
+  participant B as "Peer B"
+  A->>B: "Round 1: rootHash (A)"
+  B->>A: "Round 1: rootHash (B)"
+  Note over A,B: "一致していればここで即終了"
+  A->>B: "Round 2: bucketHashes[4] + stateVector"
+  B->>A: "Round 2: bucketHashes[4] + stateVector"
+  Note over A,B: "差分バケット (例: doc/*) のみ特定"
+  A->>B: "Round 3: delta entries in doc/*"
+  B->>A: "Round 3: delta entries in doc/*"
+```
+
+### リアルタイム4ノード構成 & マークル差分ラボ
+
+初期状態では `(A-B)` と `(C-D)` の二つの島に分断され、Peer Aの `doc/title` のみ変更されている。
+
+リンクをクリックして接続を切り替え、**全状態転送**と**マークル + 状態ベクトル差分**の**同期ステップ**を実行してみよう。実測UTF-8 JSONバイト数・パケット数・不一致バケットの特定結果をリアルタイムに比較できる。
+
+<LocalFirstCrdtLab lab="merkle" />
+
+### コアTypeScript実装と帯域最適化
+
+```ts title="merkleSync.ts"
+export function computeMerkleDigest(entries: Readonly<Record<string, KvEntry>>): MerkleDigest {
+  const bucketHashes = {} as Record<BucketId, string>;
+  for (const bucket of BUCKET_IDS) {
+    const bucketEntries = Object.values(entries)
+      .filter((entry) => entry.bucket === bucket)
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((e) => `${e.key}=${e.value}@${e.ts.wallMs}:${e.ts.counter}:${e.ts.nodeId}`)
+      .join('|');
+    bucketHashes[bucket] = fnv1aHex(`${bucket}#${bucketEntries}`);
+  }
+  const rootHash = fnv1aHex(BUCKET_IDS.map((b) => `${b}:${bucketHashes[b]}`).join('|'));
+  return { rootHash, bucketHashes };
+}
+```
+
+差分同期をチューニングする際の設計判断は次の3点に集約される。
+
+- **RTTと帯域のトレードオフ**: マークル木を深くすると1件差分の特定精度は上がるが往復回数（RTT）が増える。実運用プロトコル（Automergeのブルームフィルタ同期やNegentropy集合調整など）は分岐数（fan-out）を大きく取るか、ラウンド1に状態ベクトルを相乗りさせて1〜2 RTTで差分を確定する。
+- **非暗号ハッシュの衝突耐性**: 32-bit FNV-1aは学習用デモには明快だが、大規模データでは誕生日のパラドックスによりハッシュ衝突が同期漏れを招き得る。本番ではBLAKE3や切り詰めSHA-256など128-bit以上の暗号学的ハッシュを採用すべきである。
+- **アイドル再検証コスト**: すでに収束したピア間で再同期しても、全状態転送は毎回キロバイト級ペイロードを送る一方、マークルルート比較は数十バイトで終了するため定期ポーリングの負荷が極めて小さい。
+
+---
+
+## ブラウザのローカルファースト基盤: OPFS · Web Locks · BroadcastChannel
+
+### 2026年12月時点のブラウザ対応状況
+
+メモリ上のCRDTが収束しても、タブを閉じて開き直したり同一アプリを複数タブで同時に操作したりすれば、**永続ストレージ**と**マルチタブ排他制御・通知**が不可欠になる。
+
+2026年12月時点のMDN互換性データによると、ローカルファーストWebアプリを支える3つの主要APIはいずれも**Baseline: Widely available**に到達している。
+
+| API | 役割 | Baseline状態（2026年12月時点） | 主要ブラウザ対応開始 | 注意点 |
+| :--- | :--- | :--- | :--- | :--- |
+| **OPFS** (`navigator.storage.getDirectory`) | オリジン専用の高速仮想ファイルシステム | Widely available | Chrome 86 · Edge 86 · Firefox 111 · Safari 15.2 | HTTPS（Secure Context）必須。ファイル選択ダイアログ（`showOpenFilePicker`）は引き続きChromium限定 |
+| **Web Locks API** (`navigator.locks`) | 同一オリジンのタブ・ワーカー間 `exclusive`/`shared` ロック | Widely available (2022年3月〜) | Chrome 69 · Edge 79 · Firefox 96 · Safari 15.4 | HTTPS必須。コールバックPromise完了またはタブ終了時に自動解放 |
+| **BroadcastChannel** | 同一オリジンのタブ・iframe・ワーカー間Pub/Sub | Widely available (2022年3月〜) | Chrome 54 · Edge 79 · Firefox 38 · Safari 15.4 | 送信元自身には配信されない。アンマウント時の `close()` が必須 |
+
+OPFSの書き込み経路には実装上の重要な差がある。専用Web Worker内で同期I/Oを行う `FileSystemFileHandle.createSyncAccessHandle()` はChrome 102+・Firefox 111+・Safari 15.2+（同期メソッド安定化は16.4+）で広く利用でき、SQLite WASMの標準永続バックエンドになっている。
+
+一方、メインスレッドから使える `createWritable()` もChromium・Firefox（OPFSハンドル）・最新Safari（16.4+/26系）で対応しているが、旧Safariや厳格なプライベートブラウジング環境では失敗し得る。実行時の機能検出とIndexedDB・メモリ代替経路を併設する設計が安全である。
+
+```mermaid
+flowchart TB
+  TabA["Tab A (UI + CRDT Store)"] -- "BroadcastChannel delta" --> TabB["Tab B (UI + CRDT Store)"]
+  TabA -- "navigator.locks.request('crdt-doc')" --> Lock["Web Locks Coordinator"]
+  TabB -- "navigator.locks.request('crdt-doc')" --> Lock
+  Lock -- "直列化スナップショット保存" --> OPFS["OPFS (snapshot.json / SQLite WASM)"]
+```
+
+### リアルタイムブラウザプリミティブ実測ラボ
+
+このラボは擬似タイマーではなく、現在のブラウザが提供する実物の `navigator.locks`・`navigator.storage.getDirectory()`・`BroadcastChannel` を直接呼び出す（制限環境では同一仕様のメモリ代替へ自動切替する）。
+
+1. **Web Locks 競合タイムライン**: `Exclusive × 3` では3ワーカーが重ならずFIFO直列化される一方、`Shared × 2 + Exclusive` では読み取り2本が並列実行され、書き込みが両方の解放まで待機する実測タイムラインを確認できる。
+2. **OPFS スナップショット & BroadcastChannel**: JSONスナップショットをOPFSへ実書き込み・再読み込みして遅延（ms）とバイト数を計測する。この記事をもう1つ別タブで開いて**タブ通知**を押せば、実際のクロスタブ受信も確認できる。
+
+<LocalFirstCrdtLab lab="primitives" />
+
+### コア実装とSafari・マルチタブの落とし穴
+
+```ts title="browserPrimitives.ts"
+export async function writeOpfsSnapshot(payload: SnapshotPayload): Promise<SnapshotOpResult> {
+  const start = performance.now();
+  const json = JSON.stringify(payload, null, 2);
+  const bytes = new TextEncoder().encode(json).byteLength;
+
+  if (navigator.storage?.getDirectory) {
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle('jun-devlog-crdt-lab', { create: true });
+    const file = await dir.getFileHandle('snapshot.json', { create: true });
+    if (typeof file.createWritable === 'function') {
+      const writable = await file.createWritable();
+      await writable.write(json);
+      await writable.close();
+      return { backend: 'opfs', bytes, durationMs: performance.now() - start, payload };
+    }
+  }
+  return { backend: 'memory', bytes, durationMs: performance.now() - start, payload };
+}
+```
+
+マルチタブ対応のローカルファーストアプリで必ず押さえるべき落とし穴は4つある。
+
+- **デッドロック防止とリーダー選出**: Web Locksはタブがクラッシュするとブラウザが自動でロックを回収するため、かつての `localStorage` 手動ロックより遥かに堅牢である。ただし複数ロックの取得順序がタブ間で異なるとデッドロックは起き得るため、名前順など固定順序で取得するか、`ifAvailable: true` でリーダータブ1つだけがWebSocket接続を保持する設計が望ましい。
+- **`createSyncAccessHandle()` の排他占有**: SQLite WASMワーカーが `createSyncAccessHandle()` でOPFSファイルを開くと、他タブから同時に開けない。Web Locksで単一リーダーワーカーを選出し、フォロワータブは `BroadcastChannel` 経由でクエリと差分を中継する構成が定石である。
+- **ストレージ追い出し（Eviction）**: ディスク容量逼迫時にブラウザがオリジンデータを削除する可能性がある。重要なローカルデータでは `navigator.storage.persist()` で永続化を要求し、サーバー同期完了チェックポイントを別途記録する。
+- **BroadcastChannelの自己エコーなし**: `BroadcastChannel.postMessage()` は同一オリジンの**他タブ・ワーカー**にのみ届き、送信元インスタンス自身の `onmessage` は発火しない。送信側のUI反映はローカルで直接適用する必要がある。
+
+---
+
+## ローカルファースト導入の判断基準と現実的コスト
+
+### サーバー中心状態管理 vs ローカルファースト比較
+
+ローカルファーストは万能薬ではない。即時応答とオフライン編集を得る代わりに、分散状態管理の責務をクライアントと同期基盤へ移す設計判断である。
+
+| 比較項目 | 従来のサーバー中心 (REST / Queryキャッシュ) | ローカルファースト (CRDT / Sync Engine) |
+| :--- | :--- | :--- |
+| **読み書き遅延** | ネットワークRTTに依存（楽観的UIは巻き戻しが複雑） | ローカルストレージ・メモリへ直接アクセス（即時反映） |
+| **オフライン編集** | 限定的なキャッシュ参照が中心、書き込みキューは高難度 | 標準動作、再接続時に決定論的収束 |
+| **同時編集競合** | サーバートランザクション・楽観的ロック (409 Conflict) | 結び半束・シーケンスCRDT・サーバー順序ログで無衝突マージ |
+| **初期ハイドレーション** | 表示中ページに必要なデータのみ取得 | ワークスペーススナップショットや部分クエリ（Shape / ZQL）の同期が必要 |
+| **権限・業務不変条件** | APIサーバーが毎リクエスト即時検証 | オフライン書き込みを許容しつつ同期境界で再検証・隔離する設計が必要 |
+| **適したドメイン** | 決済・在庫引当・厳格な強一貫性が必要な台帳 | 文書・ノート・キャンバス・課題管理・現場オフライン業務ツール |
+
+### トゥームストーンGC・スキーマ移行・権限検証
+
+実プロダクトへCRDTとローカルファーストを導入する際に直面する3つの現実的コストと対処方針をまとめる。
+
+1. **トゥームストーンのメモリ増加とコンパクション**: Lab 2で見た通り、削除文字やOR-Setタグはトゥームストーンとして残り、長期運用される文書では可視テキストの数倍に達することもある。全アクティブピアが特定の状態ベクトルまで同期済みであることを確認した時点（Causal Stability）でトゥームストーンを落としたチェックポイントを発行し、長期オフライン端末はチェックポイント再同期へ誘導する設計が現実的である。
+2. **オフライン端末を跨ぐスキーマ移行**: サーバーDBはデプロイ時に一度移行すればよいが、ローカルファーストでは2週間前の旧スキーマでオフライン編集を終えた端末が後から接続する。破壊的なカラム削除・型変更を避け、追加中心（Expand-Contract）のスキーマ進化と旧演算を読み替えるアップキャスター（upcaster）を同期層に維持する。
+3. **権限検証と業務不変条件（Invariants）**: 数学的CRDTマージ単体では「在庫を0未満にしない」「権限剥奪後の編集を拒否する」といった大域不変条件を強制できない。署名付き操作履歴（AutomergeのEd25519署名など）やサーバー側のカスタムミューテーターを組み合わせ、権限失効後のオフライン編集は別ブランチ（fork）へ隔離するか競合解決UIへ渡すハイブリッド設計が要となる。
+
+---
+
+## 参考資料
+
+- [Ink & Switch — Local-first software: You own your data, in spite of the cloud (2019)](https://www.inkandswitch.com/local-first/)
+- [Marc Shapiro et al. — A comprehensive study of Convergent and Commutative Replicated Data Types (INRIA RR-7506, 2011)](https://inria.hal.science/inria-00555588)
+- [Sandeep S. Kulkarni et al. — Logical Physical Clocks and Consistent Snapshots in Globally Distributed Databases (2014)](https://cse.buffalo.edu/tech-reports/2014-04.pdf)
+- [Hyun-Gul Roh et al. — Replicated Abstract Data Types: Building Blocks for Collaborative Applications (RGA, 2011)](https://doi.org/10.1016/j.jpdc.2010.12.006)
+- [MDN Web Docs — Origin private file system (OPFS)](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system)
+- [MDN Web Docs — Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+- [MDN Web Docs — Broadcast Channel API](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API)
+- [Yjs Documentation & GitHub](https://docs.yjs.dev/)
+- [Automerge Official Blog & Documentation](https://automerge.org/blog/)
+- [Figma Engineering — How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)
+- [Rocicorp Zero Documentation](https://zero.rocicorp.dev/)
+- [ElectricSQL Documentation](https://electric-sql.com/)
+- [LiveStore Documentation](https://livestore.dev/)
