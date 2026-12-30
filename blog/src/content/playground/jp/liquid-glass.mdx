@@ -1,16 +1,18 @@
 ---
-title: Liquid Glass 屈折シミュレーター
+title: Liquid Glass 屈折
 duration: 2026-12-30 ~ 進行中
 techStacks: ['typescript', 'react', 'tailwindcss', 'astro']
 thumbnail: /images/playground/liquid-glass-thumb.svg
-description: オフスクリーン Canvas の変位マップと SVG feDisplacementMap で光学屈折を再現する Liquid Glass シミュレーターです。
+description: Canvas 変位マップと SVG feDisplacementMap によるリアルタイム屈折デモ。
 ---
 
 import { LiquidGlassSimulator } from '@/components/Playground/LiquidGlass';
 
 <div class="mb-4 space-y-1">
-  <h1 class="!m-0 !text-2xl !leading-tight font-bold tracking-tight sm:!text-3xl">Liquid Glass 屈折シミュレーター</h1>
+  <h1 class="!m-0 !text-2xl !leading-tight font-bold tracking-tight sm:!text-3xl">{frontmatter.title}</h1>
   <p class="!m-0 !text-sm text-muted-foreground">オフスクリーン Canvas の法線・変位マップと SVG <code>feDisplacementMap</code> でレンズ屈折と色収差を再現します。</p>
 </div>
+
+> このプレイグラウンドはAIで作成・実装しました。
 
 <LiquidGlassSimulator client:load />

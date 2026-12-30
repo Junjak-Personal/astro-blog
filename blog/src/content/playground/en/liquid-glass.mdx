@@ -1,16 +1,18 @@
 ---
-title: Liquid Glass Refraction Simulator
+title: Liquid Glass Refraction
 duration: 2026-12-30 ~ Present
 techStacks: ['typescript', 'react', 'tailwindcss', 'astro']
 thumbnail: /images/playground/liquid-glass-thumb.svg
-description: Real-time optical refraction simulator built with offscreen Canvas displacement maps and SVG feDisplacementMap.
+description: Real-time glass refraction using Canvas displacement maps and SVG feDisplacementMap.
 ---
 
 import { LiquidGlassSimulator } from '@/components/Playground/LiquidGlass';
 
 <div class="mb-4 space-y-1">
-  <h1 class="!m-0 !text-2xl !leading-tight font-bold tracking-tight sm:!text-3xl">Liquid Glass Refraction Simulator</h1>
+  <h1 class="!m-0 !text-2xl !leading-tight font-bold tracking-tight sm:!text-3xl">{frontmatter.title}</h1>
   <p class="!m-0 !text-sm text-muted-foreground">Real-time lens refraction and RGB chromatic dispersion via offscreen Canvas displacement maps and SVG <code>feDisplacementMap</code>.</p>
 </div>
+
+> This playground was written and built with AI.
 
 <LiquidGlassSimulator client:load />

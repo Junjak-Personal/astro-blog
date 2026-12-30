@@ -1,16 +1,18 @@
 ---
-title: Dithering Lab
+title: 실시간 디더링 변환기
 duration: 2026-12-30 ~ 진행 중
 techStacks: ['typescript', 'react', 'tailwindcss']
 thumbnail: /images/playground/dithering-lab-thumb.svg
-description: Bayer, Floyd-Steinberg, Atkinson, Blue Noise, Braille·ASCII를 브라우저에서 실시간 비교하는 1-bit 디더링 실험실.
+description: Bayer·Floyd-Steinberg·Atkinson·Blue Noise·Braille을 실시간 비교하는 1-bit 디더링 랩.
 ---
 
 import DitheringLab from '@/components/Playground/DitheringLab/DitheringLab';
 
 <div class="project-info">
   <h1>{frontmatter.title}</h1>
-  <p>Bayer · Error Diffusion · Blue Noise · Braille/ASCII 실시간 디더링 변환기</p>
+  <p>Bayer · Error Diffusion · Blue Noise · Braille/ASCII 비교</p>
 </div>
+
+> 이 플레이그라운드는 AI로 작성·구현했습니다.
 
 <DitheringLab locale="ko" client:load />

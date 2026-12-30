@@ -352,7 +352,7 @@ export function LiquidGlassSimulator() {
   }
 
   return (
-    <section className="liquid-glass-sim space-y-3" aria-label="Liquid Glass Refraction Simulator">
+    <section className="liquid-glass-sim space-y-3" aria-label="Liquid Glass Refraction">
       {/* Compact responsive toolbar */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
