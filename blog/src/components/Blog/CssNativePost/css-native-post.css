@@ -1,0 +1,123 @@
+@import 'katex/dist/katex.min.css';
+
+/* Static frame styles only. Every experimental CSS feature lives in TS strings (labCss.ts)
+   so the Tailwind / Lightning CSS pipeline can never rewrite or drop it. */
+
+.css-lab {
+  color-scheme: light dark;
+  --lab-accent: #059669;
+}
+
+.css-lab button,
+.css-lab input[type='range'],
+.css-lab input[type='checkbox'] {
+  touch-action: manipulation;
+}
+
+.css-lab-stage {
+  min-height: 15rem;
+  overflow: hidden;
+}
+
+.css-lab-range {
+  width: 100%;
+  height: 1.5rem;
+  cursor: pointer;
+  accent-color: var(--lab-accent);
+}
+
+.css-lab-check {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  cursor: inherit;
+  accent-color: var(--lab-accent);
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+  .css-lab-range {
+    height: 2rem;
+  }
+
+  .css-lab-check {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+.css-lab-code {
+  tab-size: 2;
+  white-space: pre;
+}
+
+/* The article stylesheet sets margins/line-height/font-size on p, ul, pre, code;
+   restore lab typography inside .css-lab without leaking outside. */
+.article-entry .css-lab p,
+.article-entry .css-lab ul {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.article-entry .css-lab .mt-0\.5 {
+  margin-top: 0.125rem;
+}
+
+.article-entry .css-lab .mt-1 {
+  margin-top: 0.25rem;
+}
+
+.article-entry .css-lab .mt-1\.5 {
+  margin-top: 0.375rem;
+}
+
+.article-entry .css-lab pre.css-lab-code {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.article-entry .css-lab .css-lab-code code {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  box-shadow: none;
+}
+
+.css-lab :focus-visible {
+  outline: 2px solid var(--lab-accent);
+  outline-offset: 2px;
+}
+
+/* Keep KaTeX equations and Mermaid diagrams contained with zero horizontal overflow on 375px */
+.article-entry .katex-display {
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.45);
+  border: 1px solid hsl(var(--border) / 0.7);
+}
+
+.article-entry .katex-display > .katex {
+  max-width: none;
+}
+
+.article-entry .mermaid-diagram {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.article-entry .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
