@@ -43,9 +43,11 @@ import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCr
 
 ### 낙관적 UI의 한계와 로컬 퍼스트 7대 원칙
 
-전통적인 웹 애플리케이션은 모든 상태 변경을 서버 왕복(request-response)에 묶는다. 체감 속도를 높이기 위해 UI를 먼저 바꾸고 실패 시 롤백하는 **낙관적 업데이트(Optimistic UI)** 를 도입하더라도, 네트워크가 몇 초 이상 끊기거나 두 기기가 동시에 같은 문서를 수정하는 순간 캐시 무효화와 롤백 충돌이 급격히 복잡해진다. 결국 클라이언트 상태가 서버의 임시 사본(cache)에 머무르는 한, 오프라인 편집과 즉각적인 멀티플레이어 협업은 예외 처리의 덩어리가 된다.
+전통적인 웹 애플리케이션은 모든 상태 변경을 서버 왕복(request-response)에 묶는다. 체감 속도를 높이기 위해 UI를 먼저 바꾸고 실패 시 롤백하는 <strong>낙관적 업데이트(Optimistic UI)</strong>를 도입하더라도, 네트워크가 몇 초 이상 끊기거나 두 기기가 같은 문서를 동시에 수정하면 캐시 무효화와 롤백 충돌이 급격히 복잡해진다.
 
-2019년 연구소 Ink & Switch의 논문 *Local-first software: You own your data, in spite of the cloud* 는 이 구조를 뒤집는 **로컬 퍼스트(Local-First)** 패러다임을 7가지 원칙으로 정리했다.
+결국 클라이언트 상태가 서버의 임시 사본(cache)에 머무르는 한, 오프라인 편집과 즉각적인 멀티플레이어 협업은 예외 처리의 덩어리가 된다.
+
+2019년 연구소 Ink & Switch의 논문 *Local-first software: You own your data, in spite of the cloud*는 이 구조를 뒤집는 **로컬 퍼스트(Local-First)** 패러다임을 7가지 원칙으로 정리했다.
 
 1. 스피너 없는 즉각적 반응: 읽기와 쓰기가 로컬 저장소에서 즉시 끝난다.
 2. 단일 기기에 갇히지 않는 데이터: 여러 기기 사이에서 백그라운드로 동기화된다.
@@ -55,7 +57,7 @@ import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCr
 6. 기본 보안과 프라이버시: 중계 서버가 내용을 보지 못하도록 종단간 암호화가 가능하다.
 7. 사용자 주도 소유권: 데이터를 표준 형식으로 내보내고 보관할 수 있다.
 
-이 원칙을 코드로 구현할 때 핵심이 되는 두 축이 바로 **충돌 없는 복제 데이터 타입(CRDT, Conflict-free Replicated Data Types)** 과 브라우저의 **로컬 저장·멀티탭 동시성 프리미티브(OPFS, Web Locks, BroadcastChannel)** 다.
+이 원칙을 코드로 구현할 때 핵심이 되는 두 축이 바로 <strong>충돌 없는 복제 데이터 타입(CRDT, Conflict-free Replicated Data Types)</strong>과 브라우저의 <strong>로컬 저장·멀티탭 동시성 프리미티브(OPFS, Web Locks, BroadcastChannel)</strong>다.
 
 ### 2026년 12월 기준 로컬 퍼스트 생태계 지형
 
@@ -63,10 +65,15 @@ import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCr
 
 - **Yjs**: ProseMirror·Tiptap·CodeMirror와 결합해 웹 협업 에디터의 사실상 표준으로 자리 잡은 순수 JavaScript YATA 기반 CRDT 라이브러리다. 안정판 v13.6 계열과 함께 v14 릴리스 후보가 병행 개발되고 있다.
 - **Automerge**: 2025년 7월 출시된 Automerge 3.0에서 컬럼형(columnar) 인메모리 저장 구조를 도입해 대용량 문서 메모리 사용량을 크게 줄였다. 이후 2026년 하반기 3.5/3.6에서 작성자 추적과 Ed25519 이력 서명을, 2026년 12월 Automerge Repo 3.0에서 차세대 동기화 프로토콜(Subduction)을 선보였다.
-- **Figma & Linear**: 모든 제품이 순수 P2P CRDT를 쓰지는 않는다. Figma는 중앙 서버 도착 순서를 활용한 속성 단위 LWW와 레이어 순서를 위한 분수 인덱싱(Fractional Indexing)으로 복잡도를 낮췄다. Linear는 IndexedDB에 객체 그래프를 상주시켜 0ms 로컬 읽기를 구현하고, 변경은 WebSocket·GraphQL 백그라운드 큐로 보내 서버 순서로 확정하는 객체 동기화 엔진 패턴을 대중화했다.
-- **ElectricSQL · Rocicorp Zero · LiveStore**: Postgres WAL을 클라이언트로 흘려보내는 동기화 엔진도 본격화됐다. ElectricSQL은 2025년 3월 HTTP 네이티브 1.0 GA를 낸 뒤 2026년 8월 Databricks에 인수됐으며, 관리형 Electric Cloud는 종료됐지만 핵심 Apache 2.0 동기화 엔진과 PGlite는 오픈소스로 유지되고 있다. Rocicorp Zero는 2026년 6월 1.0 GA에 도달해 `zero-client`와 `zero-cache` 기반 ZQL 동기화를 제공하고, LiveStore는 2025년 중반 베타 공개 이후 이벤트 소싱과 리액티브 로컬 SQLite 결합을 확장하고 있다.
+- **Figma & Linear**: 모든 제품이 순수 P2P CRDT를 쓰지는 않는다. Figma는 중앙 서버 도착 순서를 활용한 속성 단위 LWW와 분수 인덱싱(Fractional Indexing) 기반 레이어 순서로 복잡도를 낮췄고, Linear는 IndexedDB에 객체 그래프를 상주시켜 0ms 로컬 읽기를 구현한 뒤 WebSocket·GraphQL 백그라운드 큐로 서버 순서를 확정하는 동기화 엔진 패턴을 대중화했다.
+- **Postgres 동기화 엔진 (ElectricSQL · Rocicorp Zero · LiveStore)**: Postgres WAL을 클라이언트로 흘려보내는 동기화 엔진도 본격화됐다.
+  - **ElectricSQL**: 2025년 3월 HTTP 네이티브 1.0 GA를 낸 뒤 2026년 8월 Databricks에 인수됐다. 관리형 Electric Cloud는 종료됐지만 핵심 Apache 2.0 동기화 엔진과 PGlite는 오픈소스로 유지된다.
+  - **Rocicorp Zero**: 2026년 6월 1.0 GA에 도달해 `zero-client`와 `zero-cache` 기반 ZQL 동기화를 제공한다.
+  - **LiveStore**: 2025년 중반 베타 공개 이후 이벤트 소싱과 리액티브 로컬 SQLite 결합을 확장하고 있다.
 
-이 글에서는 외부 동기화 라이브러리 없이 순수 TypeScript로 CRDT 엔진을 바닥부터 구현하고, 4개의 인터랙티브 랩에서 분단·시계 오차·패킷 역순 전달·바이트 전송량·브라우저 네이티브 락까지 직접 검증한다.
+이 글에서는 외부 동기화 라이브러리 없이 순수 TypeScript로 CRDT 엔진을 바닥부터 구현한다.
+
+4개의 인터랙티브 랩에서 네트워크 분단, 시계 오차, 패킷 역순 전달, 바이트 전송량, 브라우저 네이티브 락까지 직접 검증한다.
 
 ---
 
@@ -74,7 +81,9 @@ import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCr
 
 ### 조인 반격자 3공리와 하이브리드 논리 시계
 
-Shapiro et al. (2011) 이 정식화한 상태 기반 CRDT(CvRDT)는 가능한 상태 집합 $S$ 와 병합 연산 $\sqcup: S \times S \to S$ 가 **조인 반격자(Join-Semilattice)** 를 이루도록 설계한다. 두 피어의 상태 $a, b, c \in S$ 에 대해 다음 세 공리가 항상 성립하면, 네트워크 패킷이 지연되거나 순서가 뒤바뀌거나 여러 번 중복 전달되어도 모든 피어는 동일한 상태로 수렴한다(Strong Eventual Consistency).
+Shapiro et al. (2011)이 정식화한 상태 기반 CRDT(CvRDT)는 가능한 상태 집합 $S$와 병합 연산 $\sqcup: S \times S \to S$가 <strong>조인 반격자(Join-Semilattice)</strong>를 이루도록 설계한다.
+
+두 피어의 상태 $a, b, c \in S$에 대해 다음 세 공리가 항상 성립하면, 네트워크 패킷이 지연되거나 순서가 뒤바뀌거나 중복 전달되어도 모든 피어는 동일한 상태로 수렴한다(Strong Eventual Consistency).
 
 $$
 \begin{aligned}
@@ -84,7 +93,9 @@ a \sqcup a &= a && \text{(멱등법칙, Idempotence)}
 \end{aligned}
 $$
 
-문제는 "어느 변경이 더 최신인가"를 판별할 때 물리 시계(`Date.now()`)만 믿으면 NTP 보정이나 기기 간 시계 오차(Clock Skew) 때문에 인과 관계가 역전된다는 점이다. Kulkarni et al. (2014) 의 **하이브리드 논리 시계(HLC, Hybrid Logical Clock)** 는 물리 시간 $l$, 논리 카운터 $c$, 그리고 동률 타이브레이커인 노드 ID $id$ 의 3튜플 $(l, c, id)$ 로 단조 증가와 전순서(total order)를 동시에 보장한다.
+문제는 "어느 변경이 더 최신인가"를 판별할 때 물리 시계(`Date.now()`)만 믿으면 NTP 보정이나 기기 간 시계 오차(Clock Skew) 때문에 인과 관계가 역전된다는 점이다.
+
+Kulkarni et al. (2014)의 <strong>하이브리드 논리 시계(HLC, Hybrid Logical Clock)</strong>는 물리 시간 $l$, 논리 카운터 $c$, 동률 타이브레이커인 노드 ID $id$의 3튜플 $(l, c, id)$로 단조 증가와 전순서(total order)를 동시에 보장한다.
 
 $$
 l' = \max(l_{\text{local}}, l_{\text{remote}}, pt), \qquad
@@ -109,13 +120,15 @@ flowchart LR
   Join --> OR["OR-Set: 고유 태그 합집합 - 툼스톤"]
 ```
 
-- **LWW-Register**: 가장 큰 HLC 타임스탬프 하나를 남긴다. 구현은 단순하지만, 분단 중 양쪽이 같은 필드를 고치면 한쪽 변경이 조용히 덮어쓰이는 **Lost Update** 가 발생한다. 특히 시계가 앞선 기기가 실제보다 늦게 쓴 것처럼 이기는 현상이 나타난다.
-- **PN-Counter**: 각 복제본이 증가 벡터 $P$ 와 감소 벡터 $N$ 을 따로 들고, 병합 시 원소별 최댓값을 취해 $\sum_i P[i] - \sum_i N[i]$ 를 계산한다.
-- **OR-Set (Observed-Remove Set)**: 항목을 추가할 때마다 고유 태그(unique tag)를 발급해 $(v, t)$ 쌍을 누적하고, 삭제 시 현재 관찰한 태그들만 제거 집합 $R$ 에 넣는다. 분단 중 한쪽이 삭제하고 다른 쪽이 같은 값을 새로 추가하면 새 태그가 $R$ 에 없으므로 살아남는 **Add-Wins** 의미론이 성립한다.
+- **LWW-Register**: 가장 큰 HLC 타임스탬프 하나를 남긴다. 구현은 단순하지만, 분단 중 양쪽이 같은 필드를 고치면 한쪽 변경이 조용히 덮어쓰이는 **Lost Update**가 발생하며 시계가 앞선 기기가 실제보다 늦게 쓴 것처럼 이기는 현상도 나타난다.
+- **PN-Counter**: 각 복제본이 증가 벡터 $P$와 감소 벡터 $N$을 따로 들고, 병합 시 원소별 최댓값을 취해 $\sum_i P[i] - \sum_i N[i]$를 계산한다.
+- **OR-Set (Observed-Remove Set)**: 항목을 추가할 때마다 고유 태그(unique tag)를 발급해 $(v, t)$ 쌍을 누적하고, 삭제 시 현재 관찰한 태그들만 제거 집합 $R$에 넣는다. 분단 중 한쪽이 삭제하고 다른 쪽이 같은 값을 새로 추가하면 새 태그가 $R$에 없으므로 살아남는 **Add-Wins** 의미론이 성립한다.
 
 ### 실시간 병합 모델 비교 랩
 
-네트워크를 **분단 (오프라인)** 상태로 둔 채 LWW-Register·PN-Counter·OR-Set 탭을 오가며 Alice와 Bob을 동시에 수정한 뒤 **동기화 병합**을 눌러 보자. LWW 탭에서는 Bob의 시계 오차 슬라이더를 음수/양수로 옮기며 승자가 바뀌는 모습을, **반격자 공리 검증** 버튼으로는 현재 상태에서 교환·멱등·결합법칙 성립 여부를 확인할 수 있다.
+네트워크를 **분단 (오프라인)** 상태로 둔 채 LWW-Register·PN-Counter·OR-Set 탭을 오가며 Alice와 Bob을 동시에 수정한 뒤 **동기화 병합**을 눌러 보자.
+
+LWW 탭에서는 Bob의 시계 오차 슬라이더를 음수·양수로 옮기며 승자가 바뀌는 모습을, **반격자 공리 검증** 버튼으로는 현재 상태에서 교환·멱등·결합법칙 성립 여부를 확인할 수 있다.
 
 <LocalFirstCrdtLab lab="conflict" />
 
@@ -156,7 +169,7 @@ export function mergeOrSet(a: OrSet, b: OrSet): OrSet {
 
 실전에서 자주 빠지는 함정은 세 가지다.
 
-- **LWW의 시계 표류(Clock Drift)**: 클라이언트 시계가 수 시간 미래로 설정돼 있으면 HLC의 $l$ 이 미래 값에 고정되어 다른 정상 클라이언트의 쓰기를 계속 이겨 버린다. 프로덕션에서는 `|pt - remote.wallMs|` 에 최대 허용 편차(예: 60초)를 두고 초과 패킷을 거부하거나 서버 경계에서 보정해야 한다.
+- **LWW의 시계 표류(Clock Drift)**: 클라이언트 시계가 수 시간 미래로 설정돼 있으면 HLC의 $l$이 미래 값에 고정되어 다른 정상 클라이언트의 쓰기를 계속 이겨 버린다. 프로덕션에서는 `|pt - remote.wallMs|`에 최대 허용 편차(예: 60초)를 두고 초과 패킷을 거부하거나 서버 경계에서 보정해야 한다.
 - **PN-Counter의 복제본 ID 폭발**: 탭을 열 때마다 무작위 UUID를 복제본 ID로 발급하면 $P, N$ 벡터의 키 개수가 세션 수만큼 무한정 커진다. 기기·프로필 단위로 안정적인 ID를 재사용하거나 주기적 스냅샷 컴팩션이 필요하다.
 - **OR-Set 툼스톤 누적**: `removed` 태그 집합은 단조 증가하므로 모든 피어가 관찰한 인과적 하한(Causal Stability) 이하의 태그는 점진적으로 압축(GC)해야 한다.
 
@@ -166,15 +179,19 @@ export function mergeOrSet(a: OrSet, b: OrSet): OrSet {
 
 ### 인과 트리와 툼스톤 기반 순서 결정
 
-배열 인덱스(`insert(2, 'a')`)는 로컬에서는 직관적이지만, 분단 상태에서 Alice와 Bob이 동시에 인덱스 2에 문자를 넣으면 서로의 좌표계가 어긋난다. OT(Operational Transformation)는 서버가 변환 함수 $T(op_1, op_2)$ 로 인덱스를 재계산하지만, 서버 없는 P2P나 오프라인 큐에서는 변환 조합이 기하급수적으로 늘어난다.
+배열 인덱스(`insert(2, 'a')`)는 로컬에서는 직관적이지만, 분단 상태에서 Alice와 Bob이 동시에 인덱스 2에 문자를 넣으면 서로의 좌표계가 어긋난다. OT(Operational Transformation)는 서버가 변환 함수 $T(op_1, op_2)$로 인덱스를 재계산하지만, 서버 없는 P2P나 오프라인 큐에서는 변환 조합이 기하급수적으로 늘어난다.
 
-Roh et al. (2011) 의 **RGA(Replicated Growable Array)** 는 배열 인덱스 대신 모든 문자에 전역 고유 ID $id = (\text{clock}, \text{replicaId})$ 를 부여하고, 삽입 시점의 바로 왼쪽 문자 ID인 `afterId` 를 불변 포인터로 기록한다. 삭제는 노드를 배열에서 제거하지 않고 `deleted = true` 인 **툼스톤(Tombstone)** 으로 표시해, 이미 삭제된 문자 뒤에 동시 삽입된 원격 연산도 부모를 잃지 않게 한다.
+Roh et al. (2011)의 <strong>RGA(Replicated Growable Array)</strong>는 배열 인덱스 대신 모든 문자에 전역 고유 ID $id = (\text{clock}, \text{replicaId})$를 부여하고, 삽입 시점의 바로 왼쪽 문자 ID인 `afterId`를 불변 포인터로 기록한다.
+
+삭제는 노드를 배열에서 제거하지 않고 `deleted = true`인 <strong>툼스톤(Tombstone)</strong>으로 표시해, 이미 삭제된 문자 뒤에 동시 삽입된 원격 연산도 부모를 잃지 않게 한다.
 
 $$
 \text{id}_1 < \text{id}_2 \iff (\text{clock}_1 < \text{clock}_2) \lor (\text{clock}_1 = \text{clock}_2 \land \text{replica}_1 < \text{replica}_2)
 $$
 
-같은 `afterId` 뒤에 여러 문자가 동시에 삽입되면, RGA는 **ID가 큰 형제(내림차순)를 왼쪽에 배치**한다. 램포트 시계 규칙상 모든 자식 노드는 부모보다 큰 ID를 가지므로, `afterId` 다음 위치부터 `nodes[cursor].id > newNode.id` 인 동안 커서를 전진시키면 형제 서브트리 전체를 자연스럽게 건너뛰면서 모든 전달 순서에 대해 동일한 선형 배열이 만들어진다.
+같은 `afterId` 뒤에 여러 문자가 동시에 삽입되면, RGA는 <strong>ID가 큰 형제(내림차순)</strong>를 왼쪽에 배치한다.
+
+램포트 시계 규칙상 모든 자식 노드는 부모보다 큰 ID를 가지므로, `afterId` 다음 위치부터 `nodes[cursor].id > newNode.id`인 동안 커서를 전진시키면 형제 서브트리 전체를 자연스럽게 건너뛰면서 모든 전달 순서에 대해 동일한 선형 배열이 만들어진다.
 
 ```mermaid
 flowchart LR
@@ -189,7 +206,9 @@ flowchart LR
 
 ### 실시간 RGA 듀얼 에디터 랩
 
-**오프라인 큐** 모드에서 Alice와 Bob 입력창을 각각 편집하거나 **같은 위치 동시 삽입** 버튼을 눌러 보자. 대기 큐에 쌓인 연산 패킷의 순서를 **순서 뒤섞기**로 무작위화하고 **선두 복제**로 중복 패킷을 끼워 넣은 뒤 전달해도, 두 에디터의 문자열과 하단 내부 연결 리스트가 100% 일치하는 것을 확인할 수 있다.
+**오프라인 큐** 모드에서 Alice와 Bob 입력창을 각각 편집하거나 **같은 위치 동시 삽입** 버튼을 눌러 보자.
+
+대기 큐에 쌓인 연산 패킷의 순서를 **순서 뒤섞기**로 무작위화하고 **선두 복제**로 중복 패킷을 끼워 넣은 뒤 전달해도, 두 에디터의 문자열과 하단 내부 연결 리스트가 100% 일치하는 것을 확인할 수 있다.
 
 <LocalFirstCrdtLab lab="rga" />
 
@@ -234,8 +253,8 @@ function insertNodeIntoArray(
 실무 협업 에디터에서 시퀀스 CRDT를 최적화할 때는 다음 세 지점이 결정적이다.
 
 - **문자 단위 객체 오버헤드와 Run-Length 병합**: 교육용 RGA는 문자 1개당 노드 1개를 만들지만, 10만 자 문서에서는 메모리와 탐색 비용이 치솟는다. Yjs의 `Item` 구조나 Automerge의 컬럼형 인코딩은 같은 사용자가 연속 입력한 문자열을 하나의 블록(run)으로 묶고, 중간 삽입이 들어올 때만 블록을 분할한다.
-- **선형 탐색 제거**: 위 코드의 `findIndex` + `splice` 는 $O(N)$ 이다. 실전 라이브러리들은 B-트리나 스킵 리스트로 가시 문자 오프셋을 $O(\log N)$ 에 찾는다.
-- **인터리빙(Interleaving) 이상 현상**: 두 사용자가 정확히 같은 커서 위치에서 긴 문장을 동시 입력할 때, 순수 RGA는 형제 서브트리를 보존해 "Hello"와 "World"가 한 글자씩 뒤섞이는 현상을 대체로 막지만, 역방향 입력(앞쪽으로 계속 삽입) 같은 특수 패턴에서는 여전히 문자 교차가 일어날 수 있다. Yjs(YATA)와 Fugue 같은 최신 알고리즘은 좌·우 원점 포인터를 함께 기록해 이 경계 조건까지 최소화한다.
+- **선형 탐색 제거**: 위 코드의 `findIndex` + `splice`는 $O(N)$이다. 실전 라이브러리들은 B-트리나 스킵 리스트로 가시 문자 오프셋을 $O(\log N)$에 찾는다.
+- **인터리빙(Interleaving) 이상 현상**: 두 사용자가 같은 커서 위치에서 긴 문장을 동시 입력할 때, 순수 RGA는 형제 서브트리를 보존해 "Hello"와 "World"가 한 글자씩 뒤섞이는 현상을 대체로 막는다. 다만 앞쪽으로 계속 삽입하는 역방향 입력 같은 특수 패턴에서는 여전히 문자 교차가 일어날 수 있어, Yjs(YATA)와 Fugue 같은 최신 알고리즘은 좌·우 원점 포인터를 함께 기록해 이 경계 조건까지 최소화한다.
 
 ---
 
@@ -245,10 +264,10 @@ function insertNodeIntoArray(
 
 상태 기반 CRDT(CvRDT)의 가장 단순한 동기화는 피어 전체 상태를 통째로 직렬화해 교환하는 것이다. 하지만 문서에 키가 수천 개 쌓였는데 단 1개 필드만 바뀐 상황에서 매번 전체 상태를 보내면 대역폭과 직렬화 CPU가 낭비된다.
 
-이를 줄이는 대표적인 반엔트로피(Anti-Entropy) 기법이 **상태 벡터(State Vector)** 와 **머클 버킷 해시 트리(Merkle Bucket Tree)** 의 결합이다.
+이를 줄이는 대표적인 반엔트로피(Anti-Entropy) 기법이 <strong>상태 벡터(State Vector)</strong>와 <strong>머클 버킷 해시 트리(Merkle Bucket Tree)</strong>의 결합이다.
 
-1. 각 피어는 키 공간을 고정된 $k$ 개의 버킷(이 랩에서는 `config`, `doc`, `task`, `user` 4개 버킷)으로 나누고, 각 버킷의 정렬된 엔트리를 결정적 해시(FNV-1a 32-bit)로 요약해 버킷 해시 $h_i$ 와 루트 해시 $H_{\text{root}} = \text{Hash}(h_1 \parallel \dots \parallel h_k)$ 를 유지한다.
-2. 동기화 1라운드에서 두 피어는 수십 바이트짜리 $H_{\text{root}}$ 만 교환한다. 루트 해시가 같으면 즉시 종료한다.
+1. 각 피어는 키 공간을 고정된 $k$개의 버킷(이 랩에서는 `config`, `doc`, `task`, `user` 4개 버킷)으로 나누고, 각 버킷의 정렬된 엔트리를 결정적 해시(FNV-1a 32-bit)로 요약해 버킷 해시 $h_i$와 루트 해시 $H_{\text{root}} = \text{Hash}(h_1 \parallel \dots \parallel h_k)$를 유지한다.
+2. 동기화 1라운드에서 두 피어는 수십 바이트짜리 $H_{\text{root}}$만 교환한다. 루트 해시가 같으면 즉시 종료한다.
 3. 루트 해시가 다를 때만 2라운드에서 버킷 해시 4개와 상태 벡터를 교환하고, 3라운드에서 **해시가 다른 버킷 내부의 최신 변경 엔트리만** 전송한다.
 
 $$
@@ -271,7 +290,9 @@ sequenceDiagram
 
 ### 실시간 4노드 토폴로지 & 머클 델타 랩
 
-초기 상태는 `(A-B)` 섬과 `(C-D)` 섬으로 분단되어 있고 Peer A의 `doc/title` 만 수정된 상태다. 링크를 클릭해 토폴로지를 바꾸고, **전체 상태 전송**과 **머클 + 상태벡터 델타** 방식을 전환하며 **동기화 스텝**을 눌러 보자. JSON UTF-8 실측 바이트와 패킷 수, 그리고 어떤 버킷 해시만 달라 전송 대상이 되었는지 실시간으로 비교할 수 있다.
+초기 상태는 `(A-B)` 섬과 `(C-D)` 섬으로 분단되어 있고 Peer A의 `doc/title`만 수정된 상태다.
+
+링크를 클릭해 토폴로지를 바꾸고, **전체 상태 전송**과 **머클 + 상태벡터 델타** 방식을 전환하며 **동기화 스텝**을 눌러 보자. JSON UTF-8 실측 바이트와 패킷 수, 그리고 어떤 버킷 해시만 달라 전송 대상이 되었는지 실시간으로 비교할 수 있다.
 
 <LocalFirstCrdtLab lab="merkle" />
 
@@ -315,7 +336,9 @@ CRDT 자료구조가 메모리 안에서 수렴하더라도, 사용자가 탭을
 | **Web Locks API** (`navigator.locks`) | 동일 오리진 탭·워커 간 `exclusive`/`shared` 락 | Widely available (2022년 3월~) | Chrome 69 · Edge 79 · Firefox 96 · Safari 15.4 | HTTPS 필수. 락 콜백 Promise가 종료될 때 자동 해제 |
 | **BroadcastChannel** | 동일 오리진 탭·iframe·워커 간 Pub/Sub | Widely available (2022년 3월~) | Chrome 54 · Edge 79 · Firefox 38 · Safari 15.4 | 발신자 자기 자신에게는 전달되지 않음. 언마운트 시 `close()` 필수 |
 
-OPFS 쓰기 경로에는 중요한 세부가 하나 더 있다. 전용 Web Worker 안에서 동기 I/O를 제공하는 `FileSystemFileHandle.createSyncAccessHandle()` 은 Chrome 102+, Firefox 111+, Safari 15.2+(동기 메서드 안정화 16.4+)에서 고성능 SQLite WASM 백엔드의 표준 경로로 쓰인다. 메인 스레드에서도 쓸 수 있는 `createWritable()` 은 Chromium과 Firefox(OPFS 핸들), 그리고 최신 Safari(16.4+/26 계열)에서 지원되지만, 구형 Safari나 일부 프라이빗 브라우징 정책에서는 예외가 발생할 수 있으므로 반드시 런타임 기능 감지(`createWritable` 존재 확인)와 메모리·IndexedDB 폴백을 함께 두어야 한다.
+OPFS 쓰기 경로에는 중요한 세부가 하나 더 있다. 전용 Web Worker 안에서 동기 I/O를 제공하는 `FileSystemFileHandle.createSyncAccessHandle()`은 Chrome 102+, Firefox 111+, Safari 15.2+(동기 메서드 안정화 16.4+)에서 고성능 SQLite WASM 백엔드의 표준 경로로 쓰인다.
+
+메인 스레드에서도 쓸 수 있는 `createWritable()`은 Chromium과 Firefox(OPFS 핸들), 최신 Safari(16.4+/26 계열)에서 지원되지만 구형 Safari나 일부 프라이빗 브라우징 정책에서는 예외가 발생할 수 있다. 따라서 반드시 런타임 기능 감지(`createWritable` 존재 확인)와 메모리·IndexedDB 폴백을 함께 두어야 한다.
 
 ```mermaid
 flowchart TB
@@ -327,9 +350,9 @@ flowchart TB
 
 ### 실시간 브라우저 프리미티브 실측 랩
 
-이 랩은 가짜 타이머가 아니라 현재 브라우저의 실제 `navigator.locks`, `navigator.storage.getDirectory()`, `BroadcastChannel` 을 감지해 직접 호출한다(미지원·제한 환경에서는 동일한 의미론의 메모리 폴백으로 자동 전환된다).
+이 랩은 가짜 타이머가 아니라 현재 브라우저의 실제 `navigator.locks`, `navigator.storage.getDirectory()`, `BroadcastChannel`을 감지해 직접 호출한다(미지원·제한 환경에서는 동일한 의미론의 메모리 폴백으로 자동 전환된다).
 
-1. **Web Locks 경합 타임라인**: `Exclusive × 3` 에서는 세 탭이 서로 겹치지 않고 FIFO로 직렬화되는 반면, `Shared × 2 + Exclusive` 에서는 읽기 탭 A·B가 동시에 실행되고 쓰기 탭 C가 둘 다 해제될 때까지 대기하는 모습을 실측 타임라인으로 확인할 수 있다.
+1. **Web Locks 경합 타임라인**: `Exclusive × 3`에서는 세 탭이 서로 겹치지 않고 FIFO로 직렬화되는 반면, `Shared × 2 + Exclusive`에서는 읽기 탭 A·B가 동시에 실행되고 쓰기 탭 C가 둘 다 해제될 때까지 대기하는 모습을 실측 타임라인으로 확인할 수 있다.
 2. **OPFS 스냅샷 & BroadcastChannel**: 키·값을 OPFS에 실제로 기록하고 다시 읽으며 지연 시간(ms)과 바이트 크기를 측정한다. 같은 포스트를 새 브라우저 탭에 하나 더 열어 **탭 브로드캐스트**를 누르면 실제 크로스탭 메시지가 도착하는 것도 확인할 수 있다.
 
 <LocalFirstCrdtLab lab="primitives" />
@@ -359,10 +382,10 @@ export async function writeOpfsSnapshot(payload: SnapshotPayload): Promise<Snaps
 
 멀티탭 로컬 퍼스트 앱을 운영할 때 반드시 챙겨야 할 함정은 네 가지다.
 
-- **데드락 방지와 리더 선출(Leader Election)**: Web Locks는 탭이 강제 종료(crash)되면 브라우저가 자동으로 락을 회수해 주므로 `localStorage` 기반 수동 락보다 훨씬 안전하다. 다만 탭 A가 `lock-1`을 쥔 채 `lock-2`를 요청하고 탭 B가 반대로 요청하면 여전히 데드락이 걸린다. 리소스 락은 항상 알파벳 순 같은 고정 순서로 획득하거나 `ifAvailable: true` 옵션으로 리더 탭 하나만 WebSocket 연결을 열도록 설계하는 편이 낫다.
-- **OPFS `createSyncAccessHandle`의 배타 점유**: SQLite WASM이 OPFS 파일을 `createSyncAccessHandle()` 로 열면 같은 파일에 다른 탭의 워커가 동시에 접근할 수 없다. 따라서 Web Locks로 단일 리더 워커를 선출하고 나머지 탭은 `BroadcastChannel` 로 쿼리와 델타를 중계하는 아키텍처가 표준 패턴이다.
-- **스토리지 압박(Storage Eviction)**: 브라우저 디스크가 부족하면 오리진 스토리지가 정리될 수 있다. 중요한 로컬 데이터는 `navigator.storage.persist()` 로 영속 권한을 요청하고, 백그라운드 원격 동기화가 완료된 체크포인트를 별도로 추적해야 한다.
-- **BroadcastChannel 자기 에코 부재**: `BroadcastChannel.postMessage()` 는 같은 채널을 연 **다른** 탭·워커에만 전달되고 보낸 탭 자신에게는 `onmessage` 가 발화하지 않는다. 로컬 UI 반영은 송신 측에서 직접 적용해야 한다.
+- **데드락 방지와 리더 선출(Leader Election)**: Web Locks는 탭이 강제 종료(crash)되면 브라우저가 자동으로 락을 회수해 `localStorage` 기반 수동 락보다 훨씬 안전하다. 다만 여러 락을 서로 다른 순서로 요청하면 여전히 데드락이 걸릴 수 있으므로, 고정된 순서로 락을 획득하거나 `ifAvailable: true` 옵션으로 리더 탭 하나만 WebSocket 연결을 열도록 설계하는 편이 낫다.
+- **OPFS `createSyncAccessHandle`의 배타 점유**: SQLite WASM이 OPFS 파일을 `createSyncAccessHandle()`로 열면 같은 파일에 다른 탭의 워커가 동시에 접근할 수 없다. 따라서 Web Locks로 단일 리더 워커를 선출하고 나머지 탭은 `BroadcastChannel`로 쿼리와 델타를 중계하는 아키텍처가 표준 패턴이다.
+- **스토리지 압박(Storage Eviction)**: 브라우저 디스크가 부족하면 오리진 스토리지가 정리될 수 있다. 중요한 로컬 데이터는 `navigator.storage.persist()`로 영속 권한을 요청하고, 백그라운드 원격 동기화가 완료된 체크포인트를 별도로 추적해야 한다.
+- **BroadcastChannel 자기 에코 부재**: `BroadcastChannel.postMessage()`는 같은 채널을 연 **다른** 탭·워커에만 전달되고 보낸 탭 자신에게는 `onmessage`가 발화하지 않는다. 로컬 UI 반영은 송신 측에서 직접 적용해야 한다.
 
 ---
 
@@ -385,7 +408,7 @@ export async function writeOpfsSnapshot(payload: SnapshotPayload): Promise<Snaps
 
 프로덕션에서 CRDT와 로컬 퍼스트를 도입할 때 가장 먼저 부딪히는 현실적 비용 세 가지와 대응 전략이다.
 
-1. **툼스톤 메모리 증가와 컴팩션(Compaction)**: Lab 2에서 확인했듯 삭제된 문자나 집합 태그는 툼스톤으로 남는다. 장기간 편집되는 문서는 눈에 보이는 글자보다 툼스톤이 몇 배 커질 수 있다. 모든 활성 피어가 특정 상태 벡터까지 동기화되었음을 서버나 코디네이터가 확인한 시점(Causal Stability)에 툼스톤을 버린 새 체크포인트 스냅샷을 발행하고, 오래된 오프라인 클라이언트는 체크포인트 재동기화(re-sync)로 복구하는 전략이 실용적이다.
+1. **툼스톤 메모리 증가와 컴팩션(Compaction)**: Lab 2에서 확인했듯 삭제된 문자나 집합 태그는 툼스톤으로 남아 장기 편집 문서에서는 가시 텍스트보다 몇 배 커질 수 있다. 모든 활성 피어가 특정 상태 벡터까지 동기화되었음을 확인한 시점(Causal Stability)에 툼스톤을 정리한 체크포인트 스냅샷을 발행하고, 오래된 오프라인 클라이언트는 체크포인트 재동기화(re-sync)로 복구하는 전략이 실용적이다.
 2. **오프라인 클라이언트의 스키마 마이그레이션**: 서버 DB는 배포 시점에 한 번 마이그레이션하면 되지만, 로컬 퍼스트 앱에는 2주 전 구버전 스키마로 오프라인 편집을 마친 기기가 뒤늦게 접속한다. 필드 삭제나 타입 변경 대신 추가 지향(additive) 스키마 진화(Expand-Contract)를 기본으로 두고, 구버전 연산을 읽을 수 있는 업캐스터(upcaster)를 동기화 계층에 유지해야 한다.
 3. **권한 검증과 비즈니스 불변식(Invariants)**: 수학적 CRDT 병합 자체는 "재고가 0 미만이 될 수 없다"거나 "권한이 회수된 사용자의 쓰기를 거부한다" 같은 전역 불변식을 강제하지 못한다. 따라서 민감한 연산은 서명된 연산 로그(예: Automerge의 작성자 서명이나 서버 경계 커스텀 뮤테이터)로 검증하고, 권한이 회수된 이후 도착한 오프라인 변경은 별도 분기(fork)로 격리하거나 사용자에게 충돌 해결 UI를 제시하는 하이브리드 설계가 필요하다.
 

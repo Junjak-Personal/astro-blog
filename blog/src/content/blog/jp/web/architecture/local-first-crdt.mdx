@@ -43,9 +43,11 @@ import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCr
 
 ### 楽観的UIの限界とローカルファースト7原則
 
-従来のWebアプリケーションは、すべての状態更新をサーバーとの往復通信（request-response）に結び付けている。体感速度を補うためにUIを先に更新し失敗時に巻き戻す**楽観的UI（Optimistic UI）** を導入しても、ネットワークが数秒以上途切れたり複数端末が同じ文書を同時に編集したりすると、キャッシュ無効化とロールバック競合の複雑さが急増する。クライアント状態がサーバーの一時キャッシュにとどまる限り、オフライン編集とリアルタイム協調は例外処理の塊になりやすい。
+従来のWebアプリケーションは、すべての状態更新をサーバーとの往復通信（request-response）に結び付けている。体感速度を補うためにUIを先に更新し失敗時に巻き戻す<strong>楽観的UI（Optimistic UI）</strong>を導入しても、ネットワークが数秒以上途切れたり複数端末が同じ文書を同時に編集したりすると、キャッシュ無効化とロールバック競合の複雑さが急増する。
 
-2019年に研究機関Ink & Switchが発表した論文 *Local-first software: You own your data, in spite of the cloud* は、この前提を逆転させる**ローカルファースト（Local-First）** の7原則を提示した。
+クライアント状態がサーバーの一時キャッシュにとどまる限り、オフライン編集とリアルタイム協調は例外処理の塊になりやすい。
+
+2019年に研究機関Ink & Switchが発表した論文 *Local-first software: You own your data, in spite of the cloud* は、この前提を逆転させる<strong>ローカルファースト（Local-First）</strong>の7原則を提示した。
 
 1. スピナーのない即時応答: 読み書きをローカルストレージ上で即座に完了させる。
 2. 単一端末に閉じないデータ: 複数端末間をバックグラウンドで同期する。
@@ -55,18 +57,23 @@ import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCr
 6. デフォルトのセキュリティとプライバシー: 中継サーバーから内容を秘匿するE2E暗号化を可能にする。
 7. ユーザーによる所有権と制御: オープンな形式でデータをエクスポート・保管できる。
 
-この原則をWeb上で支える二つの柱が、数学的な収束を保証する**CRDT（Conflict-free Replicated Data Types）** と、ブラウザ標準の**永続化・マルチタブ制御プリミティブ（OPFS・Web Locks・BroadcastChannel）** である。
+この原則をWeb上で支える二つの柱が、数学的な収束を保証する<strong>CRDT（Conflict-free Replicated Data Types）</strong>と、ブラウザ標準の<strong>永続化・マルチタブ制御プリミティブ（OPFS・Web Locks・BroadcastChannel）</strong>である。
 
 ### 2026年12月時点のローカルファーストエコシステム
 
 2026年12月時点の実務エコシステムは、純粋なCRDTライブラリとPostgres連携の同期エンジン（Sync Engine）という二つの潮流で成熟している。
 
-- **Yjs**: ProseMirror・Tiptap・CodeMirrorと密結合し、Web協調エディタの事実上の標準となっている純JavaScript製YATA系CRDTライブラリ。安定版v13.6系が広く稼働しつつ、v14リリース候補の開発が進められている。
+- **Yjs**: ProseMirror・Tiptap・CodeMirrorと密結合し、Web協調エディタの事実上の標準となっている純JavaScript製YATA系CRDTライブラリである。安定版v13.6系が広く稼働しつつ、v14リリース候補の開発が進められている。
 - **Automerge**: 2025年7月リリースのAutomerge 3.0でカラム指向（columnar）インメモリ格納構造を導入し、大規模履歴のメモリ消費を大幅に削減した。2026年後半の3.5/3.6では作成者追跡とEd25519履歴署名が加わり、2026年12月には次世代同期プロトコル（Subduction）を採用したAutomerge Repo 3.0が公開された。
-- **Figma & Linear**: すべての製品が純粋なP2P CRDTを採用するわけではない。Figmaは中央サーバー到着順によるプロパティ単位LWWとレイヤー順序のための分数インデックス（Fractional Indexing）で複雑さを抑えている。LinearはIndexedDBにオブジェクトグラフを常駐させて即時ローカル読み取りを実現し、更新はWebSocket・GraphQLでバックグラウンド送信してサーバー順序で確定するオブジェクト同期エンジンを広めた。
-- **ElectricSQL · Rocicorp Zero · LiveStore**: PostgresのWALをクライアントへ同期するエンジンも実用段階に入った。ElectricSQLは2025年3月にHTTPネイティブ1.0 GAへ到達し、2026年8月にDatabricksへ買収された。マネージドのElectric Cloudは終了したものの、Apache 2.0のコア同期エンジンとPGliteはオープンソースとして維持されている。Rocicorp Zeroは2026年6月に1.0 GAとなり、`zero-client`（IndexedDB/ZQL）と`zero-cache`による同期を提供する。LiveStoreは2025年中盤のベータ公開以降、イベントソーシングとリアクティブSQLiteの組み合わせをWebAssembly・Node.js・React Nativeへ広げている。
+- **Figma & Linear**: すべての製品が純粋なP2P CRDTを採用するわけではない。Figmaは中央サーバー到着順によるプロパティ単位LWWと分数インデックス（Fractional Indexing）で複雑さを抑え、LinearはIndexedDBにオブジェクトグラフを常駐させて即時ローカル読み取りを実現しつつ、WebSocket・GraphQL経由のサーバー順序確定という同期エンジンパターンを広めた。
+- **Postgres同期エンジン（ElectricSQL · Rocicorp Zero · LiveStore）**: PostgresのWALをクライアントへ同期するエンジンも実用段階に入った。
+  - **ElectricSQL**: 2025年3月にHTTPネイティブ1.0 GAへ到達し、2026年8月にDatabricksへ買収された。マネージドのElectric Cloudは終了したものの、Apache 2.0のコア同期エンジンとPGliteはオープンソースとして維持されている。
+  - **Rocicorp Zero**: 2026年6月に1.0 GAとなり、`zero-client`（IndexedDB/ZQL）と`zero-cache`による同期を提供する。
+  - **LiveStore**: 2025年中盤のベータ公開以降、イベントソーシングとリアクティブSQLiteの組み合わせをWebAssembly・Node.js・React Nativeへ広げている。
 
-本記事では外部同期ライブラリに頼らず、純粋なTypeScriptでCRDTエンジンを一から実装し、4つのインタラクティブラボで分断・時計ずれ・パケット逆順配信・転送バイト数・実ブラウザAPIの挙動を検証する。
+本記事では外部同期ライブラリに頼らず、純粋なTypeScriptでCRDTエンジンを一から実装する。
+
+4つのインタラクティブラボを通じて、ネットワーク分断・時計ずれ・パケット逆順配信・転送バイト数・実ブラウザAPIの挙動まで直接検証する。
 
 ---
 
@@ -74,7 +81,9 @@ import LocalFirstCrdtLab from '@/components/Blog/LocalFirstCrdtPost/LocalFirstCr
 
 ### 結び半束の3公理とハイブリッド論理時計
 
-Shapiro et al. (2011) が定式化した状態ベースCRDT（CvRDT）は、状態の集合 $S$ とマージ演算 $\sqcup: S \times S \to S$ が**結び半束（Join-Semilattice）** を成すように設計する。任意の状態 $a, b, c \in S$ に対して次の3公理が成立すれば、パケットの遅延・順序入れ替わり・重複配信が起きても全ピアが同一状態へ収束する（Strong Eventual Consistency）。
+Shapiro et al. (2011) が定式化した状態ベースCRDT（CvRDT）は、状態の集合 $S$ とマージ演算 $\sqcup: S \times S \to S$ が<strong>結び半束（Join-Semilattice）</strong>を成すように設計する。
+
+任意の状態 $a, b, c \in S$ に対して次の3公理が成立すれば、パケットの遅延・順序入れ替わり・重複配信が起きても全ピアが同一状態へ収束する（Strong Eventual Consistency）。
 
 $$
 \begin{aligned}
@@ -84,7 +93,9 @@ a \sqcup a &= a && \text{(冪等律, Idempotence)}
 \end{aligned}
 $$
 
-更新の新旧を物理時計（`Date.now()`）だけで判定すると、NTP補正や端末間の時計ずれ（Clock Skew）によって因果順序が逆転する。Kulkarni et al. (2014) の**ハイブリッド論理時計（HLC, Hybrid Logical Clock）** は、物理時刻 $l$、単調増加する論理カウンタ $c$、同値時のタイブレーク用ノードID $id$ の3つ組 $(l, c, id)$ で因果順序と全順序（total order）を同時に保証する。
+更新の新旧を物理時計（`Date.now()`）だけで判定すると、NTP補正や端末間の時計ずれ（Clock Skew）によって因果順序が逆転する。
+
+Kulkarni et al. (2014) の<strong>ハイブリッド論理時計（HLC, Hybrid Logical Clock）</strong>は、物理時刻 $l$、単調増加する論理カウンタ $c$、同値時のタイブレーク用ノードID $id$ の3つ組 $(l, c, id)$ で因果順序と全順序（total order）を同時に保証する。
 
 $$
 l' = \max(l_{\text{local}}, l_{\text{remote}}, pt), \qquad
@@ -109,13 +120,15 @@ flowchart LR
   Join --> OR["OR-Set: 追加タグ和集合 - 削除タグ"]
 ```
 
-- **LWW-Register**: 最大のHLCタイムスタンプを持つ値を採用する。実装は単純だが、分断中に同じフィールドを双方で編集すると片方が静かに上書きされる **Lost Update** が起こり、時計が進んでいる端末が実時刻より後の更新として勝ってしまう。
+- **LWW-Register**: 最大のHLCタイムスタンプを持つ値を採用する。実装は単純だが、分断中に同じフィールドを双方で編集すると片方が静かに上書きされる**Lost Update**が起こり、時計が進んでいる端末が実時刻より後の更新として勝ってしまう。
 - **PN-Counter**: 各レプリカが加算ベクトル $P$ と減算ベクトル $N$ を独立に保持し、マージ時に要素ごとの最大値を取って $\sum_i P[i] - \sum_i N[i]$ を算出する。
-- **OR-Set（Observed-Remove Set）**: 要素の追加ごとに一意なタグ $(v, t)$ を発行し、削除時はその時点で観測済みのタグのみを削除集合 $R$ へ移す。分断中に片方が削除しもう片方が同じ値を新規追加した場合、新しいタグは $R$ に含まれないため残存する **Add-Wins** 意味論が成り立つ。
+- **OR-Set（Observed-Remove Set）**: 要素の追加ごとに一意なタグ $(v, t)$ を発行し、削除時はその時点で観測済みのタグのみを削除集合 $R$ へ移す。分断中に片方が削除しもう片方が同じ値を新規追加した場合、新しいタグは $R$ に含まれないため残存する**Add-Wins**意味論が成り立つ。
 
 ### リアルタイムマージモデル比較ラボ
 
-ネットワークを**分断 (オフライン)** にしたまま、LWW-Register・PN-Counter・OR-Set の各タブでAliceとBobを同時に編集し、**同期マージ**を押してみよう。LWWタブではBobの時計ずれスライダーを動かして勝者が切り替わる様子を確認でき、**半束公理を検証**ボタンで交換律・冪等律・結合律の成立をその場で検証できる。
+ネットワークを<strong>分断（オフライン）</strong>にしたまま、LWW-Register・PN-Counter・OR-Setの各タブでAliceとBobを同時に編集し、**同期マージ**を押してみよう。
+
+LWWタブではBobの時計ずれスライダーを動かして勝者が切り替わる様子を確認でき、**半束公理を検証**ボタンで交換律・冪等律・結合律の成立をその場で検証できる。
 
 <LocalFirstCrdtLab lab="conflict" />
 
@@ -168,13 +181,17 @@ export function mergeOrSet(a: OrSet, b: OrSet): OrSet {
 
 配列インデックス（`insert(2, 'a')`）は単一端末では自然だが、分断中にAliceとBobが同時にインデックス2へ文字を挿入すると互いの座標系が破綻する。OT（Operational Transformation）はサーバー主導の変換関数 $T(op_1, op_2)$ でインデックスを補正するが、中央サーバーのないP2Pや長期オフラインキューでは変換の組み合わせが急激に複雑化する。
 
-Roh et al. (2011) の**RGA（Replicated Growable Array）** は、位置インデックスの代わりに全文字へ一意な因果ID $id = (\text{clock}, \text{replicaId})$ を与え、挿入時に直左にあった文字のIDを不変ポインタ `afterId` として記録する。削除時はノードを配列から取り除かず `deleted = true` の**トゥームストーン（Tombstone）** とすることで、削除済み文字の直後に同時挿入されたリモート演算も基準点を見失わない。
+Roh et al. (2011) の<strong>RGA（Replicated Growable Array）</strong>は、位置インデックスの代わりに全文字へ一意な因果ID $id = (\text{clock}, \text{replicaId})$ を与え、挿入時に直左にあった文字のIDを不変ポインタ `afterId` として記録する。
+
+削除時はノードを配列から取り除かず `deleted = true` の<strong>トゥームストーン（Tombstone）</strong>とすることで、削除済み文字の直後に同時挿入されたリモート演算も基準点を見失わない。
 
 $$
 \text{id}_1 < \text{id}_2 \iff (\text{clock}_1 < \text{clock}_2) \lor (\text{clock}_1 = \text{clock}_2 \land \text{replica}_1 < \text{replica}_2)
 $$
 
-同一の `afterId` に対して複数文字が同時挿入された場合、RGAは**IDが大きい兄弟を左側（降順）** に配置する。ランポート時計の性質上、すべての子孫ノードは親より大きいIDを持つため、`afterId` の次位置から `nodes[cursor].id > newNode.id` を満たす間カーソルを進めるだけで、優先度の高い兄弟サブツリー全体を飛び越え、あらゆる配信順序で同一の文字列へ収束する。
+同一の `afterId` に対して複数文字が同時挿入された場合、RGAは<strong>IDが大きい兄弟を左側（降順）</strong>に配置する。
+
+ランポート時計の性質上、すべての子孫ノードは親より大きいIDを持つため、`afterId` の次位置から `nodes[cursor].id > newNode.id` を満たす間カーソルを進めるだけで、優先度の高い兄弟サブツリー全体を飛び越え、あらゆる配信順序で同一の文字列へ収束する。
 
 ```mermaid
 flowchart LR
@@ -189,7 +206,9 @@ flowchart LR
 
 ### リアルタイムRGAデュアルエディタラボ
 
-**オフラインキュー**モードでAliceとBobのエディタをそれぞれ編集するか、**同一位置への同時挿入**を押してみよう。待機キューのパケットを**シャッフル**で並べ替えたり**先頭を複製**して重複配信しても、最終的に両側の文字列と下部の内部連結リストが100%一致する。
+**オフラインキュー**モードでAliceとBobのエディタをそれぞれ編集するか、**同一位置への同時挿入**を押してみよう。
+
+待機キューのパケットを**シャッフル**で並べ替えたり**先頭を複製**して重複配信しても、最終的に両側の文字列と下部の内部連結リストが100%一致する。
 
 <LocalFirstCrdtLab lab="rga" />
 
@@ -245,7 +264,7 @@ function insertNodeIntoArray(
 
 CvRDTの最も素朴な同期方法は、全状態を丸ごとシリアライズして交換することである。しかし数千件のキーを抱えるワークスペースで1項目だけ変わった際に毎回全状態を送ると、通信帯域とシリアライズCPUを浪費する。
 
-これを抑える代表的なアンチエントロピー（Anti-Entropy）手法が、**状態ベクトル（State Vector）** と**マークルバケットハッシュ木（Merkle Bucket Tree）** の組み合わせである。
+これを抑える代表的なアンチエントロピー（Anti-Entropy）手法が、<strong>状態ベクトル（State Vector）</strong>と<strong>マークルバケットハッシュ木（Merkle Bucket Tree）</strong>の組み合わせである。
 
 1. 各ピアはキー空間を固定の $k$ バケット（本ラボでは `config`・`doc`・`task`・`user` の4バケット）へ分割し、ソート済みエントリの決定論的ハッシュ（FNV-1a 32-bit）からバケットハッシュ $h_i$ とルートハッシュ $H_{\text{root}} = \text{Hash}(h_1 \parallel \dots \parallel h_k)$ を計算する。
 2. ラウンド1では数十バイトの $H_{\text{root}}$ のみを交換する。一致すれば同期は即座に完了する。
@@ -271,7 +290,9 @@ sequenceDiagram
 
 ### リアルタイム4ノード構成 & マークル差分ラボ
 
-初期状態では `(A-B)` と `(C-D)` の二つの島に分断され、Peer A の `doc/title` のみ変更されている。リンクをクリックして接続を切り替え、**全状態転送**と**マークル + 状態ベクトル差分**の**同期ステップ**を実行してみよう。実測UTF-8 JSONバイト数・パケット数・不一致バケットの特定結果をリアルタイムに比較できる。
+初期状態では `(A-B)` と `(C-D)` の二つの島に分断され、Peer Aの `doc/title` のみ変更されている。
+
+リンクをクリックして接続を切り替え、**全状態転送**と**マークル + 状態ベクトル差分**の**同期ステップ**を実行してみよう。実測UTF-8 JSONバイト数・パケット数・不一致バケットの特定結果をリアルタイムに比較できる。
 
 <LocalFirstCrdtLab lab="merkle" />
 
@@ -305,15 +326,19 @@ export function computeMerkleDigest(entries: Readonly<Record<string, KvEntry>>):
 
 ### 2026年12月時点のブラウザ対応状況
 
-メモリ上のCRDTが収束しても、タブを閉じて開き直したり同一アプリを複数タブで同時に操作したりすれば、**永続ストレージ**と**マルチタブ排他制御・通知**が不可欠になる。2026年12月時点のMDN互換性データによると、ローカルファーストWebアプリを支える3つの主要APIはいずれも **Baseline: Widely available** に到達している。
+メモリ上のCRDTが収束しても、タブを閉じて開き直したり同一アプリを複数タブで同時に操作したりすれば、**永続ストレージ**と**マルチタブ排他制御・通知**が不可欠になる。
 
-| API | 役割 | Baseline状態 (2026年12月時点) | 主要ブラウザ対応開始 | 注意点 |
+2026年12月時点のMDN互換性データによると、ローカルファーストWebアプリを支える3つの主要APIはいずれも**Baseline: Widely available**に到達している。
+
+| API | 役割 | Baseline状態（2026年12月時点） | 主要ブラウザ対応開始 | 注意点 |
 | :--- | :--- | :--- | :--- | :--- |
 | **OPFS** (`navigator.storage.getDirectory`) | オリジン専用の高速仮想ファイルシステム | Widely available | Chrome 86 · Edge 86 · Firefox 111 · Safari 15.2 | HTTPS（Secure Context）必須。ファイル選択ダイアログ（`showOpenFilePicker`）は引き続きChromium限定 |
 | **Web Locks API** (`navigator.locks`) | 同一オリジンのタブ・ワーカー間 `exclusive`/`shared` ロック | Widely available (2022年3月〜) | Chrome 69 · Edge 79 · Firefox 96 · Safari 15.4 | HTTPS必須。コールバックPromise完了またはタブ終了時に自動解放 |
 | **BroadcastChannel** | 同一オリジンのタブ・iframe・ワーカー間Pub/Sub | Widely available (2022年3月〜) | Chrome 54 · Edge 79 · Firefox 38 · Safari 15.4 | 送信元自身には配信されない。アンマウント時の `close()` が必須 |
 
-OPFSの書き込み経路には実装上の重要な差がある。専用Web Worker内で同期I/Oを行う `FileSystemFileHandle.createSyncAccessHandle()` は Chrome 102+・Firefox 111+・Safari 15.2+（同期メソッド安定化は16.4+）で広く利用でき、SQLite WASMの標準永続バックエンドになっている。一方メインスレッドから使える `createWritable()` もChromium・Firefox（OPFSハンドル）・最新Safari（16.4+/26系）で対応しているが、旧Safariや厳格なプライベートブラウジング環境では失敗し得るため、実行時の機能検出とIndexedDB／メモリ代替経路を併設する設計が安全である。
+OPFSの書き込み経路には実装上の重要な差がある。専用Web Worker内で同期I/Oを行う `FileSystemFileHandle.createSyncAccessHandle()` はChrome 102+・Firefox 111+・Safari 15.2+（同期メソッド安定化は16.4+）で広く利用でき、SQLite WASMの標準永続バックエンドになっている。
+
+一方、メインスレッドから使える `createWritable()` もChromium・Firefox（OPFSハンドル）・最新Safari（16.4+/26系）で対応しているが、旧Safariや厳格なプライベートブラウジング環境では失敗し得る。実行時の機能検出とIndexedDB・メモリ代替経路を併設する設計が安全である。
 
 ```mermaid
 flowchart TB
@@ -383,7 +408,7 @@ export async function writeOpfsSnapshot(payload: SnapshotPayload): Promise<Snaps
 
 実プロダクトへCRDTとローカルファーストを導入する際に直面する3つの現実的コストと対処方針をまとめる。
 
-1. **トゥームストーンのメモリ増加とコンパクション**: Lab 2で見た通り、削除文字やOR-Setタグはトゥームストーンとして残る。長期運用される文書では可視テキストの数倍に達することもある。全アクティブピアが特定の状態ベクトルまで同期済みであることを確認した時点（Causal Stability）でトゥームストーンを落としたチェックポイントを発行し、長期オフライン端末はチェックポイント再同期へ誘導する設計が現実的である。
+1. **トゥームストーンのメモリ増加とコンパクション**: Lab 2で見た通り、削除文字やOR-Setタグはトゥームストーンとして残り、長期運用される文書では可視テキストの数倍に達することもある。全アクティブピアが特定の状態ベクトルまで同期済みであることを確認した時点（Causal Stability）でトゥームストーンを落としたチェックポイントを発行し、長期オフライン端末はチェックポイント再同期へ誘導する設計が現実的である。
 2. **オフライン端末を跨ぐスキーマ移行**: サーバーDBはデプロイ時に一度移行すればよいが、ローカルファーストでは2週間前の旧スキーマでオフライン編集を終えた端末が後から接続する。破壊的なカラム削除・型変更を避け、追加中心（Expand-Contract）のスキーマ進化と旧演算を読み替えるアップキャスター（upcaster）を同期層に維持する。
 3. **権限検証と業務不変条件（Invariants）**: 数学的CRDTマージ単体では「在庫を0未満にしない」「権限剥奪後の編集を拒否する」といった大域不変条件を強制できない。署名付き操作履歴（AutomergeのEd25519署名など）やサーバー側のカスタムミューテーターを組み合わせ、権限失効後のオフライン編集は別ブランチ（fork）へ隔離するか競合解決UIへ渡すハイブリッド設計が要となる。
 
