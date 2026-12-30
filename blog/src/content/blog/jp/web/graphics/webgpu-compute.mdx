@@ -16,19 +16,19 @@ import WebGpuComputeLab from '@/components/Blog/WebGpuComputePost/WebGpuComputeL
 - ワークグループ実行モデルと並列ツリーリダクション
   - 3階層スレッド座標と共有メモリ
   - リアルタイム・ワークグループリダクションラボ
-  - コアWGSLと最適化ポイント
+  - リダクションのコアWGSLと最適化ポイント
 - Ping-Pong Storage BufferとGray-Scott反応拡散系
   - 反応拡散方程式と9点ラプラシアン
   - リアルタイム反応拡散ラボ
-  - コアWGSLと注意点
+  - 反応拡散のコアWGSLと注意点
 - GPU並列群衆シミュレーション：Boids Flocking
   - 分離・整列・結合ベクトルモデルとメモリアライメント
   - リアルタイムBoidsラボ
-  - コアWGSLと最適化ポイント
+  - BoidsのコアWGSLと最適化ポイント
 - 2パス・コンピュートパイプラインと粘菌ネットワーク
   - 3センサー操舵とアトミックなフェロモン蓄積
   - リアルタイム粘菌ネットワークラボ
-  - コアWGSLと注意点
+  - 粘菌のコアWGSLと注意点
 - WebGL 2 vs WebGPUと2026年12月時点の導入戦略
   - アーキテクチャ比較
   - ブラウザ対応状況（2026年12月時点）
@@ -91,7 +91,7 @@ $$
 
 <WebGpuComputeLab lab="workgroup" />
 
-### コアWGSLと最適化ポイント
+### リダクションのコアWGSLと最適化ポイント
 
 ```wgsl title="reduction_sequential.wgsl"
 @group(0) @binding(0) var<storage, read> inputData: array<f32>;
@@ -169,7 +169,7 @@ $$
 
 <WebGpuComputeLab lab="rd" />
 
-### コアWGSLと注意点
+### 反応拡散のコアWGSLと注意点
 
 ```wgsl title="gray_scott_compute.wgsl"
 @group(0) @binding(0) var<uniform> params: Uniforms;
@@ -239,7 +239,7 @@ $$
 
 <WebGpuComputeLab lab="boids" />
 
-### コアWGSLと最適化ポイント
+### BoidsのコアWGSLと最適化ポイント
 
 ```wgsl title="boids_compute.wgsl"
 struct Boid {
@@ -346,7 +346,7 @@ $$
 
 <WebGpuComputeLab lab="slime" />
 
-### コアWGSLと注意点
+### 粘菌のコアWGSLと注意点
 
 ```wgsl title="physarum_2pass_compute.wgsl"
 // Pass 1: Agent Sensing, Steering & Atomic Deposit

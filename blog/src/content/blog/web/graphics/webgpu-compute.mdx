@@ -16,19 +16,19 @@ import WebGpuComputeLab from '@/components/Blog/WebGpuComputePost/WebGpuComputeL
 - 워크그룹 실행 모델과 병렬 트리 리덕션
   - 3계층 스레드 좌표와 공유 메모리
   - 실시간 워크그룹 리덕션 랩
-  - 핵심 WGSL과 최적화 포인트
+  - 리덕션 핵심 WGSL과 최적화 포인트
 - Ping-Pong Storage Buffer와 Gray-Scott 반응-확산
   - 반응-확산 방정식과 9-점 라플라시안
   - 실시간 반응-확산 랩
-  - 핵심 WGSL과 함정
+  - 반응-확산 핵심 WGSL과 함정
 - GPU 병렬 군집 시뮬레이션: Boids Flocking
   - 분리·정렬·응집 벡터 모델과 메모리 정렬
   - 실시간 Boids 랩
-  - 핵심 WGSL과 최적화 포인트
+  - Boids 핵심 WGSL과 최적화 포인트
 - 2-패스 컴퓨트 파이프라인과 점균류 네트워크
   - 3-센서 조향과 원자적 페로몬 누적
   - 실시간 점균류 네트워크 랩
-  - 핵심 WGSL과 함정
+  - 점균류 핵심 WGSL과 함정
 - WebGL 2 vs WebGPU와 2026년 12월 기준 도입 전략
   - 아키텍처 비교
   - 브라우저 지원 현황 (2026년 12월 기준)
@@ -91,7 +91,7 @@ $$
 
 <WebGpuComputeLab lab="workgroup" />
 
-### 핵심 WGSL과 최적화 포인트
+### 리덕션 핵심 WGSL과 최적화 포인트
 
 ```wgsl title="reduction_sequential.wgsl"
 @group(0) @binding(0) var<storage, read> inputData: array<f32>;
@@ -169,7 +169,7 @@ $$
 
 <WebGpuComputeLab lab="rd" />
 
-### 핵심 WGSL과 함정
+### 반응-확산 핵심 WGSL과 함정
 
 ```wgsl title="gray_scott_compute.wgsl"
 @group(0) @binding(0) var<uniform> params: Uniforms;
@@ -239,7 +239,7 @@ $$
 
 <WebGpuComputeLab lab="boids" />
 
-### 핵심 WGSL과 최적화 포인트
+### Boids 핵심 WGSL과 최적화 포인트
 
 ```wgsl title="boids_compute.wgsl"
 struct Boid {
@@ -346,7 +346,7 @@ $$
 
 <WebGpuComputeLab lab="slime" />
 
-### 핵심 WGSL과 함정
+### 점균류 핵심 WGSL과 함정
 
 ```wgsl title="physarum_2pass_compute.wgsl"
 // Pass 1: Agent Sensing, Steering & Atomic Deposit

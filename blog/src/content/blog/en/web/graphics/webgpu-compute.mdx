@@ -16,19 +16,19 @@ import WebGpuComputeLab from '@/components/Blog/WebGpuComputePost/WebGpuComputeL
 - Workgroup Execution Model and Parallel Tree Reduction
   - Three-Tier Thread Coordinates and Shared Memory
   - Live Workgroup Reduction Lab
-  - Core WGSL and Optimization Points
+  - Reduction Core WGSL and Optimization Points
 - Ping-Pong Storage Buffers and Gray-Scott Reaction-Diffusion
   - Reaction-Diffusion Equations and the 9-Point Laplacian
   - Live Reaction-Diffusion Lab
-  - Core WGSL and Pitfalls
+  - Reaction-Diffusion Core WGSL and Pitfalls
 - GPU Parallel Flocking: Boids Simulation
   - Separation, Alignment, Cohesion Vectors and Memory Alignment
   - Live Boids Lab
-  - Core WGSL and Optimization Points
+  - Boids Core WGSL and Optimization Points
 - Two-Pass Compute Pipelines and Physarum Slime Networks
   - Three-Sensor Steering and Atomic Pheromone Accumulation
   - Live Physarum Network Lab
-  - Core WGSL and Pitfalls
+  - Physarum Core WGSL and Pitfalls
 - WebGL 2 vs WebGPU and Adoption Strategy as of December 2026
   - Architecture Comparison
   - Browser Support Status (as of December 2026)
@@ -91,7 +91,7 @@ Use **Prev/Next** or **Play** to step through shared memory loading, intra-workg
 
 <WebGpuComputeLab lab="workgroup" />
 
-### Core WGSL and Optimization Points
+### Reduction Core WGSL and Optimization Points
 
 ```wgsl title="reduction_sequential.wgsl"
 @group(0) @binding(0) var<storage, read> inputData: array<f32>;
@@ -169,7 +169,7 @@ Drag across the canvas with a pointer or finger to inject chemical $V$ and seed 
 
 <WebGpuComputeLab lab="rd" />
 
-### Core WGSL and Pitfalls
+### Reaction-Diffusion Core WGSL and Pitfalls
 
 ```wgsl title="gray_scott_compute.wgsl"
 @group(0) @binding(0) var<uniform> params: Uniforms;
@@ -239,7 +239,7 @@ Switch between 256, 512, and 1024 agents, then drag across the stage in Repel (P
 
 <WebGpuComputeLab lab="boids" />
 
-### Core WGSL and Optimization Points
+### Boids Core WGSL and Optimization Points
 
 ```wgsl title="boids_compute.wgsl"
 struct Boid {
@@ -346,7 +346,7 @@ Click or tap anywhere on the canvas to drop a pheromone food spot and watch near
 
 <WebGpuComputeLab lab="slime" />
 
-### Core WGSL and Pitfalls
+### Physarum Core WGSL and Pitfalls
 
 ```wgsl title="physarum_2pass_compute.wgsl"
 // Pass 1: Agent Sensing, Steering & Atomic Deposit
