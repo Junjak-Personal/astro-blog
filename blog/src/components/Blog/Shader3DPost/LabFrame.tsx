@@ -15,6 +15,7 @@ interface LabFrameProps {
   webglFailed?: boolean;
   onReset: () => void;
   extraHeaderAction?: ReactNode;
+  stageClassName?: string;
   stage: ReactNode;
   controls: ReactNode;
 }
@@ -29,6 +30,7 @@ export function LabFrame({
   webglFailed = false,
   onReset,
   extraHeaderAction,
+  stageClassName,
   stage,
   controls,
 }: LabFrameProps) {
@@ -37,16 +39,16 @@ export function LabFrame({
   return (
     <figure
       data-testid={testId}
-      className="shader-lab not-prose my-7 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-xs"
+      className="shader-lab not-prose my-7 max-w-full overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-xs"
     >
-      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/35 px-3.5 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="font-mono text-[11px] font-semibold tracking-wider text-emerald-600 dark:text-emerald-400">
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/35 px-3 py-2 sm:px-3.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 font-mono text-[11px] font-semibold tracking-wider text-emerald-600 dark:text-emerald-400">
             {badge}
           </span>
           <span className="truncate text-sm font-semibold text-foreground">{title}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <span className="hidden text-xs text-muted-foreground sm:inline">
             {reducedMotion ? copy.reducedMotionHint : hint}
           </span>
@@ -57,7 +59,7 @@ export function LabFrame({
             data-testid={`${testId}-reset`}
             title={copy.reset}
             aria-label={copy.reset}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-8 touch-manipulation items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:px-2"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">{copy.reset}</span>
@@ -65,23 +67,24 @@ export function LabFrame({
         </div>
       </figcaption>
 
-      <div className="shader-lab-stage bg-zinc-950">
-        {webglFailed
-          ? (
-              <div
-                role="status"
-                data-testid={`${testId}-fallback`}
-                className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center text-zinc-200"
-              >
-                <AlertTriangle className="h-6 w-6 text-amber-400" aria-hidden="true" />
-                <p className="m-0 text-sm font-semibold">{copy.webglFallbackTitle}</p>
-                <p className="m-0 max-w-md text-xs text-zinc-400">{copy.webglFallbackDesc}</p>
-              </div>
-            )
-          : stage}
+      <div className={cn('shader-lab-stage bg-zinc-950', stageClassName)}>
+        <div className={cn('h-full w-full', webglFailed && 'invisible pointer-events-none')}>
+          {stage}
+        </div>
+        {webglFailed && (
+          <div
+            role="status"
+            data-testid={`${testId}-fallback`}
+            className="absolute inset-0 z-10 flex h-full w-full flex-col items-center justify-center gap-2 bg-zinc-950 px-6 text-center text-zinc-200"
+          >
+            <AlertTriangle className="h-6 w-6 text-amber-400" aria-hidden="true" />
+            <p className="m-0 text-sm font-semibold">{copy.webglFallbackTitle}</p>
+            <p className="m-0 max-w-md text-xs text-zinc-400">{copy.webglFallbackDesc}</p>
+          </div>
+        )}
       </div>
 
-      <div className="border-t border-border bg-muted/20 px-3.5 py-3">
+      <div className="border-t border-border bg-muted/20 px-3 py-3 sm:px-3.5">
         {controls}
       </div>
     </figure>
@@ -104,12 +107,12 @@ export function LabSegmented<T extends string>({
   testIdPrefix,
 }: LabSegmentedProps<T>) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <div className="flex max-w-full flex-wrap items-center gap-1.5">
+      <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
       <div
         role="group"
         aria-label={label}
-        className="inline-flex flex-wrap items-center rounded-md border border-border bg-muted/60 p-0.5"
+        className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md border border-border bg-muted/60 p-0.5"
       >
         {options.map((option) => {
           const active = option.value === value;
@@ -121,7 +124,7 @@ export function LabSegmented<T extends string>({
               data-testid={`${testIdPrefix}-${option.value}`}
               onClick={() => onChange(option.value)}
               className={cn(
-                'h-7 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'min-h-8 touch-manipulation rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7 sm:py-0',
                 active
                   ? 'bg-background text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground',

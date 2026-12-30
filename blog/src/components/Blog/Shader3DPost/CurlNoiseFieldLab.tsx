@@ -15,10 +15,19 @@ import {
   CURL_PARTICLE_FRAGMENT_SHADER,
   CURL_PARTICLE_VERTEX_SHADER,
 } from './shaders/curlNoiseShaders';
-import { createSafeWebGLRenderer, useLabVisibility, useReducedMotion } from './useLabVisibility';
+import {
+  createSafeWebGLRenderer,
+  getOptimalWebGLDpr,
+  isMobileOrCoarseDevice,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+  useLabVisibility,
+  useReducedMotion,
+} from './useLabVisibility';
 
 const DEFAULTS = {
   density: '14k' as CurlDensityId,
+  mobileDensity: '3k' as CurlDensityId,
   pointerMode: 'vortex' as CurlPointerMode,
   frequency: 0.82,
   turbulence: 1.05,
@@ -35,10 +44,20 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
   const [turbulence, setTurbulence] = useState(DEFAULTS.turbulence);
   const [burstCounter, setBurstCounter] = useState(0);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [contextEpoch, setContextEpoch] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scheduleRef = useRef<(() => void) | null>(null);
+  const userAdjustedDensityRef = useRef(false);
   const visibility = useLabVisibility(stageRef);
+
+  // Default to lighter particle count on mobile/coarse pointer devices; users can still switch to 8K/14K
+  useEffect(() => {
+    if (!userAdjustedDensityRef.current && isMobileOrCoarseDevice()) {
+      setDensity(DEFAULTS.mobileDensity);
+    }
+  }, []);
 
   const paramsRef = useRef({
     density,
@@ -68,6 +87,9 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
       reducedMotion,
       isActive: visibility.isActive,
     };
+    if (visibility.isActive) {
+      scheduleRef.current?.();
+    }
   }, [density, pointerMode, frequency, turbulence, reducedMotion, visibility.isActive]);
 
   // Trigger radial burst whenever burstCounter increments
@@ -82,6 +104,7 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
       positionAttrRef.current.needsUpdate = true;
     if (speedAttrRef.current)
       speedAttrRef.current.needsUpdate = true;
+    scheduleRef.current?.();
   }, [burstCounter]);
 
   useEffect(() => {
@@ -92,11 +115,16 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
     if (!stage || !canvas)
       return;
 
-    const renderer = createSafeWebGLRenderer(canvas, { antialias: false });
-    if (!renderer) {
+    const createdRenderer = createSafeWebGLRenderer(canvas, {
+      antialias: false,
+      desktopDprCap: 2,
+      mobileDprCap: 1.5,
+    });
+    if (!createdRenderer) {
       setWebglFailed(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = createdRenderer;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#070a10');
@@ -127,7 +155,7 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
       vertexShader: CURL_PARTICLE_VERTEX_SHADER,
       fragmentShader: CURL_PARTICLE_FRAGMENT_SHADER,
       uniforms: {
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uPixelRatio: { value: getOptimalWebGLDpr(2, 1.5) },
       },
       transparent: true,
       depthWrite: false,
@@ -157,32 +185,49 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
     const localHit = new THREE.Vector3();
     const invMatrix = new THREE.Matrix4();
 
+    let rafId = 0;
+    let running = false;
+    let disposed = false;
+    let lastNow = performance.now();
+    let elapsed = 0;
+    let hasRenderedInitial = false;
+
+    const schedule = () => {
+      if (disposed || running)
+        return;
+      running = true;
+      lastNow = performance.now();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
     const resize = () => {
       const rect = stage.getBoundingClientRect();
       const width = Math.max(1, Math.floor(rect.width));
       const height = Math.max(1, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = getOptimalWebGLDpr(2, 1.5);
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
       material.uniforms.uPixelRatio.value = dpr;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      schedule();
     };
-
-    resize();
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(stage);
 
     const onContextLost = (event: Event) => {
       event.preventDefault();
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
+      running = false;
       setWebglFailed(true);
     };
-    canvas.addEventListener('webglcontextlost', onContextLost);
 
-    let rafId = 0;
-    let lastNow = performance.now();
-    let elapsed = 0;
-    let hasRenderedInitial = false;
+    const onContextRestored = () => {
+      setWebglFailed(false);
+      setContextEpoch((prev) => prev + 1);
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
     // Warm-up steps so the initial frame immediately displays swirling fluid filaments
     for (let w = 0; w < 28; w++) {
@@ -202,8 +247,10 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
     posAttr.needsUpdate = true;
     speedAttr.needsUpdate = true;
 
-    const renderFrame = (now: number) => {
-      rafId = window.requestAnimationFrame(renderFrame);
+    function renderFrame(now: number) {
+      running = false;
+      if (disposed)
+        return;
       const dt = Math.min((now - lastNow) / 1000, 0.04);
       lastNow = now;
 
@@ -271,14 +318,25 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
 
       renderer.render(scene, camera);
       hasRenderedInitial = true;
-    };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+      if (current.isActive) {
+        schedule();
+      }
+    }
+
+    scheduleRef.current = schedule;
+    resize();
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduleRef.current = null;
+      if (rafId)
+        window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       buffersRef.current = null;
       positionAttrRef.current = null;
       speedAttrRef.current = null;
@@ -288,7 +346,7 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
       ringMat.dispose();
       renderer.dispose();
     };
-  }, [visibility.hasEntered]);
+  }, [visibility.hasEntered, contextEpoch]);
 
   const densityOptions = useMemo<OptionItem<CurlDensityId>[]>(
     () => [
@@ -315,6 +373,21 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
     pointerRef.current.ndcX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointerRef.current.ndcY = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
     pointerRef.current.active = true;
+    scheduleRef.current?.();
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse') {
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
+    }
+    updatePointer(event);
+  }
+
+  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse') {
+      safeReleasePointerCapture(event.currentTarget, event.pointerId);
+      pointerRef.current.active = false;
+    }
   }
 
   function handlePointerLeave() {
@@ -322,7 +395,8 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
   }
 
   function handleReset() {
-    setDensity(DEFAULTS.density);
+    userAdjustedDensityRef.current = false;
+    setDensity(isMobileOrCoarseDevice() ? DEFAULTS.mobileDensity : DEFAULTS.density);
     setPointerMode(DEFAULTS.pointerMode);
     setFrequency(DEFAULTS.frequency);
     setTurbulence(DEFAULTS.turbulence);
@@ -344,7 +418,7 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
           type="button"
           onClick={() => setBurstCounter((c) => c + 1)}
           data-testid="lab-curl-burst"
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-300"
+          className="inline-flex h-8 shrink-0 touch-manipulation items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 dark:text-emerald-300"
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{copy.curl.burst}</span>
@@ -354,7 +428,9 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
         <div
           ref={stageRef}
           onPointerMove={updatePointer}
-          onPointerDown={updatePointer}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           onPointerLeave={handlePointerLeave}
           className="relative h-full w-full cursor-crosshair"
         >
@@ -377,7 +453,10 @@ export function CurlNoiseFieldLab({ locale = 'ko' }: LabComponentProps) {
               label={copy.curl.density}
               options={densityOptions}
               value={density}
-              onChange={setDensity}
+              onChange={(next) => {
+                userAdjustedDensityRef.current = true;
+                setDensity(next);
+              }}
               testIdPrefix="lab-curl-density"
             />
             <LabSegmented

@@ -12,19 +12,34 @@ class TactileAudio {
     if (!this.ctx) {
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
-    }
     return this.ctx;
   }
 
-  play(kind: HapticKind, enabled: boolean): void {
-    if (!enabled)
-      return;
+  /**
+   * Synchronously unlocks Web Audio inside an iOS Safari touch/pointer gesture.
+   * Safe to call repeatedly before playback.
+   */
+  unlock(): void {
     const ctx = this.ensureContext();
     if (!ctx)
       return;
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => {});
+      // Trigger a 1-sample silent buffer to satisfy older iOS WebKit unlock checks
+      try {
+        const buffer = ctx.createBuffer(1, 1, 22050);
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.start(0);
+      }
+      catch {
+        // Ignore if context is closed or restricted
+      }
+    }
+  }
 
+  private triggerTone(ctx: AudioContext, kind: HapticKind): void {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -64,6 +79,28 @@ class TactileAudio {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.05);
+  }
+
+  play(kind: HapticKind, enabled: boolean): void {
+    if (!enabled)
+      return;
+    const ctx = this.ensureContext();
+    if (!ctx)
+      return;
+
+    if (ctx.state === 'running') {
+      this.triggerTone(ctx, kind);
+      return;
+    }
+
+    // iOS Safari may report 'suspended' or 'interrupted' until resume() resolves inside gesture
+    void ctx.resume()
+      .then(() => {
+        if (ctx.state === 'running') {
+          this.triggerTone(ctx, kind);
+        }
+      })
+      .catch(() => {});
   }
 }
 

@@ -6,6 +6,54 @@
   font-feature-settings: 'tnum' 1;
 }
 
+[data-motion-lab] button,
+[data-motion-lab] input[type='range'] {
+  touch-action: manipulation;
+}
+
+[data-motion-lab] .ml-no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Keep KaTeX equations, Mermaid diagrams, and tables contained cleanly on 375px viewports */
+.article-entry .katex-display {
+  margin: 1.25rem 0;
+  padding: 0.75rem 0.875rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.45);
+  border: 1px solid hsl(var(--border) / 0.7);
+}
+
+.article-entry .katex-display > .katex {
+  max-width: none;
+}
+
+.article-entry .mermaid-diagram {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.article-entry .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 640px) {
+  .article-entry table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 .article-entry [data-motion-lab] h2,
 .article-entry [data-motion-lab] h3,
 .article-entry [data-motion-lab] h4,
@@ -92,6 +140,28 @@
   border-radius: 999px;
   background: var(--accent-color, #10b981);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+  [data-motion-lab] input[type='range'].ml-slider {
+    block-size: 2rem;
+  }
+
+  [data-motion-lab] input[type='range'].ml-slider::-webkit-slider-thumb {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    margin-block-start: -0.4375rem;
+  }
+
+  [data-motion-lab] input[type='range'].ml-slider::-moz-range-thumb {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+  }
+}
+
+/* Smooth momentum touch scrolling inside Lab 5 scrollport */
+[data-motion-lab] .ml-sda-scroller {
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Subtle dot-grid technical stage background */

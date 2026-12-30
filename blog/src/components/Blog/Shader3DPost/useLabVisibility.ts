@@ -118,19 +118,64 @@ export function useLabVisibility(ref: RefObject<HTMLElement | null>): LabVisibil
   };
 }
 
+export function isMobileOrCoarseDevice(): boolean {
+  if (typeof window === 'undefined')
+    return false;
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const narrow = window.innerWidth < 768;
+  return coarse || narrow;
+}
+
+export function getOptimalWebGLDpr(desktopCap = 2, mobileCap = 1.5): number {
+  if (typeof window === 'undefined')
+    return 1;
+  const raw = window.devicePixelRatio || 1;
+  const cap = isMobileOrCoarseDevice() ? mobileCap : desktopCap;
+  return Math.min(raw, cap);
+}
+
+export function safeSetPointerCapture(el: Element, pointerId: number): void {
+  try {
+    el.setPointerCapture(pointerId);
+  }
+  catch {
+    // Ignore when pointer is synthetic or already released (iOS Safari quirk)
+  }
+}
+
+export function safeReleasePointerCapture(el: Element, pointerId: number): void {
+  try {
+    if (el.hasPointerCapture(pointerId)) {
+      el.releasePointerCapture(pointerId);
+    }
+  }
+  catch {
+    // Ignore release race
+  }
+}
+
 export function createSafeWebGLRenderer(
   canvas: HTMLCanvasElement,
-  options?: { antialias?: boolean; alpha?: boolean; preserveDrawingBuffer?: boolean },
+  options?: {
+    antialias?: boolean;
+    alpha?: boolean;
+    preserveDrawingBuffer?: boolean;
+    desktopDprCap?: number;
+    mobileDprCap?: number;
+  },
 ): THREE.WebGLRenderer | null {
   try {
+    const mobile = isMobileOrCoarseDevice();
     const renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: options?.antialias ?? true,
       alpha: options?.alpha ?? false,
-      powerPreference: 'high-performance',
+      powerPreference: mobile ? 'default' : 'high-performance',
       preserveDrawingBuffer: options?.preserveDrawingBuffer ?? false,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(
+      getOptimalWebGLDpr(options?.desktopDprCap ?? 2, options?.mobileDprCap ?? 1.5),
+    );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     return renderer;
   }

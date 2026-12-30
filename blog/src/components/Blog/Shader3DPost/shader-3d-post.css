@@ -4,22 +4,34 @@
   color-scheme: light dark;
 }
 
+.shader-lab button,
+.shader-lab input[type='range'] {
+  touch-action: manipulation;
+}
+
 .shader-lab-stage {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  min-height: 300px;
-  max-height: 500px;
+  min-height: 280px;
+  max-height: 480px;
   overflow: hidden;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Lab 4 allows vertical page scroll over canvas while keeping split handle touch-none */
+.shader-lab-stage--pan-y {
+  touch-action: pan-y;
 }
 
 @media (max-width: 640px) {
   .shader-lab-stage {
     aspect-ratio: 4 / 3;
-    min-height: 270px;
+    min-height: 220px;
+    max-height: 280px;
   }
 }
 
@@ -33,12 +45,22 @@
 
 .shader-lab-range {
   width: 100%;
-  height: 1.25rem;
+  height: 1.5rem;
   cursor: pointer;
   accent-color: var(--accent-color, #059669);
 }
 
+@media (pointer: coarse), (max-width: 640px) {
+  .shader-lab-range {
+    height: 2rem;
+  }
+}
+
 .shader-lab-split-handle {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
   transition:
     background-color 140ms ease-out,
     border-color 140ms ease-out;
@@ -51,11 +73,30 @@
   }
 }
 
-/* Keep KaTeX equations comfortably spaced inside article body */
+/* Keep KaTeX equations and Mermaid diagrams contained with zero horizontal overflow on 375px */
 .article-entry .katex-display {
   margin: 1.25rem 0;
   padding: 0.75rem 1rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   border-radius: 0.5rem;
   background: hsl(var(--muted) / 0.45);
   border: 1px solid hsl(var(--border) / 0.7);
+}
+
+.article-entry .katex-display > .katex {
+  max-width: none;
+}
+
+.article-entry .mermaid-diagram {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.article-entry .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
 }
