@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import type { Locale } from '../../../i18n/types';
 import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import './labs.css';
 
-export function Frame({ title, children }: { title: string; children: ReactNode }) {
+export function Frame({ title, children, locale }: { locale: Locale; title: string; children: ReactNode }) {
+  const reset = { ko: '초기화', en: 'Reset', jp: 'リセット' }[locale];
   const [revision, setRevision] = useState(0);
   return (
     <figure className="drink-lab not-prose border border-border bg-card text-card-foreground">
@@ -12,9 +14,9 @@ export function Frame({ title, children }: { title: string; children: ReactNode 
           LAB
         </span>
         <strong>{title}</strong>
-        <button aria-label={`${title} 초기화`} type="button" onClick={() => setRevision((r) => r + 1)}>
+        <button aria-label={`${title} ${reset}`} type="button" onClick={() => setRevision((r) => r + 1)}>
           <RotateCcw size={15} aria-hidden="true" />
-          초기화
+          {reset}
         </button>
       </figcaption>
       <div className="dl-body" key={revision}>{children}</div>
