@@ -1,11 +1,11 @@
 ---
-title: '빛과 역장을 코드로 조각하기: Three.js 셰이더로 만드는 분산 프리즘 유리, Raymarching SDF 메타볼, Curl Noise 포스필드'
+title: Three.js 셰이더 3D 실험
 category: Web
 thumbnail: /images/blog/3d-shaders-interactive-thumb.svg
 created: 2026-12-30
 updated: 2026-12-30
-tags: ['three.js', 'webgl', 'glsl', 'shader', 'raymarching', 'creative-coding']
-description: 외부 3D 에셋이나 HDRI 없이 순수 GLSL 셰이더와 Three.js만으로 구현하는 4가지 실시간 3D 그래픽스 기법 — FBO 색분산 굴절, Raymarching SDF 리퀴드 메탈, Curl Noise 14,000 파티클, 멀티패스 포스트프로세싱.
+tags: ['three.js', 'webgl', 'glsl', 'shader', 'raymarching', 'creative-coding', 'ai']
+description: GLSL 셰이더와 Three.js로 구현한 프리즘 굴절·레이마칭·파티클·포스트프로세싱 4종 3D 실험.
 ---
 
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
@@ -15,6 +15,8 @@ import {
   PrismDispersionLab,
   RaymarchingMetaballsLab,
 } from '@/components/Blog/Shader3DPost';
+
+> 이 포스트와 인터랙티브 예제는 AI로 작성·구현했습니다.
 
 <TableOfContents>
 - 들어가며

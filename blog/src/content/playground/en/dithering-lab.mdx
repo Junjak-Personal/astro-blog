@@ -3,7 +3,7 @@ title: Dithering Lab
 duration: 2026-12-30 ~ current
 techStacks: ['typescript', 'react', 'tailwindcss']
 thumbnail: /images/playground/dithering-lab-thumb.svg
-description: Real-time 1-bit & retro dithering lab comparing Bayer, Floyd-Steinberg, Atkinson, Blue Noise, and Braille/ASCII in the browser.
+description: Real-time 1-bit dithering lab comparing Bayer, Floyd-Steinberg, Atkinson, Blue Noise, and Braille/ASCII.
 ---
 
 import DitheringLab from '@/components/Playground/DitheringLab/DitheringLab';
@@ -12,5 +12,7 @@ import DitheringLab from '@/components/Playground/DitheringLab/DitheringLab';
   <h1>{frontmatter.title}</h1>
   <p>Real-time Bayer, Error Diffusion, Blue Noise, and Braille/ASCII dithering workbench</p>
 </div>
+
+> This playground was written and built with AI.
 
 <DitheringLab locale="en" client:load />

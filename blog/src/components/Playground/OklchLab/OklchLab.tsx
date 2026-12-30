@@ -132,7 +132,7 @@ export function OklchLab() {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex flex-col gap-0.5">
           <h1 className="text-xl font-bold tracking-tight text-foreground">
-            OKLCH 컬러 스케일 & APCA 대비 랩
+            OKLCH 컬러 랩
           </h1>
           <p className="text-xs text-muted-foreground">
             sRGB · Display-P3 가멋 탐색, 50–950 디자인 토큰 생성, WCAG 2.1 · APCA(Lc) 실시간 검증
