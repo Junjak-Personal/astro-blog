@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070a10" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <radialGradient id="glowEmerald" cx="0.7" cy="0.45" r="0.5">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowAmber" cx="0.3" cy="0.6" r="0.4">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#94a3b8" fill-opacity="0.8" />
+    </marker>
+    <marker id="arrowHot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)" />
+  <rect width="800" height="450" fill="url(#glowEmerald)" />
+  <rect width="800" height="450" fill="url(#glowAmber)" />
+
+  <!-- Subtle grid -->
+  <g stroke="#94a3b8" stroke-opacity="0.1" stroke-width="1">
+    <path d="M0 90H800M0 180H800M0 270H800M0 360H800" />
+    <path d="M100 0V450M200 0V450M300 0V450M400 0V450M500 0V450M600 0V450M700 0V450" />
+  </g>
+
+  <!-- Edges of a diamond-shaped signal graph -->
+  <g stroke="#94a3b8" stroke-opacity="0.6" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+    <path d="M214 214 C 270 214, 270 150, 326 150" />
+    <path d="M214 214 C 270 214, 270 278, 326 278" />
+    <path d="M444 150 C 500 150, 500 214, 556 214" />
+    <path d="M444 278 C 500 278, 500 214, 556 214" />
+  </g>
+  <path d="M214 214 C 270 214, 270 150, 326 150" stroke="#34d399" stroke-width="4" fill="none" marker-end="url(#arrowHot)" />
+  <path d="M444 150 C 500 150, 500 214, 556 214" stroke="#34d399" stroke-width="4" fill="none" marker-end="url(#arrowHot)" />
+
+  <!-- Source -->
+  <rect x="96" y="188" width="118" height="52" rx="26" fill="#0f172a" fill-opacity="0.85" stroke="#cbd5e1" stroke-opacity="0.8" stroke-width="2.5" />
+  <text x="155" y="221" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="700">signal</text>
+
+  <!-- Computed (dirty and clean) -->
+  <rect x="326" y="124" width="118" height="52" rx="8" fill="#e11d48" fill-opacity="0.18" stroke="#fb7185" stroke-width="3" />
+  <text x="385" y="157" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="700">computed</text>
+  <rect x="326" y="252" width="118" height="52" rx="8" fill="#f59e0b" fill-opacity="0.16" stroke="#fbbf24" stroke-width="3" />
+  <text x="385" y="285" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="700">computed</text>
+
+  <!-- Effect -->
+  <polygon points="566,188 626,188 644,206 644,222 626,240 566,240 548,222 548,206" fill="#10b981" fill-opacity="0.2" stroke="#34d399" stroke-width="3" />
+  <text x="596" y="221" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="700">effect</text>
+
+  <text x="400" y="400" text-anchor="middle" fill="#e2e8f0" fill-opacity="0.9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" letter-spacing="4">SIGNALS · PUSH-PULL · FINE-GRAINED</text>
+</svg>

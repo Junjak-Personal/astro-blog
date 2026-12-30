@@ -1,0 +1,504 @@
+---
+title: Signals 반응성 실험
+category: Web
+thumbnail: /images/blog/signals-reactivity-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['signals', 'reactivity', 'react', 'solid', 'vue', 'frontend-trend', 'ai']
+description: 프레임워크들이 수렴한 Signals 반응성 모델을 push-pull 엔진과 4개의 인터랙티브 실험으로 해부한다.
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import {
+  GlitchLab,
+  GraphPropagationLab,
+  RenderHeatmapLab,
+  SpreadsheetLab,
+} from '@/components/Blog/SignalsPost';
+
+<TableOfContents>
+- 들어가며: 프레임워크들이 Signals로 수렴한 이유
+- Push-Pull 의존성 그래프와 3색 마킹
+  - 반응성 그래프의 수학적 모델
+  - 실시간 그래프 전파 랩
+  - 핵심 구현과 함정
+- 다이아몬드 문제와 Glitch-Free 보장
+  - 즉시 Push 엔진에서 Glitch가 생기는 구조
+  - 실시간 Glitch 비교 랩
+  - 핵심 구현과 함정
+- 세밀한 갱신과 컴포넌트 트리 리렌더의 차이
+  - 갱신 복잡도 모델
+  - 실시간 렌더 히트맵 랩
+  - 핵심 구현과 함정
+- 스프레드시트로 보는 동적 의존성·순환 감지·오류 전파
+  - 셀 하나가 곧 Computed 노드인 계산 그래프
+  - 실시간 미니 스프레드시트 랩
+  - 핵심 구현과 함정
+- React Compiler와 Signals 비교, 선택 기준, TC39 전망
+  - 멘탈 모델 비교표
+  - 언제 무엇을 고를 것인가
+  - TC39 Signals 표준화 전망
+- 참고 자료
+</TableOfContents>
+
+> 이 포스트와 인터랙티브 예제는 AI로 작성·구현했습니다.
+
+## 들어가며: 프레임워크들이 Signals로 수렴한 이유
+
+2026년 12월 기준으로 프론트엔드 프레임워크 지형을 둘러보면, 문법과 철학이 서로 다른 생태계들이 하나의 반응성 프리미티브로 수렴했다는 사실이 뚜렷하게 드러난다. 바로 **Signals** 기반의 세밀한 반응성(Fine-Grained Reactivity) 모델이다.
+
+- **SolidJS**: 컴포넌트 함수를 최초 한 번만 실행하고 신호 그래프가 DOM 노드를 직접 갱신하는 방식을 대중화했다. 2026년 11월 정식 출시된 Solid 2.0에서는 비동기 상태와 낙관적 업데이트까지 반응성 그래프 내부로 통합했다.
+- **Vue**: `ref` 와 `computed` 로 이미 신호와 같은 의존성 추적 구조를 사용해 왔으며, 2026년 12월 현재 릴리스 후보(RC) 단계에 있는 Vue 3.6에서는 반응성 코어를 `alien-signals` 기반의 push-pull 알고리즘으로 개편하고 가상 DOM을 거치지 않는 opt-in 컴파일 경로인 **Vapor 모드**를 도입하고 있다.
+- **Angular**: `signal`, `computed`, `effect`, `linkedSignal` 등 신호 API를 핵심으로 편입했다. Angular v20.2에서 Zone.js 없는 변경 감지(zoneless)가 안정화되었고, v21부터는 새 애플리케이션의 기본 구성으로 전환되었다.
+- **Svelte 5**: 2024년 말 안정화된 Runes(`$state`, `$derived`, `$effect`)를 통해 암묵적 컴포넌트 스코프 반응성에서 벗어나 `.svelte.ts` 모듈 어디서나 동작하는 명시적 신호 기반 반응성으로 이동했다.
+- **Preact Signals & Qwik**: Preact는 `@preact/signals` 로 가상 DOM 트리 리렌더를 우회하는 텍스트 노드 바인딩을 제공하고, Qwik은 `useSignal` 구독 관계를 HTML에 직렬화해 초기 하이드레이션 없이 즉시 상호작용하는 resumability를 구현한다.
+
+| 생태계 | 쓰기 가능한 상태 | 파생 값 (지연 계산) | 부수 효과 | 2026년 12월 기준 특징 |
+| :--- | :--- | :--- | :--- | :--- |
+| SolidJS | `createSignal` | `createMemo` | `createEffect` | Solid 2.0 정식 출시, 비동기 그래프 통합 |
+| Vue | `ref` | `computed` | `watchEffect` | Vue 3.6 RC (`alien-signals` 코어, Vapor 모드) |
+| Angular | `signal` | `computed` | `effect` | v20.2 zoneless 안정화, v21 신규 앱 기본값 |
+| Svelte 5 | `$state` | `$derived` | `$effect` | 컴파일러 기반 Runes, 모듈 경계 없는 반응성 |
+| Preact Signals | `signal` / `useSignal` | `computed` | `effect` | VDOM 우회 텍스트 바인딩, React 어댑터 제공 |
+| Qwik | `useSignal` | `useComputed$` | `useTask$` | 구독 그래프 직렬화 기반 resumability |
+| TC39 제안 | `Signal.State` | `Signal.Computed` | `Signal.subtle.Watcher` | Stage 1 (프레임워크 간 상호운용 표준 탐색) |
+
+반면 **React** 는 의도적으로 다른 길을 택했다. 컴포넌트 함수를 상태의 순수 투영으로 재실행하는 기존 멘탈 모델을 유지한 채, 2025년 10월 정식 출시된 **React Compiler 1.0** 으로 빌드 타임 자동 메모이제이션을 수행해 개발자의 수동 `useMemo` · `useCallback` · `React.memo` 부담을 덜어내는 전략이다.
+
+이 글에서는 외부 의존성 없는 push-pull 반응성 코어(`reactiveCore.ts`)와 비교용 즉시 push 엔진(`naiveCore.ts`), 그리고 재귀 하강 수식 파서(`formula.ts`)를 직접 구현한 네 가지 인터랙티브 랩으로 Signals의 내부 알고리즘을 끝까지 해부한다.
+
+---
+
+## Push-Pull 의존성 그래프와 3색 마킹
+
+### 반응성 그래프의 수학적 모델
+
+Signals 엔진의 핵심은 런타임에 동적으로 구성되는 유향 비순환 그래프(DAG) $G = (V, E)$ 다. 정점 집합 $V$ 는 세 종류로 나뉜다.
+
+$$
+V = S \cup C \cup F, \qquad S \cap C = C \cap F = F \cap S = \varnothing
+$$
+
+- **Source ($S$)**: 외부 입력으로 값을 직접 쓰는 `signal` 노드다. 들어오는 간선이 없다.
+- **Computed ($C$)**: 다른 노드를 읽어 순수하게 값을 파생하고 결과를 캐시하는 노드다.
+- **Effect ($F$)**: DOM 갱신이나 로깅 같은 부수 효과를 실행하는 싱크(sink) 노드다. 나가는 간선이 없다.
+
+간선 $(u, v) \in E$ 는 노드 $v$ 가 마지막으로 평가될 때 노드 $u$ 의 `.get()` 을 호출했음을 뜻한다. 단순한 이벤트 이미터(Pub/Sub)로 이를 구현하면 값이 바뀔 때마다 모든 하위 노드가 즉시 재계산되어 불필요한 연산과 중간 상태 노출이 발생한다. 현대 Signals 구현들이 채택하는 해법은 **Push-Pull 하이브리드** 와 **3색 상태 전이(CLEAN / CHECK / DIRTY)** 다.
+
+각 파생 노드 $v \in C \cup F$ 는 상태 $c(v) \in \{\text{CLEAN}, \text{CHECK}, \text{DIRTY}\}$ 를 가진다.
+
+1. **Push 단계 (표시만 수행)**: 소스 $s \in S$ 에 새 값이 쓰이면(`Object.is(prev, next) === false`), 직접 구독자 $v$ 는 $\text{DIRTY}$ 로, 그 아래의 모든 전이적 구독자는 $\text{CHECK}$ 로 표시한다. 이 단계에서는 사용자 함수가 단 한 줄도 실행되지 않는다.
+2. **Pull 단계 (지연 검증과 재계산)**: Effect가 플러시되거나 누군가 Computed의 `.get()` 을 호출하면 비로소 그래프를 거슬러 올라가며 상태를 검증한다.
+   - 노드가 $\text{CHECK}$ 이면 자신이 의존하는 소스들을 순서대로 `refresh` 한다.
+   - 앞선 소스 중 하나라도 재계산 결과가 이전 값과 달라졌다면, 그 소스가 구독자를 $\text{CHECK} \to \text{DIRTY}$ 로 승격(escalate)시킨다.
+   - 모든 소스가 이전과 같은 값으로 귀결되었다면(동등성 컷오프, Equality Cutoff), 현재 노드는 재계산 없이 $\text{CHECK} \to \text{CLEAN}$ 으로 돌아간다.
+   - 반대로 $\text{DIRTY}$ 인 노드만 실제 사용자 함수를 실행하고, 실행 중 새로 읽은 소스 집합과 이전 소스 집합을 비교해 간선을 동적으로 갱신한다.
+
+```mermaid
+stateDiagram-v2
+  [*] --> CLEAN: "Initial evaluation"
+  CLEAN --> DIRTY: "Direct source changed (push)"
+  CLEAN --> CHECK: "Indirect ancestor changed (push)"
+  CHECK --> DIRTY: "Upstream recomputed with new value (escalate)"
+  CHECK --> CLEAN: "All upstream values unchanged (skip-equal)"
+  DIRTY --> CLEAN: "Recompute & reconcile deps (pull)"
+```
+
+### 실시간 그래프 전파 랩
+
+아래 랩에서는 세 가지 프리셋으로 push-pull 엔진의 trace 이벤트를 한 단계씩 재생해 볼 수 있다.
+
+- **다이아몬드**: `a +1` 을 누르면 push 단계에서 `sum`, `double`, `isEven` 이 `DIRTY`, `total`, `unread`, `render` 가 `CHECK` 로 칠해진 뒤, pull 단계에서 `render` 가 필요한 경로만 다시 계산한다. 아무 Effect도 읽지 않는 `unread` 노드는 `CHECK` 상태로 남아 있다가 직접 클릭해 읽을 때 비로소 지연 평가된다.
+- **동등성 컷오프**: `a +2` 를 누르면 `parity` (`a % 2`) 가 재계산되지만 결과가 이전과 같아 `label` 과 `render` 로의 전파가 즉시 멈춘다.
+- **동적 의존성**: `show 토글` 을 누르면 `picked` 가 `a` 와의 간선을 끊고 `b` 에 새로 연결된다. 이후 `a +1` 을 눌러도 아무 노드도 표시되지 않는다.
+
+<GraphPropagationLab locale="ko" client:visible />
+
+### 핵심 구현과 함정
+
+`reactiveCore.ts` 에서 push 표시(`mark`), 승격(`escalate`), pull 검증(`refresh`)을 담당하는 핵심 코드는 다음과 같다.
+
+```ts title="reactiveCore.ts"
+function mark(node: DerivedNode, level: State, cause: number): void {
+  if (node.state >= level)
+    return;
+  const previous = node.state;
+  node.state = level;
+  if (node.kind === 'effect')
+    enqueue(node as EffectNode);
+  if (previous === CLEAN) {
+    for (const observer of [...node.observers])
+      mark(observer, CHECK, node.id);
+  }
+}
+
+function escalate(node: DerivedNode, cause: number): void {
+  if (node.state !== CHECK)
+    return;
+  node.state = DIRTY;
+}
+
+function refresh(node: BaseNode): void {
+  if (node.kind === 'source')
+    return;
+  const derived = node as DerivedNode;
+  if (derived.updating)
+    throw new CycleError(derived.name);
+  if (derived.state === CLEAN)
+    return;
+  if (derived.state === CHECK) {
+    derived.updating = true;
+    try {
+      for (const source of derived.sources) {
+        refresh(source);
+        if ((derived.state as State) === DIRTY)
+          break;
+      }
+    }
+    finally {
+      derived.updating = false;
+    }
+  }
+  const stateNow = derived.state as State;
+  if (stateNow === DIRTY) {
+    if (derived.kind === 'computed')
+      (derived as ComputedNode<never>).recompute();
+    else
+      (derived as EffectNode).run();
+  }
+  else if (stateNow === CHECK) {
+    derived.state = CLEAN;
+  }
+}
+```
+
+- **동적 의존성 정리 누락**: 분기문(`show.get() ? a.get() : b.get()`)에서 더 이상 읽지 않는 소스를 `observers` 에서 제거하지 않으면, 죽은 분기의 값이 바뀔 때마다 불필요한 재계산과 메모리 누수가 쌓인다. 매 실행 뒤 이전 소스 목록과 새 소스 목록을 대조해 `unlink` 해야 한다.
+- **Computed 내부 쓰기 금지**: `computed` 콜백 안에서 다른 `signal.set()` 을 호출하면 pull 도중 그래프 위상이 변형되어 예측할 수 없는 재진입이 일어난다. 현재 실행 중인 노드가 `computed` 일 때 쓰기를 즉시 예외로 차단하는 편이 안전하다.
+- **Effect 해제 누락**: 구독을 유지하는 `effect` 는 컴포넌트나 뷰가 사라질 때 `dispose()` 로 모든 소스에서 자신을 분리해야 한다. 중첩 Effect를 허용한다면 부모가 재실행되거나 해제될 때 자식 Effect도 함께 정리해야 한다.
+
+---
+
+## 다이아몬드 문제와 Glitch-Free 보장
+
+### 즉시 Push 엔진에서 Glitch가 생기는 구조
+
+반응성 시스템에서 **Glitch** 란 상태 전이 도중 일시적으로 모순된 중간 조합이 파생 노드나 Effect에 관측되는 현상을 뜻한다. 가장 전형적인 구조가 두 경로가 한 싱크로 합쳐지는 **다이아몬드(Diamond) 그래프** 다.
+
+예를 들어 `firstName` 과 `lastName` 에서 `fullName` 과 `initials` 를 계산하고, 하나의 `effect` 가 둘을 함께 읽는다고 하자. 초기 상태가 `Grace Hopper` · `GH` 일 때 `firstName` 을 `Ada` 로, `lastName` 을 `Lovelace` 로 바꾸는 상황을 살펴보자.
+
+즉시 push 엔진(`naiveCore.ts`)은 `firstName.set('Ada')` 가 호출되는 즉시 첫 번째 구독자인 `fullName` 을 `Ada Hopper` 로 갱신하고 곧바로 그 하위 `effect` 를 실행한다. 이 시점에 `initials` 는 아직 `GH` 다. Effect는 `Ada Hopper · GH` 라는 존재해서는 안 될 모순 상태를 관측한다. 뒤이어 `initials` 가 `AH` 로 바뀌며 `effect` 가 한 번 더 실행되고, `lastName.set('Lovelace')` 에서도 같은 현상이 반복된다.
+
+반면 push-pull 엔진은 상태 전이 $\sigma_t \to \sigma_{t+1}$ 에 대해 불변식을 지킨다.
+
+$$
+\forall e \in F,\quad \text{effect } e \text{ reads only } \sigma_{t+1} \text{ and runs at most once per flushed batch}
+$$
+
+```mermaid
+flowchart LR
+  subgraph Eager["Naive Eager Push"]
+    direction TB
+    E1["firstName = Ada"] --> E2["fullName = Ada Hopper"]
+    E2 --> E3["effect runs: Ada Hopper / GH (Glitch)"]
+    E1 --> E4["initials = AH"]
+    E4 --> E5["effect runs: Ada Hopper / AH"]
+  end
+  subgraph PushPull["Push-Pull + Batch"]
+    direction TB
+    P1["batch: firstName = Ada, lastName = Lovelace"] --> P2["push: mark DIRTY / CHECK"]
+    P2 --> P3["flush: pull fullName & initials once"]
+    P3 --> P4["effect runs once: Ada Lovelace / AL"]
+  end
+```
+
+### 실시간 Glitch 비교 랩
+
+아래 랩은 동일한 다이아몬드 그래프를 `naiveCore` 와 `reactiveCore` 에 나란히 올리고 같은 업데이트를 실행한다. **firstName만**, **batch로 둘 다**, **batch 없이 둘 다** 세 시나리오를 번갈아 눌러 실행 횟수와 빨간 `GLITCH` 표시가 언제 나타나는지 비교해 보자.
+
+<GlitchLab locale="ko" client:visible />
+
+### 핵심 구현과 함정
+
+`batch` 는 중첩 깊이를 세는 카운터로 동작하며, 가장 바깥쪽 `batch` 가 끝날 때 단 한 번 `flush()` 를 실행한다. 이 덕분에 여러 신호를 묶어 갱신해도 Effect는 최종 스냅샷만 본다.
+
+```ts title="batchAndFlush.ts"
+function flush(): void {
+  if (flushing)
+    return;
+  flushing = true;
+  const errors: Error[] = [];
+  let runs = 0;
+  try {
+    for (let index = 0; index < queue.length; index++) {
+      const effect = queue[index];
+      effect.queued = false;
+      if (effect.disposed || effect.state === CLEAN)
+        continue;
+      runs += 1;
+      if (runs > MAX_EFFECT_RUNS_PER_FLUSH) {
+        errors.push(new Error('Effect loop: too many effect runs in one flush'));
+        break;
+      }
+      refresh(effect);
+      if (effect.pendingError) {
+        errors.push(effect.pendingError);
+        effect.pendingError = undefined;
+      }
+    }
+  }
+  finally {
+    for (const effect of queue)
+      effect.queued = false;
+    queue.length = 0;
+    flushing = false;
+  }
+  if (errors.length > 0)
+    throw errors[0];
+}
+
+function batch<T>(fn: () => T): T {
+  batchDepth += 1;
+  try {
+    return fn();
+  }
+  finally {
+    batchDepth -= 1;
+    if (batchDepth === 0)
+      flush();
+  }
+}
+```
+
+- **batch 없는 연속 쓰기**: 랩에서 **batch 없이 둘 다** 를 선택하면 push-pull 엔진에서도 Effect가 두 번 실행된다. 첫 번째 `set` 이 자체적으로 flush를 끝내고 나서 두 번째 `set` 이 새 트랜잭션을 열기 때문이다. 다행히 각 실행 시점의 그래프 내부 일관성(`Ada Hopper · AH` → `Ada Lovelace · AL`)은 깨지지 않지만, 두 쓰기가 논리적으로 하나의 트랜잭션이라면 `batch` 로 묶어야 한다.
+- **Effect 피드백 루프**: Effect가 자신이 구독하는 신호를 조건 없이 다시 쓰면 `flush` 큐에 계속 재진입한다. 실무 엔진은 반드시 단일 flush당 실행 상한(`MAX_EFFECT_RUNS_PER_FLUSH`)을 두어 탭 프리징을 막고, 구독 없이 값만 읽어야 할 때는 `untrack` 또는 `.peek()` 을 사용해야 한다.
+
+---
+
+## 세밀한 갱신과 컴포넌트 트리 리렌더의 차이
+
+### 갱신 복잡도 모델
+
+Signals가 UI 프레임워크에서 주목받는 가장 큰 이유는 변경 범위가 화면 크기가 아니라 **실제로 바뀐 데이터 크기** 에 비례한다는 점이다. 전체 셀 개수가 $N$ 인 실시간 시세 보드에서 초당 $f$ 회, 매 틱마다 무작위 $k$ 개 셀의 값이 바뀐다고 가정하자.
+
+$$
+\text{Parent state: } O(N) \text{ renders/tick}, \qquad
+\text{React.memo: } O(N) \text{ prop checks} + O(k) \text{ renders/tick}, \qquad
+\text{Signals: } O(k) \text{ writes/tick}
+$$
+
+- **React 상위 state**: 보드 배열이 바뀔 때마다 부모와 $N$ 개의 셀 컴포넌트가 모두 다시 실행된다. 실제 DOM 텍스트 변경은 $k$ 개지만, 가상 DOM 생성과 비교 작업이 매 틱 $N$ 개 셀에 대해 일어난다.
+- **React `memo` 셀 단위**: 셀 컴포넌트를 `memo` 로 감싸면 값이 바뀐 $k$ 개 셀만 리렌더된다. 다만 부모 컴포넌트는 여전히 $N$ 개 원소를 순회해 엘리먼트 트리를 만들고 각 셀의 props 동등성을 검사한다.
+- **Signals 세밀 갱신**: 컴포넌트 트리는 최초 1회만 DOM을 만든다. 이후 매 틱 `batch` 안에서 $k$ 개 셀의 신호만 갱신하면 각 셀에 연결된 Effect가 자신의 `Text` 노드(`text.nodeValue`)를 직접 덮어쓴다. 비용은 $N$ 과 무관하게 $O(k)$ 다.
+
+이 차이는 기기 CPU 성능, 브라우저 엔진, 셀 내부 복잡도, 빌드 모드에 따라 체감 폭이 크게 달라진다. 따라서 고정된 배수 수치를 주장하는 대신, 아래 랩에서 현재 사용 중인 기기의 실시간 측정값을 직접 관찰하는 편이 정확하다.
+
+### 실시간 렌더 히트맵 랩
+
+데스크톱에서는 24×24(576셀), 좁은 모바일 화면에서는 12×12(144셀) 보드가 실시간으로 갱신된다. 얇은 회색 테두리는 컴포넌트 리렌더(DOM 변경 없음), 초록색 플래시는 실제 DOM 텍스트 쓰기를 뜻한다. **React state**, **React memo**, **Signals** 세 모드를 전환하며 갱신 주기와 틱당 셀 수를 조절해 셀 렌더/s, DOM write/s, 갱신 ms, 프레임 ms가 어떻게 달라지는지 확인해 보자. 화면 밖으로 스크롤되거나 `prefers-reduced-motion` 이 켜져 있으면 루프는 자동으로 일시정지된다.
+
+<RenderHeatmapLab locale="ko" client:visible />
+
+### 핵심 구현과 함정
+
+`SignalsBoard` 는 React로 초기 그리드 DOM을 한 번만 그린 뒤, 마운트 시점에 셀마다 독립된 `signal` 과 `effect` 를 연결한다. 틱마다 `core.batch` 로 바뀐 셀의 신호만 갱신한다.
+
+```tsx title="HeatmapBoards.tsx"
+export function SignalsBoard({ size, initial, counters, ref }: BoardProps) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const applyRef = useRef<BoardHandle['apply']>(() => {});
+
+  useImperativeHandle(ref, () => ({ apply: (updates) => applyRef.current(updates) }), []);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid)
+      return;
+    const core = createReactiveCore();
+    const cells = Array.from(grid.children) as HTMLElement[];
+    const signals = initial.map((value) => core.signal(value));
+    const handles = cells.map((cell, index) => {
+      let first = true;
+      return core.effect(() => {
+        const value = signals[index].get();
+        const text = cell.firstChild;
+        if (text)
+          text.nodeValue = String(value);
+        if (first) {
+          first = false;
+          return;
+        }
+        counters.renders += 1;
+        counters.writes += 1;
+        flash(cell, 'write');
+      });
+    });
+    applyRef.current = (updates) => {
+      core.batch(() => {
+        for (const update of updates)
+          signals[update.index].set(update.value);
+      });
+    };
+    return () => {
+      applyRef.current = () => {};
+      for (const handle of handles)
+        handle.dispose();
+    };
+  }, [initial, counters]);
+
+  return (
+    <div ref={gridRef} className="hm-grid" style={gridStyle(size)} data-testid="heatmap-board" data-mode="signals">
+      {initial.map((value, index) => <div key={index} className="hm-cell">{value}</div>)}
+    </div>
+  );
+}
+```
+
+- **React 내부에서 신호를 연결할 때의 경계**: `useSyncExternalStore` 로 신호를 React 컴포넌트 상태에 브리지할 수는 있지만, 상위 컴포넌트에서 큰 신호 하나를 구독하면 결국 트리 전체가 다시 렌더된다. 신호의 세밀함을 살리려면 구독 단위를 말단 컴포넌트까지 낮추거나, Solid·Vue Vapor·Svelte 5처럼 컴파일러가 바인딩 지점을 직접 생성하는 구조를 써야 한다.
+- **명령형 DOM 쓰기와 가상 DOM 충돌**: React가 관리하는 텍스트 노드를 `nodeValue` 로 직접 바꾼 뒤 부모가 다시 리렌더되면 React의 가상 DOM 스냅샷과 실제 DOM이 어긋날 수 있다. `SignalsBoard` 처럼 React 리렌더가 일어나지 않는 정적 셸 내부에서만 명령형 쓰기를 격리해야 안전하다.
+- **애니메이션 재시작 시 강제 리플로우 회피**: 매 틱마다 `offsetWidth` 를 읽어 CSS 애니메이션을 재시작하면 브라우저가 틱당 수십 번씩 레이아웃을 강제 계산한다. `data-hm-w="a"` 와 `"b"` 두 키프레임 이름을 번갈아 토글하면 리플로우 없이 플래시를 반복할 수 있다.
+
+---
+
+## 스프레드시트로 보는 동적 의존성·순환 감지·오류 전파
+
+### 셀 하나가 곧 Computed 노드인 계산 그래프
+
+스프레드시트는 Signals의 원형에 가장 가까운 응용이다. 각 셀은 원본 문자열을 담는 `raw` 신호 하나와 세 개의 지연 `computed` 노드(`ast`, `value`, `view`)로 이루어진 작은 파이프라인이다.
+
+```mermaid
+flowchart LR
+  R["raw: signal<br/>'=A5*(1+C1/100)'"] --> A["ast: computed<br/>Recursive-descent AST"]
+  A --> V["value: computed<br/>Evaluate + track refs"]
+  V --> W["view: computed<br/>Format text / #CYCLE / #ERR"]
+  O["Other cells' value"] -. "dynamic .get()" .-> V
+```
+
+수식 문자열은 `eval` 이나 `new Function` 을 전혀 쓰지 않고 직접 작성한 재귀 하강 파서(`formula.ts`)로 AST를 만든다.
+
+$$
+\begin{aligned}
+\text{expr} &:= \text{term}\;((\text{'+'} \mid \text{'-'})\;\text{term})^* \\
+\text{term} &:= \text{unary}\;((\text{'*'} \mid \text{'/'})\;\text{unary})^* \\
+\text{unary} &:= (\text{'-'} \mid \text{'+'})\;\text{unary} \mid \text{primary} \\
+\text{primary} &:= \text{NUMBER} \mid \text{CELL} \mid \text{FUNC}\;\text{'('}\;\text{arg}\;(\text{','}\;\text{arg})^*\;\text{')'} \mid \text{'('}\;\text{expr}\;\text{')'}
+\end{aligned}
+$$
+
+이 구조가 빛나는 지점은 **동적 의존성**, **동등성 컷오프**, **순환 감지와 복구** 가 엔진 기본 동작만으로 자연스럽게 해결된다는 점이다.
+
+- 셀 `A2` 의 값을 `80` 에서 `81` 로 바꾸면 `A5(SUM)` 와 `A6(AVG)` 는 재계산되지만, `A7(MAX)` 와 `A8(MIN)` 은 여전히 `120` 과 `30` 이므로 `C3(=A7-A8)` 와 `C4(=C3*2)` 는 단 한 번도 재계산되지 않는다.
+- `E1` 에 `=F2` 를 입력하면 `E1 -> E2 -> F2 -> E1` 순환이 생긴다. `refresh` 가 이미 평가 중(`updating === true`)인 노드에 재진입하는 순간 `CycleError` 를 던지고, 모든 관련 셀이 `#CYCLE` 로 표시된다. 이후 `E1` 을 다시 숫자로 고치면 연결된 셀 전체가 즉시 정상 값으로 복구된다.
+
+### 실시간 미니 스프레드시트 랩
+
+셀을 클릭하거나 마우스를 올리면 입력(초록)과 출력(파랑) 의존 화살표가 그려지고 상단 수식 입력줄에서 원본 수식을 확인·편집할 수 있다. 값을 바꿨을 때 왼쪽 상단 작은 숫자 배지(재계산 횟수)가 정확히 어떤 셀에서만 증가하는지 관찰해 보자. 하단 버튼으로 **순환 만들기** (`#CYCLE`)와 **0으로 나누기** (`#ERR`) 전파도 바로 실험할 수 있다.
+
+<SpreadsheetLab locale="ko" client:visible />
+
+### 핵심 구현과 함정
+
+`sheetModel.ts` 에서 48개 셀을 하나의 반응성 그래프로 조립하는 핵심 부분이다.
+
+```ts title="sheetModel.ts"
+for (const key of allCellKeys()) {
+  const raw = core.signal(initial[key] ?? '', { name: `raw:${key}` });
+  const parsed = core.computed(() => parseRaw(raw.get()), { name: `ast:${key}` });
+  const value = core.computed((): CellScalar => {
+    const node = parsed.get();
+    switch (node.kind) {
+      case 'blank':
+        return null;
+      case 'number':
+      case 'text':
+        return node.value;
+      case 'syntax-error':
+        throw new CellError('syntax error');
+      case 'formula':
+        return evaluate(node.ast, (ref) => {
+          const target = values.get(cellKey(ref));
+          if (!target)
+            throw new CellError('reference out of range');
+          return target.get();
+        });
+    }
+  }, { name: `v:${key}` });
+  const view = core.computed((): CellView => {
+    try {
+      const result = value.get();
+      if (result === null)
+        return { kind: 'blank', text: '' };
+      if (typeof result === 'number')
+        return { kind: 'number', text: formatNumber(result) };
+      return { kind: 'text', text: result };
+    }
+    catch (error) {
+      return { kind: 'error', text: error instanceof CycleError ? '#CYCLE' : '#ERR' };
+    }
+  }, { name: `view:${key}`, equals: sameView });
+  values.set(key, value);
+  parsedNodes.set(key, parsed);
+  cells.set(key, { key, raw, view });
+}
+```
+
+- **오류 재던지기 전 의존성 수집 순서**: `ComputedNode.get()` 에서 캐시된 오류를 다시 던지기 전에 반드시 `collect(this)` 를 먼저 호출해야 한다. 오류 때문에 `collect` 를 건너뛰면, 오류 셀을 읽던 하위 셀의 간선이 끊어져 원인이 수정된 뒤에도 영원히 `#ERR` 나 `#CYCLE` 에 갇힌다.
+- **파서 보안과 재귀 깊이 제한**: 사용자 입력 수식을 `eval` 로 실행하면 XSS에 직결된다. 직접 파서를 작성할 때도 `((((...))))` 같은 악의적 중첩 입력으로 콜 스택이 터지지 않도록 `MAX_DEPTH` 상한을 두어야 한다.
+- **동일 값 뷰 컷오프**: `view` 노드에 `sameView` 비교 함수를 넣어 두면 내부 계산값이 바뀌더라도 화면 문자열이 그대로일 때 React 셀 컴포넌트의 불필요한 리렌더를 차단할 수 있다.
+
+---
+
+## React Compiler와 Signals 비교, 선택 기준, TC39 전망
+
+### 멘탈 모델 비교표
+
+React Compiler 1.0(2025년 10월 정식 출시)과 Signals는 같은 성능 문제—불필요한 재계산과 리렌더 제거—를 정반대 방향에서 푼다.
+
+| 비교 항목 | Signals (Fine-Grained Graph) | React Compiler (Auto-Memoization) |
+| :--- | :--- | :--- |
+| 핵심 멘탈 모델 | 상태 변경이 의존성 그래프를 따라 전파됨 | 상태가 바뀌면 컴포넌트 함수가 다시 실행됨 |
+| 기본 갱신 단위 | 개별 신호·파생 노드·텍스트/속성 바인딩 | 컴포넌트 서브트리 (컴파일러가 자동 메모이제이션) |
+| 의존성 추적 시점 | 런타임 동적 수집 (`.get()` / 프록시 / Runes) | 빌드 타임 정적 분석 (AST·제어 흐름 기반) |
+| 상태 작성 규칙 | 명시적 신호 API (`signal`, `$state`, `ref`) 사용 | 일반 JS 값과 `useState` 유지, Rules of React 준수 필수 |
+| 컴포넌트 실행 횟수 | 마운트 시 1회 (Solid, Vue Vapor 등) | 관련 상태가 변할 때마다 재실행 (하위는 캐시 히트 시 건너뜀) |
+| 동시성·트랜지션 | 프레임워크별 비동기 그래프 통합 진행 (예: Solid 2.0) | Fiber 아키텍처 기반 인터럽트·Transition·Suspense와 일체화 |
+| 디버깅 포인트 | 의도치 않은 구독 누락(구조 분해 시 반응성 손실 등) | Rules of React 위반으로 인한 컴파일러 bail-out 확인 |
+| 주된 이점 | $O(k)$ 세밀 갱신, VDOM 오버헤드 최소화 | 기존 React 코드베이스·생태계를 그대로 유지하며 자동 최적화 |
+
+### 언제 무엇을 고를 것인가
+
+두 모델은 우열 관계라기보다 작업 특성과 팀 제약에 따른 선택지다.
+
+- **Signals 기반 스택(Solid, Vue 3.6 Vapor, Svelte 5, Angular Zoneless 등)이 유리한 경우**:
+  - 초당 수십 회 이상 부분 갱신이 쏟아지는 실시간 대시보드, 시세 보드, 캔버스 인스펙터, 스프레드시트, 협업 에디터처럼 $N$ 이 크고 $k$ 가 작은 UI.
+  - 컴포넌트 바깥의 도메인 모델이나 상태 저장소 자체를 반응성 그래프로 표현해 프레임워크와 느슨하게 분리하고 싶은 경우.
+  - 가상 DOM 메모리 점유와 초기 실행 비용을 최소화해야 하는 저사양 모바일·임베디드 웹뷰 환경.
+- **React + React Compiler 1.0 이 유리한 경우**:
+  - 이미 대규모 React 코드베이스와 서드파티 생태계(디자인 시스템, 폼, 라우터, React Native)를 운영 중이며 팀 전체의 멘탈 모델을 바꾸기 어려운 경우.
+  - 화면 대부분이 폼·목록·상세 페이지 중심이고, 수동 `useMemo` · `useCallback` 보일러플레이트를 줄이면서 `eslint-plugin-react-hooks` 의 컴파일러 진단으로 불변성 규칙을 강제하고 싶은 경우.
+  - React의 Server Components, Suspense, Concurrent Transition 파이프라인을 중심으로 아키텍처를 설계한 경우.
+
+### TC39 Signals 표준화 전망
+
+2026년 12월 기준 **TC39 Signals 제안(`tc39/proposal-signals`)은 Stage 1** 에 머물러 있다. 2024년 4월 Stage 1에 진입한 이후 Angular, Vue, Solid, Preact, Ember, Qwik, MobX 등 주요 프레임워크 제작자들이 함께 참여해 `signal-polyfill` 기반 프로토타이핑과 의미론 정렬을 이어가고 있다.
+
+이 제안이 겨냥하는 위치는 중요하다. 애플리케이션 개발자가 직접 쓰는 고수준 UI API를 표준화하려는 것이 아니라, **프레임워크와 라이브러리가 공유하는 저수준 상호운용 레이어** (`Signal.State`, `Signal.Computed`, `Signal.subtle.Watcher`)를 언어 차원에 두려는 시도다.
+
+- **표준화 시 기대되는 변화**: 서로 다른 프레임워크나 순수 상태 라이브러리가 같은 반응성 그래프 위에서 글리치 없이 연결될 수 있고, 브라우저 DevTools가 신호 의존성 그래프를 일관된 방식으로 검사할 수 있으며, JS 엔진이 신호 노드의 메모리 배치와 GC를 네이티브 수준으로 최적화할 여지가 열린다.
+- **Stage 2 진입까지 풀어야 할 과제**: 구독자가 사라진 `Computed` 노드의 메모리 회수(WeakRef/GC 의미론), `Watcher` 스케줄링 타이밍과 프레임워크 배치 큐의 결합 방식, 오류 캐싱 규칙, 그리고 Solid 2.0이 탐색 중인 비동기 그래프와 표준 프리미티브의 경계 설정 등 세부 의미론 합의가 남아 있다.
+
+결국 당장 실무에서 어떤 프레임워크를 쓰든, push-pull 3색 마킹·동등성 컷오프·동적 의존성 재수집·배치 플러시라는 네 가지 메커니즘을 이해해 두면 Signals 생태계 전반과 React Compiler가 풀려는 문제의 본질을 같은 눈높이에서 바라볼 수 있다.
+
+---
+
+## 참고 자료
+
+- [TC39 Proposal: JavaScript Signals](https://github.com/tc39/proposal-signals)
+- [React Compiler v1.0 Official Release (React Blog)](https://react.dev/blog/2025/10/07/react-compiler-1)
+- [Vue.js Reactivity in Depth](https://vuejs.org/guide/extras/reactivity-in-depth.html)
+- [Vue Core Repository (Vue 3.6 & Vapor Mode)](https://github.com/vuejs/core)
+- [SolidJS Official Documentation & Repository](https://github.com/solidjs/solid)
+- [Angular Signals Guide](https://angular.dev/guide/signals)
+- [Angular Zoneless Change Detection Guide](https://angular.dev/guide/zoneless)
+- [Svelte 5 Runes Documentation](https://svelte.dev/docs/svelte/what-are-runes)
+- [Preact Signals Guide](https://preactjs.com/guide/v10/signals/)
+- [Qwik State & Signals Documentation](https://qwik.dev/docs/components/state/)

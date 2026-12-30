@@ -1,0 +1,505 @@
+---
+title: Signals Reactivity Lab
+category: Web
+thumbnail: /images/blog/signals-reactivity-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['signals', 'reactivity', 'react', 'solid', 'vue', 'frontend-trend', 'ai']
+description: Dissecting the Signals reactivity model that frontend frameworks converged on through a push-pull engine and four interactive labs.
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import {
+  GlitchLab,
+  GraphPropagationLab,
+  RenderHeatmapLab,
+  SpreadsheetLab,
+} from '@/components/Blog/SignalsPost';
+
+<TableOfContents>
+- Overview: Why Frameworks Converged on Signals
+- Push-Pull Dependency Graphs and Three-Color Marking
+  - Mathematical Model of the Reactive Graph
+  - Live Graph Propagation Lab
+  - Core Implementation and Pitfalls
+- The Diamond Problem and Glitch-Free Guarantees
+  - Why Eager Push Engines Produce Glitches
+  - Live Glitch Comparison Lab
+  - Core Implementation and Pitfalls
+- Fine-Grained Updates vs. Component-Tree Re-Rendering
+  - Update Complexity Model
+  - Live Render Heatmap Lab
+  - Core Implementation and Pitfalls
+- Spreadsheets: Dynamic Dependencies, Cycle Detection, and Error Propagation
+  - Each Cell as a Computed Node in a Calculation Graph
+  - Live Mini Spreadsheet Lab
+  - Core Implementation and Pitfalls
+- React Compiler vs. Signals, Selection Criteria, and TC39 Outlook
+  - Mental Model Comparison Table
+  - When to Choose Which
+  - TC39 Signals Standardization Outlook
+- References
+</TableOfContents>
+
+> This post and its interactive demos were written and built with AI.
+
+## Overview: Why Frameworks Converged on Signals
+
+Looking across the frontend framework landscape as of December 2026, ecosystems with very different syntax and design philosophies have converged on one shared reactive primitive: fine-grained reactivity built on **Signals**.
+
+- **SolidJS**: Popularized executing component functions only once while a signal graph updates DOM nodes directly. Solid 2.0, released as stable in November 2026, brings asynchronous state and optimistic updates directly into the reactive graph.
+- **Vue**: Already relied on signal-like dependency tracking through `ref` and `computed`. Vue 3.6, in release candidate (RC) as of December 2026, refactors its reactivity core onto an `alien-signals`-based push-pull algorithm and introduces **Vapor Mode**, an opt-in compilation path that bypasses the Virtual DOM.
+- **Angular**: Made `signal`, `computed`, `effect`, and `linkedSignal` core primitives. Zoneless change detection without Zone.js reached stability in Angular v20.2 and became the default configuration for new applications starting with Angular v21.
+- **Svelte 5**: Stabilized in late 2024, Runes (`$state`, `$derived`, `$effect`) moved Svelte away from implicit component-scoped reactivity to explicit signal-backed reactivity that works seamlessly across `.svelte.ts` modules.
+- **Preact Signals & Qwik**: Preact provides `@preact/signals` for direct text-node bindings that bypass Virtual DOM tree re-renders, while Qwik serializes `useSignal` subscription graphs into HTML for resumability without upfront hydration.
+
+| Ecosystem | Writable State | Derived Value (Lazy) | Side Effect | Status as of December 2026 |
+| :--- | :--- | :--- | :--- | :--- |
+| SolidJS | `createSignal` | `createMemo` | `createEffect` | Solid 2.0 stable, native async graph |
+| Vue | `ref` | `computed` | `watchEffect` | Vue 3.6 RC (`alien-signals` core, Vapor Mode) |
+| Angular | `signal` | `computed` | `effect` | v20.2 zoneless stable, v21 default for new apps |
+| Svelte 5 | `$state` | `$derived` | `$effect` | Compiler-backed Runes, module-wide reactivity |
+| Preact Signals | `signal` / `useSignal` | `computed` | `effect` | Direct text bindings bypassing VDOM, React adapter |
+| Qwik | `useSignal` | `useComputed$` | `useTask$` | Resumability via serialized subscription graphs |
+| TC39 Proposal | `Signal.State` | `Signal.Computed` | `Signal.subtle.Watcher` | Stage 1 (exploring a shared interop layer) |
+
+**React** intentionally took a different path. Keeping its mental model where component functions re-execute as pure projections of state, the React team shipped **React Compiler 1.0** in October 2025 to perform build-time automatic memoization, removing the routine need for manual `useMemo`, `useCallback`, and `React.memo`.
+
+In this post, we dissect how Signals work under the hood using a dependency-free push-pull reactive engine (`reactiveCore.ts`), an eager push engine for contrast (`naiveCore.ts`), a recursive-descent formula parser (`formula.ts`), and four live interactive labs.
+
+---
+
+## Push-Pull Dependency Graphs and Three-Color Marking
+
+### Mathematical Model of the Reactive Graph
+
+At the core of a Signals runtime is a dynamically constructed directed acyclic graph (DAG) $G = (V, E)$. Its vertex set $V$ partitions into three disjoint kinds of nodes.
+
+$$
+V = S \cup C \cup F, \qquad S \cap C = C \cap F = F \cap S = \varnothing
+$$
+
+- **Source ($S$)**: Writable `signal` nodes that accept external writes and have no incoming edges.
+- **Computed ($C$)**: Derived nodes that read other nodes purely and cache their latest result.
+- **Effect ($F$)**: Sink nodes that execute side effects such as DOM writes or logging, with no outgoing edges.
+
+An edge $(u, v) \in E$ means node $v$ called `u.get()` during its most recent evaluation. Implementing this graph with naive event emitters (eager Pub/Sub) re-evaluates every downstream subscriber on every write, wasting work and exposing half-updated state. Modern signal engines solve this with a **Push-Pull hybrid** and **three-color marking (CLEAN / CHECK / DIRTY)**.
+
+Each derived node $v \in C \cup F$ holds a state $c(v) \in \{\text{CLEAN}, \text{CHECK}, \text{DIRTY}\}$.
+
+1. **Push phase (marking only)**: When a source $s \in S$ receives a new value (`Object.is(prev, next) === false`), direct observers are marked $\text{DIRTY}$ and all transitive descendants are marked $\text{CHECK}$. Zero user code executes in this phase.
+2. **Pull phase (lazy verification and recomputation)**: When an effect flushes or a caller invokes `.get()` on a computed node, the engine walks upstream to verify staleness.
+   - If a node is $\text{CHECK}$, it refreshes its sources in order.
+   - If any upstream source recomputes to a different value, that source escalates its observer from $\text{CHECK} \to \text{DIRTY}$.
+   - If every upstream source resolves to an equal value (**Equality Cutoff**), the node returns directly from $\text{CHECK} \to \text{CLEAN}$ without running its callback.
+   - Only $\text{DIRTY}$ nodes execute their callback, diffing newly collected reads against the previous source list to reconcile edges dynamically.
+
+```mermaid
+stateDiagram-v2
+  [*] --> CLEAN: "Initial evaluation"
+  CLEAN --> DIRTY: "Direct source changed (push)"
+  CLEAN --> CHECK: "Indirect ancestor changed (push)"
+  CHECK --> DIRTY: "Upstream recomputed with new value (escalate)"
+  CHECK --> CLEAN: "All upstream values unchanged (skip-equal)"
+  DIRTY --> CLEAN: "Recompute & reconcile deps (pull)"
+```
+
+### Live Graph Propagation Lab
+
+Step through recorded trace events from the push-pull engine across three presets.
+
+- **Diamond**: Clicking `a +1` paints `sum`, `double`, and `isEven` as `DIRTY`, and `total`, `unread`, and `render` as `CHECK` during push; pull then recomputes only what `render` needs. Notice that `unread`, which no effect subscribes to, remains `CHECK` until you click the node directly to trigger lazy evaluation.
+- **Equality cutoff**: Clicking `a +2` recomputes `parity` (`a % 2`), finds the same value as before, and stops propagation before `label` or `render` ever run.
+- **Dynamic deps**: Clicking `Toggle show` unlinks `picked` from `a` and links it to `b`. Subsequent `a +1` updates mark nothing at all.
+
+<GraphPropagationLab locale="en" client:visible />
+
+### Core Implementation and Pitfalls
+
+Below are the `mark`, `escalate`, and `refresh` routines in `reactiveCore.ts` that drive three-color push-pull propagation.
+
+```ts title="reactiveCore.ts"
+function mark(node: DerivedNode, level: State, cause: number): void {
+  if (node.state >= level)
+    return;
+  const previous = node.state;
+  node.state = level;
+  if (node.kind === 'effect')
+    enqueue(node as EffectNode);
+  if (previous === CLEAN) {
+    for (const observer of [...node.observers])
+      mark(observer, CHECK, node.id);
+  }
+}
+
+function escalate(node: DerivedNode, cause: number): void {
+  if (node.state !== CHECK)
+    return;
+  node.state = DIRTY;
+}
+
+function refresh(node: BaseNode): void {
+  if (node.kind === 'source')
+    return;
+  const derived = node as DerivedNode;
+  if (derived.updating)
+    throw new CycleError(derived.name);
+  if (derived.state === CLEAN)
+    return;
+  if (derived.state === CHECK) {
+    derived.updating = true;
+    try {
+      for (const source of derived.sources) {
+        refresh(source);
+        if ((derived.state as State) === DIRTY)
+          break;
+      }
+    }
+    finally {
+      derived.updating = false;
+    }
+  }
+  const stateNow = derived.state as State;
+  if (stateNow === DIRTY) {
+    if (derived.kind === 'computed')
+      (derived as ComputedNode<never>).recompute();
+    else
+      (derived as EffectNode).run();
+  }
+  else if (stateNow === CHECK) {
+    derived.state = CLEAN;
+  }
+}
+```
+
+- **Stale subscriptions on dynamic branches**: If a branch like `show.get() ? a.get() : b.get()` fails to remove unused sources from `observers`, changes to inactive branches trigger wasted work and retain dead references. Always reconcile previous and current source sets after each evaluation.
+- **Forbidden writes inside `computed`**: Calling `signal.set()` inside a `computed` mutates graph topology mid-pull and breaks referential transparency. Guard writes by throwing when the currently executing node is a computed.
+- **Undisposed effects**: Effects stay attached to their sources until explicitly detached with `dispose()`. If nested effects are supported, re-running or disposing a parent effect must dispose its child effects as well.
+
+---
+
+## The Diamond Problem and Glitch-Free Guarantees
+
+### Why Eager Push Engines Produce Glitches
+
+A **glitch** occurs when a derived computation or effect observes an inconsistent intermediate combination of values during a state transition. The classic trigger is a **diamond graph**, where two paths diverge from a source and reconverge at one sink.
+
+Consider `firstName` and `lastName` feeding both `fullName` and `initials`, which are read together by one `effect`. Starting from `Grace Hopper · GH`, suppose we update `firstName` to `Ada` and `lastName` to `Lovelace`.
+
+An eager push engine (`naiveCore.ts`) updates `fullName` to `Ada Hopper` immediately on `firstName.set('Ada')` and synchronously runs `effect` before `initials` has updated. The effect observes `Ada Hopper · GH`, a combination that never logically existed. It then runs again once `initials` becomes `AH`, and repeats the same pattern when `lastName.set('Lovelace')` executes.
+
+By contrast, a push-pull engine enforces the glitch-freedom invariant across any state transition $\sigma_t \to \sigma_{t+1}$.
+
+$$
+\forall e \in F,\quad \text{effect } e \text{ reads only } \sigma_{t+1} \text{ and runs at most once per flushed batch}
+$$
+
+```mermaid
+flowchart LR
+  subgraph Eager["Naive Eager Push"]
+    direction TB
+    E1["firstName = Ada"] --> E2["fullName = Ada Hopper"]
+    E2 --> E3["effect runs: Ada Hopper / GH (Glitch)"]
+    E1 --> E4["initials = AH"]
+    E4 --> E5["effect runs: Ada Hopper / AH"]
+  end
+  subgraph PushPull["Push-Pull + Batch"]
+    direction TB
+    P1["batch: firstName = Ada, lastName = Lovelace"] --> P2["push: mark DIRTY / CHECK"]
+    P2 --> P3["flush: pull fullName & initials once"]
+    P3 --> P4["effect runs once: Ada Lovelace / AL"]
+  end
+```
+
+### Live Glitch Comparison Lab
+
+This lab runs the exact same diamond graph side by side on `naiveCore` and `reactiveCore`. Switch between **firstName only**, **Both in batch**, and **Both, no batch** and compare effect execution counts alongside the red `GLITCH` markers.
+
+<GlitchLab locale="en" client:visible />
+
+### Core Implementation and Pitfalls
+
+`batch` tracks nesting depth and triggers `flush()` once when the outermost batch exits, ensuring effects see only the settled state.
+
+```ts title="batchAndFlush.ts"
+function flush(): void {
+  if (flushing)
+    return;
+  flushing = true;
+  const errors: Error[] = [];
+  let runs = 0;
+  try {
+    for (let index = 0; index < queue.length; index++) {
+      const effect = queue[index];
+      effect.queued = false;
+      if (effect.disposed || effect.state === CLEAN)
+        continue;
+      runs += 1;
+      if (runs > MAX_EFFECT_RUNS_PER_FLUSH) {
+        errors.push(new Error('Effect loop: too many effect runs in one flush'));
+        break;
+      }
+      refresh(effect);
+      if (effect.pendingError) {
+        errors.push(effect.pendingError);
+        effect.pendingError = undefined;
+      }
+    }
+  }
+  finally {
+    for (const effect of queue)
+      effect.queued = false;
+    queue.length = 0;
+    flushing = false;
+  }
+  if (errors.length > 0)
+    throw errors[0];
+}
+
+function batch<T>(fn: () => T): T {
+  batchDepth += 1;
+  try {
+    return fn();
+  }
+  finally {
+    batchDepth -= 1;
+    if (batchDepth === 0)
+      flush();
+  }
+}
+```
+
+- **Unbatched sequential writes**: Selecting **Both, no batch** in the lab still runs the push-pull effect twice because the first `set` flushes before the second `set` begins. Each individual run stays internally consistent (`Ada Hopper · AH` then `Ada Lovelace · AL`), so wrap logically atomic multi-signal updates in `batch`.
+- **Effect feedback loops**: An effect that unconditionally writes to a signal it reads re-enqueues itself endlessly. Production schedulers cap executions per flush (`MAX_EFFECT_RUNS_PER_FLUSH`) to prevent tab freezes, and provide `untrack` or `.peek()` for non-subscribing reads.
+
+---
+
+## Fine-Grained Updates vs. Component-Tree Re-Rendering
+
+### Update Complexity Model
+
+The central performance appeal of Signals in UI work is that update cost scales with **the data that changed** rather than the total size of the mounted view. Suppose a quote board has $N$ cells and $k$ random cells change per tick at frequency $f$.
+
+$$
+\text{Parent state: } O(N) \text{ renders/tick}, \qquad
+\text{React.memo: } O(N) \text{ prop checks} + O(k) \text{ renders/tick}, \qquad
+\text{Signals: } O(k) \text{ writes/tick}
+$$
+
+- **React parent state**: Updating the array re-executes the parent and all $N$ cell components on every tick. Only $k$ DOM text nodes change, yet virtual tree construction and diffing touch all $N$ cells.
+- **React `memo` per cell**: Wrapping cells in `memo` limits cell re-renders to the $k$ changed entries, though the parent still loops over $N$ items to build elements and compare props.
+- **Fine-grained Signals**: The component tree creates DOM nodes once on mount. Each tick batches updates to only $k$ signals, and each cell's dedicated effect writes directly to its `Text` node (`text.nodeValue`). Cost stays $O(k)$ regardless of $N$.
+
+Real-world timings vary significantly by CPU, browser engine, cell complexity, and build mode. Instead of citing static multiplier claims, measure live on your own device in the lab below.
+
+### Live Render Heatmap Lab
+
+The board renders 24×24 (576 cells) on desktop and 12×12 (144 cells) on narrow mobile screens. A thin gray ring indicates a component re-render without a DOM change, while a green flash marks an actual DOM text write. Switch across **React state**, **React memo**, and **Signals**, adjust update frequency and cells per tick, and watch cell renders/s, DOM writes/s, update ms, and frame ms respond in real time. The loop automatically pauses when scrolled off screen or when `prefers-reduced-motion` is enabled.
+
+<RenderHeatmapLab locale="en" client:visible />
+
+### Core Implementation and Pitfalls
+
+`SignalsBoard` lets React render the static cell shell once, then binds one `signal` and one `effect` per cell on mount and batches per-tick writes.
+
+```tsx title="HeatmapBoards.tsx"
+export function SignalsBoard({ size, initial, counters, ref }: BoardProps) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const applyRef = useRef<BoardHandle['apply']>(() => {});
+
+  useImperativeHandle(ref, () => ({ apply: (updates) => applyRef.current(updates) }), []);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid)
+      return;
+    const core = createReactiveCore();
+    const cells = Array.from(grid.children) as HTMLElement[];
+    const signals = initial.map((value) => core.signal(value));
+    const handles = cells.map((cell, index) => {
+      let first = true;
+      return core.effect(() => {
+        const value = signals[index].get();
+        const text = cell.firstChild;
+        if (text)
+          text.nodeValue = String(value);
+        if (first) {
+          first = false;
+          return;
+        }
+        counters.renders += 1;
+        counters.writes += 1;
+        flash(cell, 'write');
+      });
+    });
+    applyRef.current = (updates) => {
+      core.batch(() => {
+        for (const update of updates)
+          signals[update.index].set(update.value);
+      });
+    };
+    return () => {
+      applyRef.current = () => {};
+      for (const handle of handles)
+        handle.dispose();
+    };
+  }, [initial, counters]);
+
+  return (
+    <div ref={gridRef} className="hm-grid" style={gridStyle(size)} data-testid="heatmap-board" data-mode="signals">
+      {initial.map((value, index) => <div key={index} className="hm-cell">{value}</div>)}
+    </div>
+  );
+}
+```
+
+- **Subscription boundary when bridging Signals into React**: `useSyncExternalStore` cleanly connects signals to React components, but subscribing a parent component to a coarse signal still re-renders its subtree. Fine-grained benefits require leaf-level subscriptions or compiler-generated bindings as in Solid, Vue Vapor, and Svelte 5.
+- **Imperative DOM writes vs. Virtual DOM ownership**: Directly mutating `text.nodeValue` on a node that React later reconciles can desynchronize React's tree snapshot from the live DOM. Isolate imperative updates inside static subtrees that React does not re-render, as in `SignalsBoard`.
+- **Avoiding forced reflows when retriggering flashes**: Reading `offsetWidth` to restart a CSS animation forces synchronous layout every tick. Alternating between two identical keyframe names (`data-hm-w="a"` and `"b"`) restarts the flash with zero reflows.
+
+---
+
+## Spreadsheets: Dynamic Dependencies, Cycle Detection, and Error Propagation
+
+### Each Cell as a Computed Node in a Calculation Graph
+
+A spreadsheet is the canonical real-world model of a signal graph. Each cell forms a compact four-node pipeline: a writable `raw` signal followed by three lazy `computed` nodes (`ast`, `value`, and `view`).
+
+```mermaid
+flowchart LR
+  R["raw: signal<br/>'=A5*(1+C1/100)'"] --> A["ast: computed<br/>Recursive-descent AST"]
+  A --> V["value: computed<br/>Evaluate + track refs"]
+  V --> W["view: computed<br/>Format text / #CYCLE / #ERR"]
+  O["Other cells' value"] -. "dynamic .get()" .-> V
+```
+
+Formulas are parsed into a typed AST by a recursive-descent parser (`formula.ts`) with no `eval` or `new Function`.
+
+$$
+\begin{aligned}
+\text{expr} &:= \text{term}\;((\text{'+'} \mid \text{'-'})\;\text{term})^* \\
+\text{term} &:= \text{unary}\;((\text{'*'} \mid \text{'/'})\;\text{unary})^* \\
+\text{unary} &:= (\text{'-'} \mid \text{'+'})\;\text{unary} \mid \text{primary} \\
+\text{primary} &:= \text{NUMBER} \mid \text{CELL} \mid \text{FUNC}\;\text{'('}\;\text{arg}\;(\text{','}\;\text{arg})^*\;\text{')'} \mid \text{'('}\;\text{expr}\;\text{')'}
+\end{aligned}
+$$
+
+Three behaviors fall straight out of the engine with minimal spreadsheet-specific code.
+
+- **Equality cutoff in ranges**: Changing `A2` from `80` to `81` recomputes `A5(SUM)` and `A6(AVG)`, while `A7(MAX)` and `A8(MIN)` still evaluate to `120` and `30`, so `C3(=A7-A8)` and `C4(=C3*2)` never recompute at all.
+- **Cycle detection and recovery**: Setting `E1` to `=F2` closes the loop `E1 -> E2 -> F2 -> E1`. Re-entering a node whose `updating` flag is true raises `CycleError`, propagating `#CYCLE` cleanly to dependent cells; replacing `E1` with a plain number restores the whole chain immediately.
+- **Localized error boundaries**: Division by zero or syntax errors produce `#ERR` in `view` without crashing unrelated cells in the sheet.
+
+### Live Mini Spreadsheet Lab
+
+Click or hover any cell to display incoming (green) and outgoing (blue) dependency arrows and edit its formula in the cell or top formula bar. Edit a number and watch the top-left recompute counter badges increment only on affected cells. Use **Make a cycle** (`#CYCLE`) and **Divide by zero** (`#ERR`) to inspect error propagation and recovery.
+
+<SpreadsheetLab locale="en" client:visible />
+
+### Core Implementation and Pitfalls
+
+Here is how `sheetModel.ts` wires all 48 cells into one shared reactive graph.
+
+```ts title="sheetModel.ts"
+for (const key of allCellKeys()) {
+  const raw = core.signal(initial[key] ?? '', { name: `raw:${key}` });
+  const parsed = core.computed(() => parseRaw(raw.get()), { name: `ast:${key}` });
+  const value = core.computed((): CellScalar => {
+    const node = parsed.get();
+    switch (node.kind) {
+      case 'blank':
+        return null;
+      case 'number':
+      case 'text':
+        return node.value;
+      case 'syntax-error':
+        throw new CellError('syntax error');
+      case 'formula':
+        return evaluate(node.ast, (ref) => {
+          const target = values.get(cellKey(ref));
+          if (!target)
+            throw new CellError('reference out of range');
+          return target.get();
+        });
+    }
+  }, { name: `v:${key}` });
+  const view = core.computed((): CellView => {
+    try {
+      const result = value.get();
+      if (result === null)
+        return { kind: 'blank', text: '' };
+      if (typeof result === 'number')
+        return { kind: 'number', text: formatNumber(result) };
+      return { kind: 'text', text: result };
+    }
+    catch (error) {
+      return { kind: 'error', text: error instanceof CycleError ? '#CYCLE' : '#ERR' };
+    }
+  }, { name: `view:${key}`, equals: sameView });
+  values.set(key, value);
+  parsedNodes.set(key, parsed);
+  cells.set(key, { key, raw, view });
+}
+```
+
+- **Collect before rethrowing cached errors**: Inside `ComputedNode.get()`, `collect(this)` must run before rethrowing a cached error. Skipping dependency collection on error leaves downstream cells unsubscribed, trapping them permanently in `#ERR` or `#CYCLE` even after the upstream formula is fixed.
+- **Parser safety and recursion caps**: Never evaluate user formulas with `eval` or `new Function`. Even in a hand-written parser, enforce a `MAX_DEPTH` limit so deeply nested inputs like `((((...))))` fail gracefully as syntax errors instead of overflowing the call stack.
+- **View-level equality cutoff**: Supplying `equals: sameView` to each cell's `view` computed prevents downstream UI re-renders whenever a cell's formatted output stays identical.
+
+---
+
+## React Compiler vs. Signals, Selection Criteria, and TC39 Outlook
+
+### Mental Model Comparison Table
+
+React Compiler 1.0 (released stable in October 2025) and Signals tackle the same goal—eliminating wasted recomputation and rendering—from opposite ends of the architecture.
+
+| Dimension | Signals (Fine-Grained Graph) | React Compiler (Auto-Memoization) |
+| :--- | :--- | :--- |
+| Core mental model | State writes propagate along a dependency graph | State updates re-execute component functions |
+| Primary update unit | Individual signal, computed node, text/attribute binding | Component subtree (memoized automatically by compiler) |
+| Dependency tracking | Runtime dynamic tracking (`.get()`, proxies, or Runes) | Build-time static analysis (AST and control flow) |
+| State authoring | Explicit signal primitives (`signal`, `$state`, `ref`) | Plain JS values and `useState`; Rules of React required |
+| Component execution | Once on mount (Solid, Vue Vapor, etc.) | Re-runs on relevant state changes; unchanged children skip |
+| Concurrency & async | Framework-specific async graph integration (e.g., Solid 2.0) | Integrated with Fiber interrupts, Transitions, and Suspense |
+| Debugging focus | Accidental untracking (e.g., destructuring losing reactivity) | Compiler bail-outs from Rules of React violations |
+| Primary strength | $O(k)$ fine-grained updates, minimal VDOM overhead | Automatic optimization while keeping existing React codebases |
+
+### When to Choose Which
+
+Neither approach strictly dominates the other; the right choice depends on workload characteristics and team constraints.
+
+- **When a Signals-based stack (Solid, Vue 3.6 Vapor, Svelte 5, Angular Zoneless) fits best**:
+  - High-frequency partial updates where $N$ is large and $k$ is small: quote boards, spreadsheets, node editors, real-time telemetry dashboards, and collaborative canvases.
+  - Domain models or client stores that benefit from living as reactive graphs decoupled from component lifecycles.
+  - Resource-constrained mobile or embedded webviews where minimizing Virtual DOM allocation and startup work matters.
+- **When React + React Compiler 1.0 fits best**:
+  - Teams operating substantial React and React Native codebases with mature component libraries, forms, and routers where switching mental models carries high migration cost.
+  - Standard product UIs (forms, lists, detail views) where compiler-driven memoization removes manual `useMemo`/`useCallback` boilerplate and `eslint-plugin-react-hooks` diagnostics enforce immutability rules.
+  - Architectures built around React Server Components, Suspense boundaries, and Concurrent Transitions.
+
+### TC39 Signals Standardization Outlook
+
+As of December 2026, the **TC39 Signals proposal (`tc39/proposal-signals`) remains at Stage 1**. Since entering Stage 1 in April 2024, maintainers across Angular, Vue, Solid, Preact, Ember, Qwik, and MobX have collaborated on `signal-polyfill` prototypes to align core semantics.
+
+Its intended scope is deliberately low-level. Rather than standardizing an application-facing UI framework, the proposal defines an **interoperability substrate** (`Signal.State`, `Signal.Computed`, and `Signal.subtle.Watcher`) that frameworks and state libraries can share.
+
+- **What standardization would unlock**: Framework-agnostic reactive libraries that compose glitch-free across different UI layers, unified signal-graph inspection in browser DevTools, and native JavaScript engine optimizations for signal node layout and garbage collection.
+- **Open questions before Stage 2**: Reaching consensus on garbage collection semantics for unobserved `Computed` nodes, how `Watcher` notifications schedule cleanly alongside diverse framework batch queues, error-caching rules, and how emerging async reactive graphs (such as Solid 2.0's model) layer on top of the synchronous base primitives.
+
+Regardless of which framework a team ships with today, understanding four mechanics—three-color push-pull marking, equality cutoff, dynamic dependency reconciliation, and batched flushing—gives you a shared lens across the entire Signals ecosystem and the optimization problem React Compiler solves from the compiler side.
+
+---
+
+## References
+
+- [TC39 Proposal: JavaScript Signals](https://github.com/tc39/proposal-signals)
+- [React Compiler v1.0 Official Release (React Blog)](https://react.dev/blog/2025/10/07/react-compiler-1)
+- [Vue.js Reactivity in Depth](https://vuejs.org/guide/extras/reactivity-in-depth.html)
+- [Vue Core Repository (Vue 3.6 & Vapor Mode)](https://github.com/vuejs/core)
+- [SolidJS Official Documentation & Repository](https://github.com/solidjs/solid)
+- [Angular Signals Guide](https://angular.dev/guide/signals)
+- [Angular Zoneless Change Detection Guide](https://angular.dev/guide/zoneless)
+- [Svelte 5 Runes Documentation](https://svelte.dev/docs/svelte/what-are-runes)
+- [Preact Signals Guide](https://preactjs.com/guide/v10/signals/)
+- [Qwik State & Signals Documentation](https://qwik.dev/docs/components/state/)

@@ -1,0 +1,504 @@
+---
+title: Signals反応性実験
+category: Web
+thumbnail: /images/blog/signals-reactivity-thumb.svg
+created: 2026-12-30
+updated: 2026-12-30
+tags: ['signals', 'reactivity', 'react', 'solid', 'vue', 'frontend-trend', 'ai']
+description: フレームワークが収斂したSignals反応性モデルをpush-pullエンジンと4つのインタラクティブ実験で解剖する。
+---
+
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+import {
+  GlitchLab,
+  GraphPropagationLab,
+  RenderHeatmapLab,
+  SpreadsheetLab,
+} from '@/components/Blog/SignalsPost';
+
+<TableOfContents>
+- はじめに: フレームワークがSignalsへ収斂した理由
+- Push-Pull依存グラフと3色マーキング
+  - 反応性グラフの数学モデル
+  - リアルタイムグラフ伝播ラボ
+  - コア実装と落とし穴
+- ダイヤモンド問題とGlitch-Free保証
+  - 即時PushエンジンでGlitchが起きる構造
+  - リアルタイムGlitch比較ラボ
+  - コア実装と落とし穴
+- きめ細かい更新とコンポーネントツリー再描画の違い
+  - 更新計算量モデル
+  - リアルタイムレンダーヒートマップラボ
+  - コア実装と落とし穴
+- スプレッドシートで見る動的依存・循環検出・エラー伝播
+  - セル1つがComputedノードとなる計算グラフ
+  - リアルタイムミニスプレッドシートラボ
+  - コア実装と落とし穴
+- React CompilerとSignalsの比較、選定基準、TC39の展望
+  - メンタルモデル比較表
+  - どちらを選ぶべきか
+  - TC39 Signals標準化の展望
+- 参考資料
+</TableOfContents>
+
+> この記事とインタラクティブなデモはAIで作成・実装しました。
+
+## はじめに: フレームワークがSignalsへ収斂した理由
+
+2026年12月時点のフロントエンドフレームワークを見渡すと、構文も設計思想も異なるエコシステムが1つの反応性プリミティブへ収斂していることがはっきり分かる。**Signals** を基盤とするきめ細かい反応性（Fine-Grained Reactivity）モデルである。
+
+- **SolidJS**: コンポーネント関数を初回1回だけ実行し、シグナルグラフがDOMノードを直接更新する設計を広めた。2026年11月に安定版が公開されたSolid 2.0では、非同期状態や楽観的更新まで反応性グラフの内部に統合している。
+- **Vue**: もともと `ref` と `computed` によってシグナル型の依存追跡を採用してきた。2026年12月時点でリリース候補（RC）段階にあるVue 3.6では、反応性コアを `alien-signals` ベースのpush-pullアルゴリズムへ刷新し、仮想DOMを通らないオプトインのコンパイル経路である **Vaporモード** の導入を進めている。
+- **Angular**: `signal`、`computed`、`effect`、`linkedSignal` といったシグナルAPIを中核に組み込んだ。Zone.jsに依存しない変更検知（zoneless）はAngular v20.2で安定版となり、v21からは新規アプリケーションの標準構成になっている。
+- **Svelte 5**: 2024年末に安定版となったRunes（`$state`、`$derived`、`$effect`）により、コンポーネントスコープ限定の暗黙的な反応性から、`.svelte.ts` モジュール全体で動く明示的なシグナルベースの反応性へ移行した。
+- **Preact Signals・Qwik**: Preactは `@preact/signals` によって仮想DOMツリーの再描画をバイパスするテキストノードバインディングを提供し、Qwikは `useSignal` の購読関係をHTMLへシリアライズして初期ハイドレーション不要のresumabilityを実現している。
+
+| エコシステム | 書き込み可能な状態 | 派生値（遅延計算） | 副作用 | 2026年12月時点の特徴 |
+| :--- | :--- | :--- | :--- | :--- |
+| SolidJS | `createSignal` | `createMemo` | `createEffect` | Solid 2.0安定版、非同期グラフ統合 |
+| Vue | `ref` | `computed` | `watchEffect` | Vue 3.6 RC（`alien-signals` コア、Vaporモード） |
+| Angular | `signal` | `computed` | `effect` | v20.2でzoneless安定化、v21で新規アプリ標準 |
+| Svelte 5 | `$state` | `$derived` | `$effect` | コンパイラ基盤Runes、モジュール横断の反応性 |
+| Preact Signals | `signal` / `useSignal` | `computed` | `effect` | VDOM迂回テキスト更新、Reactアダプタ提供 |
+| Qwik | `useSignal` | `useComputed$` | `useTask$` | 購読グラフのシリアライズによるresumability |
+| TC39提案 | `Signal.State` | `Signal.Computed` | `Signal.subtle.Watcher` | Stage 1（フレームワーク間相互運用の標準探索） |
+
+一方で **React** は意図的に別の道を選んだ。状態が変わるとコンポーネント関数を純粋な射影として再実行する従来のメンタルモデルを保ったまま、2025年10月に安定版が公開された **React Compiler 1.0** によってビルド時の自動メモ化を行い、手動の `useMemo`・`useCallback`・`React.memo` の負担を減らすアプローチである。
+
+本記事では、外部依存のないpush-pull反応性コア（`reactiveCore.ts`）、比較用の即時pushエンジン（`naiveCore.ts`）、再帰下降の数式パーサ（`formula.ts`）を実装した4つのインタラクティブ実験を通じて、Signalsの内部アルゴリズムを解剖する。
+
+---
+
+## Push-Pull依存グラフと3色マーキング
+
+### 反応性グラフの数学モデル
+
+Signalsエンジンの核は、実行時に動的に構築される有向非巡回グラフ（DAG）$G = (V, E)$ である。頂点集合 $V$ は互いに素な3種類に分かれる。
+
+$$
+V = S \cup C \cup F, \qquad S \cap C = C \cap F = F \cap S = \varnothing
+$$
+
+- **Source ($S$)**: 外部から直接値を書き込む `signal` ノード。入力辺を持たない。
+- **Computed ($C$)**: 他ノードを読み取って純粋に派生値を計算し、結果をキャッシュするノード。
+- **Effect ($F$)**: DOM更新やログ出力などの副作用を実行するシンクノード。出力辺を持たない。
+
+辺 $(u, v) \in E$ は、ノード $v$ が直近の評価中にノード $u$ の `.get()` を呼び出したことを表す。これを素朴なイベントエミッタ（即時Pub/Sub）で実装すると、書き込みのたびに下流すべてが即座に再計算され、無駄な計算と中途半端な状態の露出が起きる。現代のSignals実装は **Push-Pullハイブリッド** と **3色マーキング（CLEAN / CHECK / DIRTY）** でこの問題を解く。
+
+各派生ノード $v \in C \cup F$ は状態 $c(v) \in \{\text{CLEAN}, \text{CHECK}, \text{DIRTY}\}$ を持つ。
+
+1. **Pushフェーズ（印付けのみ）**: ソース $s \in S$ に新しい値が書き込まれると（`Object.is(prev, next) === false`）、直接の購読者を $\text{DIRTY}$ に、さらに下流の推移的な購読者をすべて $\text{CHECK}$ に印付けする。この段階ではユーザーコードは1行も実行されない。
+2. **Pullフェーズ（遅延検証と再計算）**: Effectがフラッシュされるか、誰かがComputedの `.get()` を呼んだタイミングで、グラフを上流へ辿りながら鮮度を検証する。
+   - ノードが $\text{CHECK}$ なら、依存するソースを順に `refresh` する。
+   - 上流のソースが再計算されて値が変化した場合、そのソースが購読者を $\text{CHECK} \to \text{DIRTY}$ へ昇格（escalate）させる。
+   - すべての上流ソースが以前と同じ値に収束した場合（**等価カットオフ、Equality Cutoff**）、ノードは再計算せずに $\text{CHECK} \to \text{CLEAN}$ へ戻る。
+   - $\text{DIRTY}$ のノードだけがコールバックを実行し、今回の読み取り集合と前回のソース一覧を突き合わせて辺を動的に張り替える。
+
+```mermaid
+stateDiagram-v2
+  [*] --> CLEAN: "Initial evaluation"
+  CLEAN --> DIRTY: "Direct source changed (push)"
+  CLEAN --> CHECK: "Indirect ancestor changed (push)"
+  CHECK --> DIRTY: "Upstream recomputed with new value (escalate)"
+  CHECK --> CLEAN: "All upstream values unchanged (skip-equal)"
+  DIRTY --> CLEAN: "Recompute & reconcile deps (pull)"
+```
+
+### リアルタイムグラフ伝播ラボ
+
+以下のラボでは、3つのプリセットでpush-pullエンジンのトレースイベントを1ステップずつ再生できる。
+
+- **ダイヤモンド**: `a +1` を押すとpush段階で `sum`・`double`・`isEven` が `DIRTY`、`total`・`unread`・`render` が `CHECK` となり、pull段階で `render` に必要な経路だけが再計算される。どのEffectからも読まれない `unread` は `CHECK` のまま残り、ノードを直接クリックした瞬間に初めて遅延評価される。
+- **等価カットオフ**: `a +2` を押すと `parity`（`a % 2`）が再計算されるものの結果が前回と同じため、`label` と `render` への伝播がその場で止まる。
+- **動的依存**: `show 切替` を押すと `picked` が `a` との辺を切り `b` へつなぎ替える。以降 `a +1` を押してもどのノードにも印が付かない。
+
+<GraphPropagationLab locale="jp" client:visible />
+
+### コア実装と落とし穴
+
+`reactiveCore.ts` におけるpushの印付け（`mark`）、昇格（`escalate`）、pull検証（`refresh`）の実装は次の通りである。
+
+```ts title="reactiveCore.ts"
+function mark(node: DerivedNode, level: State, cause: number): void {
+  if (node.state >= level)
+    return;
+  const previous = node.state;
+  node.state = level;
+  if (node.kind === 'effect')
+    enqueue(node as EffectNode);
+  if (previous === CLEAN) {
+    for (const observer of [...node.observers])
+      mark(observer, CHECK, node.id);
+  }
+}
+
+function escalate(node: DerivedNode, cause: number): void {
+  if (node.state !== CHECK)
+    return;
+  node.state = DIRTY;
+}
+
+function refresh(node: BaseNode): void {
+  if (node.kind === 'source')
+    return;
+  const derived = node as DerivedNode;
+  if (derived.updating)
+    throw new CycleError(derived.name);
+  if (derived.state === CLEAN)
+    return;
+  if (derived.state === CHECK) {
+    derived.updating = true;
+    try {
+      for (const source of derived.sources) {
+        refresh(source);
+        if ((derived.state as State) === DIRTY)
+          break;
+      }
+    }
+    finally {
+      derived.updating = false;
+    }
+  }
+  const stateNow = derived.state as State;
+  if (stateNow === DIRTY) {
+    if (derived.kind === 'computed')
+      (derived as ComputedNode<never>).recompute();
+    else
+      (derived as EffectNode).run();
+  }
+  else if (stateNow === CHECK) {
+    derived.state = CLEAN;
+  }
+}
+```
+
+- **動的依存の解除漏れ**: 分岐（`show.get() ? a.get() : b.get()`）で使われなくなったソースを `observers` から外さないと、無効な分岐の更新で無駄な再計算と参照リークが蓄積する。毎回評価後に前回と今回のソース集合を突き合わせて `unlink` する必要がある。
+- **Computed内での書き込み禁止**: `computed` コールバック内で別の `signal.set()` を呼ぶと、pullの途中でグラフ構造が書き換わり予測不能な再入を招く。実行中ノードが `computed` のときは書き込みを例外で遮断するのが安全である。
+- **Effectの破棄漏れ**: 購読を保持する `effect` はビューやコンポーネントの終了時に `dispose()` で全ソースから切り離さなければならない。入れ子のEffectを許すなら、親の再実行や破棄時に子Effectも同時に破棄する。
+
+---
+
+## ダイヤモンド問題とGlitch-Free保証
+
+### 即時PushエンジンでGlitchが起きる構造
+
+反応性システムにおける **Glitch** とは、状態遷移の途中で整合性の取れない中間状態が派生ノードやEffectに観測されてしまう現象を指す。もっとも典型的なのが、2本の経路が1つのシンクで合流する **ダイヤモンドグラフ** である。
+
+`firstName` と `lastName` から `fullName` と `initials` を導出し、1つの `effect` が両方を読むとする。初期状態が `Grace Hopper · GH` のときに `firstName` を `Ada`、`lastName` を `Lovelace` へ更新する場面を考える。
+
+即時pushエンジン（`naiveCore.ts`）では、`firstName.set('Ada')` を呼んだ瞬間に最初の購読者 `fullName` が `Ada Hopper` に更新され、そのまま下流の `effect` が走ってしまう。この時点で `initials` はまだ `GH` のため、Effectは本来存在し得ない `Ada Hopper · GH` という不整合な組み合わせを観測する。直後に `initials` が `AH` へ更新されて `effect` がもう一度走り、`lastName.set('Lovelace')` でも同じ現象が繰り返される。
+
+対照的にpush-pullエンジンは、状態遷移 $\sigma_t \to \sigma_{t+1}$ に対して次の不変条件を守る。
+
+$$
+\forall e \in F,\quad \text{effect } e \text{ reads only } \sigma_{t+1} \text{ and runs at most once per flushed batch}
+$$
+
+```mermaid
+flowchart LR
+  subgraph Eager["Naive Eager Push"]
+    direction TB
+    E1["firstName = Ada"] --> E2["fullName = Ada Hopper"]
+    E2 --> E3["effect runs: Ada Hopper / GH (Glitch)"]
+    E1 --> E4["initials = AH"]
+    E4 --> E5["effect runs: Ada Hopper / AH"]
+  end
+  subgraph PushPull["Push-Pull + Batch"]
+    direction TB
+    P1["batch: firstName = Ada, lastName = Lovelace"] --> P2["push: mark DIRTY / CHECK"]
+    P2 --> P3["flush: pull fullName & initials once"]
+    P3 --> P4["effect runs once: Ada Lovelace / AL"]
+  end
+```
+
+### リアルタイムGlitch比較ラボ
+
+同じダイヤモンドグラフを `naiveCore` と `reactiveCore` に並べて載せ、同一の更新を流すラボである。**firstName のみ**、**batch で両方**、**batch なしで両方** を切り替えながら、Effect実行回数と赤い `GLITCH` 表示がいつ現れるか比較してみてほしい。
+
+<GlitchLab locale="jp" client:visible />
+
+### コア実装と落とし穴
+
+`batch` はネスト深さをカウンタで管理し、もっとも外側の `batch` を抜ける瞬間に1度だけ `flush()` を呼ぶ。これにより複数の書き込みをまとめても、Effectは最終スナップショットしか見ない。
+
+```ts title="batchAndFlush.ts"
+function flush(): void {
+  if (flushing)
+    return;
+  flushing = true;
+  const errors: Error[] = [];
+  let runs = 0;
+  try {
+    for (let index = 0; index < queue.length; index++) {
+      const effect = queue[index];
+      effect.queued = false;
+      if (effect.disposed || effect.state === CLEAN)
+        continue;
+      runs += 1;
+      if (runs > MAX_EFFECT_RUNS_PER_FLUSH) {
+        errors.push(new Error('Effect loop: too many effect runs in one flush'));
+        break;
+      }
+      refresh(effect);
+      if (effect.pendingError) {
+        errors.push(effect.pendingError);
+        effect.pendingError = undefined;
+      }
+    }
+  }
+  finally {
+    for (const effect of queue)
+      effect.queued = false;
+    queue.length = 0;
+    flushing = false;
+  }
+  if (errors.length > 0)
+    throw errors[0];
+}
+
+function batch<T>(fn: () => T): T {
+  batchDepth += 1;
+  try {
+    return fn();
+  }
+  finally {
+    batchDepth -= 1;
+    if (batchDepth === 0)
+      flush();
+  }
+}
+```
+
+- **batchなしの連続書き込み**: ラボで **batch なしで両方** を選ぶと、push-pullエンジンでもEffectは2回走る。1回目の `set` が単独でflushを完了したあとに2回目の `set` が新しいトランザクションを始めるためである。各実行時点の整合性（`Ada Hopper · AH` → `Ada Lovelace · AL`）は保たれるが、論理的に1つの更新なら `batch` で括るべきである。
+- **Effectのフィードバックループ**: Effectが自身の購読先シグナルへ無条件に書き戻すと、`flush` キューへ無限に再投入される。実運用エンジンでは1回のflushあたり実行回数上限（`MAX_EFFECT_RUNS_PER_FLUSH`）でタブのフリーズを防ぎ、購読せずに値だけ読む場合は `untrack` や `.peek()` を使う。
+
+---
+
+## きめ細かい更新とコンポーネントツリー再描画の違い
+
+### 更新計算量モデル
+
+SignalsがUIフレームワークで注目される最大の理由は、更新コストが画面全体の規模ではなく **実際に変化したデータ量** に比例する点にある。全セル数が $N$ の相場ボードで、毎秒 $f$ 回、1ティックあたりランダムな $k$ セルが更新されるとする。
+
+$$
+\text{Parent state: } O(N) \text{ renders/tick}, \qquad
+\text{React.memo: } O(N) \text{ prop checks} + O(k) \text{ renders/tick}, \qquad
+\text{Signals: } O(k) \text{ writes/tick}
+$$
+
+- **React上位state**: 配列が更新されるたびに親と全 $N$ 個のセルコンポーネントが再実行される。実際のDOMテキスト書き換えは $k$ 箇所でも、仮想DOMの生成と差分比較は毎ティック $N$ セル分に及ぶ。
+- **React `memo` セル単位**: セルを `memo` で包むと値が変わった $k$ セルだけが再描画される。ただし親コンポーネント自体は依然として $N$ 要素を走査して要素ツリーを作り、各セルのprops比較を行う。
+- **Signalsきめ細かい更新**: コンポーネントツリーはマウント時に1度だけDOMを作る。以降は各ティックの `batch` 内で $k$ 個のシグナルだけを書き換え、各セル専属のEffectが自身の `Text` ノード（`text.nodeValue`）を直接更新する。コストは $N$ に依存しない $O(k)$ である。
+
+実際の体感差は端末CPU、ブラウザエンジン、セル内部の複雑さ、ビルドモードによって大きく変わる。固定の倍率を主張する代わりに、以下のラボで今使っている端末の実測値を直接確認するのが正確である。
+
+### リアルタイムレンダーヒートマップラボ
+
+デスクトップでは24×24（576セル）、狭いモバイル画面では12×12（144セル）のボードがリアルタイムに更新される。細い灰色の枠はDOM変更を伴わないコンポーネント再描画、緑のフラッシュは実際のDOMテキスト書き込みを示す。**React state**、**React memo**、**Signals** の3方式を切り替え、更新周期とティックあたりのセル数を動かしながらセル描画/s、DOM write/s、更新 ms、フレーム msの変化を観察してみてほしい。画面外にスクロールされるか `prefers-reduced-motion` が有効な場合は自動で停止する。
+
+<RenderHeatmapLab locale="jp" client:visible />
+
+### コア実装と落とし穴
+
+`SignalsBoard` はReactで静的なセル骨格を1回だけ描画し、マウント時にセルごとに独立した `signal` と `effect` を結び付けてティックごとの更新をバッチ適用する。
+
+```tsx title="HeatmapBoards.tsx"
+export function SignalsBoard({ size, initial, counters, ref }: BoardProps) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const applyRef = useRef<BoardHandle['apply']>(() => {});
+
+  useImperativeHandle(ref, () => ({ apply: (updates) => applyRef.current(updates) }), []);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid)
+      return;
+    const core = createReactiveCore();
+    const cells = Array.from(grid.children) as HTMLElement[];
+    const signals = initial.map((value) => core.signal(value));
+    const handles = cells.map((cell, index) => {
+      let first = true;
+      return core.effect(() => {
+        const value = signals[index].get();
+        const text = cell.firstChild;
+        if (text)
+          text.nodeValue = String(value);
+        if (first) {
+          first = false;
+          return;
+        }
+        counters.renders += 1;
+        counters.writes += 1;
+        flash(cell, 'write');
+      });
+    });
+    applyRef.current = (updates) => {
+      core.batch(() => {
+        for (const update of updates)
+          signals[update.index].set(update.value);
+      });
+    };
+    return () => {
+      applyRef.current = () => {};
+      for (const handle of handles)
+        handle.dispose();
+    };
+  }, [initial, counters]);
+
+  return (
+    <div ref={gridRef} className="hm-grid" style={gridStyle(size)} data-testid="heatmap-board" data-mode="signals">
+      {initial.map((value, index) => <div key={index} className="hm-cell">{value}</div>)}
+    </div>
+  );
+}
+```
+
+- **React内部へシグナルを接続する粒度**: `useSyncExternalStore` でシグナルをReactコンポーネントへ接続できるが、上位コンポーネントで粗いシグナルを購読すると結局サブツリー全体が再描画される。きめ細かさを活かすには末端コンポーネントまで購読を下げるか、Solid・Vue Vapor・Svelte 5のようにコンパイラが直接バインディングを生成する構造が必要になる。
+- **命令的DOM書き込みと仮想DOMの衝突**: Reactが管理するテキストノードを `nodeValue` で直接書き換えたあとに親が再描画されると、仮想DOMのスナップショットと実DOMが食い違うことがある。`SignalsBoard` のようにReactが再描画しない静的シェル内部へ命令的更新を隔離すると安全である。
+- **アニメーション再発火時の強制リフロー回避**: 毎ティック `offsetWidth` を読んでCSSアニメーションを再起動すると、ブラウザが同期レイアウトを強いられる。同一のキーフレーム定義を2名（`data-hm-w="a"` と `"b"`）交互に切り替えるだけで、リフローなしにフラッシュを連打できる。
+
+---
+
+## スプレッドシートで見る動的依存・循環検出・エラー伝播
+
+### セル1つがComputedノードとなる計算グラフ
+
+スプレッドシートはSignalsの原型にもっとも近い応用である。各セルは生の入力文字列を保持する `raw` シグナル1つと、3つの遅延 `computed` ノード（`ast`、`value`、`view`）からなる小さなパイプラインで構成される。
+
+```mermaid
+flowchart LR
+  R["raw: signal<br/>'=A5*(1+C1/100)'"] --> A["ast: computed<br/>Recursive-descent AST"]
+  A --> V["value: computed<br/>Evaluate + track refs"]
+  V --> W["view: computed<br/>Format text / #CYCLE / #ERR"]
+  O["Other cells' value"] -. "dynamic .get()" .-> V
+```
+
+数式文字列は `eval` や `new Function` を一切使わず、自作の再帰下降パーサ（`formula.ts`）でASTへ変換する。
+
+$$
+\begin{aligned}
+\text{expr} &:= \text{term}\;((\text{'+'} \mid \text{'-'})\;\text{term})^* \\
+\text{term} &:= \text{unary}\;((\text{'*'} \mid \text{'/'})\;\text{unary})^* \\
+\text{unary} &:= (\text{'-'} \mid \text{'+'})\;\text{unary} \mid \text{primary} \\
+\text{primary} &:= \text{NUMBER} \mid \text{CELL} \mid \text{FUNC}\;\text{'('}\;\text{arg}\;(\text{','}\;\text{arg})^*\;\text{')'} \mid \text{'('}\;\text{expr}\;\text{')'}
+\end{aligned}
+$$
+
+この設計では、**動的依存**、**等価カットオフ**、**循環検出と復帰** のすべてが反応性エンジンの基本機能だけで自然に成立する。
+
+- セル `A2` を `80` から `81` に変えると `A5(SUM)` と `A6(AVG)` は再計算されるが、`A7(MAX)` と `A8(MIN)` は引き続き `120` と `30` のままなので、`C3(=A7-A8)` と `C4(=C3*2)` は1回も再計算されない。
+- `E1` に `=F2` を入れると `E1 -> E2 -> F2 -> E1` の循環が生じる。`refresh` が評価中（`updating === true`）のノードへ再入した瞬間に `CycleError` を投げ、関係セルすべてが `#CYCLE` 表示になる。その後 `E1` を数値に戻せば連鎖していたセル全体が即座に正常値へ復帰する。
+
+### リアルタイムミニスプレッドシートラボ
+
+セルをクリックまたはホバーすると入力（緑）と出力（青）の依存矢印が描画され、上部の数式バーで元の数式を確認・編集できる。値を書き換えたときに、左上の小さな数字バッジ（再計算回数）がどのセルだけで増えるかを観察してみてほしい。下部ボタンから **循環を作る**（`#CYCLE`）や **0 で割る**（`#ERR`）の伝播もすぐ試せる。
+
+<SpreadsheetLab locale="jp" client:visible />
+
+### コア実装と落とし穴
+
+`sheetModel.ts` で48セルを1つの反応性グラフとして組み立てる中核コードである。
+
+```ts title="sheetModel.ts"
+for (const key of allCellKeys()) {
+  const raw = core.signal(initial[key] ?? '', { name: `raw:${key}` });
+  const parsed = core.computed(() => parseRaw(raw.get()), { name: `ast:${key}` });
+  const value = core.computed((): CellScalar => {
+    const node = parsed.get();
+    switch (node.kind) {
+      case 'blank':
+        return null;
+      case 'number':
+      case 'text':
+        return node.value;
+      case 'syntax-error':
+        throw new CellError('syntax error');
+      case 'formula':
+        return evaluate(node.ast, (ref) => {
+          const target = values.get(cellKey(ref));
+          if (!target)
+            throw new CellError('reference out of range');
+          return target.get();
+        });
+    }
+  }, { name: `v:${key}` });
+  const view = core.computed((): CellView => {
+    try {
+      const result = value.get();
+      if (result === null)
+        return { kind: 'blank', text: '' };
+      if (typeof result === 'number')
+        return { kind: 'number', text: formatNumber(result) };
+      return { kind: 'text', text: result };
+    }
+    catch (error) {
+      return { kind: 'error', text: error instanceof CycleError ? '#CYCLE' : '#ERR' };
+    }
+  }, { name: `view:${key}`, equals: sameView });
+  values.set(key, value);
+  parsedNodes.set(key, parsed);
+  cells.set(key, { key, raw, view });
+}
+```
+
+- **エラー再送出前の依存収集順序**: `ComputedNode.get()` でキャッシュ済みエラーを再送出する前に、必ず `collect(this)` を先に呼ぶ必要がある。エラーで収集を飛ばすと下流セルとの辺が切れてしまい、原因を直しても `#ERR` や `#CYCLE` から二度と復帰できなくなる。
+- **パーサの安全性と再帰深さ制限**: ユーザー入力の数式に `eval` を使うと即座にXSS脆弱性となる。独自パーサであっても `((((...))))` のような深いネストでコールスタックが溢れないよう `MAX_DEPTH` の上限を設けるべきである。
+- **表示レベルの等価カットオフ**: `view` ノードに `sameView` 比較関数を渡しておけば、内部評価が走っても表示文字列が変わらない限りReactセルコンポーネントの再描画を防げる。
+
+---
+
+## React CompilerとSignalsの比較、選定基準、TC39の展望
+
+### メンタルモデル比較表
+
+React Compiler 1.0（2025年10月安定版公開）とSignalsは、無駄な再計算・再描画をなくすという同じ課題へ正反対のアプローチから挑んでいる。
+
+| 比較項目 | Signals（細粒度グラフ伝播） | React Compiler（自動メモ化） |
+| :--- | :--- | :--- |
+| 基本メンタルモデル | 状態変更が依存グラフに沿って伝播する | 状態が変わるとコンポーネント関数を再実行する |
+| 主な更新単位 | 個別のシグナル・派生ノード・テキスト/属性バインディング | コンポーネントサブツリー（コンパイラが自動メモ化） |
+| 依存追跡の時点 | 実行時の動的収集（`.get()`・Proxy・Runes） | ビルド時の静的解析（AST・制御フロー解析） |
+| 状態の記述方法 | 明示的なシグナルAPI（`signal`、`$state`、`ref`） | 通常のJS値と `useState` を維持、Rules of React遵守が前提 |
+| コンポーネント実行回数 | マウント時に1回（Solid、Vue Vaporなど） | 関連状態の変化ごとに再実行（下位はキャッシュ一致で省略） |
+| 非同期・並行処理 | フレームワークごとに非同期グラフ統合が進行（例: Solid 2.0） | Fiber基盤の中断・Transition・Suspenseと一体化 |
+| デバッグの着眼点 | 意図しない購読漏れ（分割代入による反応性喪失など） | Rules of React違反によるコンパイラのbail-out確認 |
+| 主な強み | $O(k)$ の細粒度更新、VDOMオーバーヘッド最小化 | 既存のReact資産とエコシステムを保ったまま自動最適化 |
+
+### どちらを選ぶべきか
+
+両者に絶対的な優劣はなく、UIの更新特性とチームの制約で選ぶのが現実的である。
+
+- **Signals基盤のスタック（Solid、Vue 3.6 Vapor、Svelte 5、Angular Zonelessなど）が向くケース**:
+  - 毎秒数十回以上の部分更新が走る相場ボード、スプレッドシート、ノードエディタ、リアルタイム計測ダッシュボード、共同編集キャンバスなど $N$ が大きく $k$ が小さいUI。
+  - コンポーネントのライフサイクルから切り離したドメインモデルや状態ストアを、そのまま反応性グラフとして表現したい場合。
+  - 仮想DOMのメモリ消費や初期起動コストを極力抑えたい低スペック端末や組み込みWebView環境。
+- **React + React Compiler 1.0 が向くケース**:
+  - 大規模なReact・React Nativeコードベースと既存エコシステム（デザインシステム、フォーム、ルーター）を運用しており、チーム全体のメンタルモデル切り替えコストが大きい場合。
+  - フォーム・一覧・詳細画面が中心で、手動の `useMemo`・`useCallback` を減らしつつ `eslint-plugin-react-hooks` のコンパイラ診断で不変性ルールを徹底したい場合。
+  - React Server Components、Suspense、Concurrent Transitionを軸にアーキテクチャを組んでいる場合。
+
+### TC39 Signals標準化の展望
+
+2026年12月時点で、**TC39 Signals提案（`tc39/proposal-signals`）はStage 1** にある。2024年4月にStage 1へ入って以降、Angular、Vue、Solid、Preact、Ember、Qwik、MobXといった主要フレームワークの作者陣が協働し、`signal-polyfill` を用いたプロトタイピングと意味論のすり合わせを続けている。
+
+この提案の立ち位置は明確である。アプリケーション開発者が直接使う高水準UI APIを標準化するのではなく、**フレームワークとライブラリが共有する低水準の相互運用レイヤー**（`Signal.State`、`Signal.Computed`、`Signal.subtle.Watcher`）を言語仕様に置く試みである。
+
+- **標準化で期待される効果**: 異なるフレームワークや独立した状態管理ライブラリが単一の反応性グラフ上でグリッチなく連携でき、ブラウザのDevToolsが統一形式でシグナル依存グラフを可視化でき、JSエンジンがシグナルノードのメモリ配置やGCをネイティブに最適化する余地が生まれる。
+- **Stage 2へ進むための残課題**: 購読者がいなくなった `Computed` ノードのGC意味論、`Watcher` の通知タイミングと各フレームワークのバッチキューの整合、エラーキャッシュの規約、さらにSolid 2.0などが切り拓く非同期グラフと同期プリミティブの境界設計など、細かな仕様合意が続けられている。
+
+現場でどのフレームワークを選ぶにしても、3色push-pullマーキング・等価カットオフ・動的依存の再収集・バッチフラッシュという4つの仕組みを押さえておけば、Signalsエコシステム全体とReact Compilerが解こうとしている問題の本質を同じ視座から見渡せる。
+
+---
+
+## 参考資料
+
+- [TC39 Proposal: JavaScript Signals](https://github.com/tc39/proposal-signals)
+- [React Compiler v1.0 Official Release (React Blog)](https://react.dev/blog/2025/10/07/react-compiler-1)
+- [Vue.js Reactivity in Depth](https://vuejs.org/guide/extras/reactivity-in-depth.html)
+- [Vue Core Repository (Vue 3.6 & Vapor Mode)](https://github.com/vuejs/core)
+- [SolidJS Official Documentation & Repository](https://github.com/solidjs/solid)
+- [Angular Signals Guide](https://angular.dev/guide/signals)
+- [Angular Zoneless Change Detection Guide](https://angular.dev/guide/zoneless)
+- [Svelte 5 Runes Documentation](https://svelte.dev/docs/svelte/what-are-runes)
+- [Preact Signals Guide](https://preactjs.com/guide/v10/signals/)
+- [Qwik State & Signals Documentation](https://qwik.dev/docs/components/state/)
