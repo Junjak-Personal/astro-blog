@@ -1,0 +1,49 @@
+---
+title: 運まかせコーヒー
+duration: 2026-12-31 ~ 2026-12-31
+techStacks: ['javascript']
+thumbnail: /images/playground/unppal-coffee/01-rescue-ufo.webp
+description: コーヒーを賭けるドット絵ゲームです。<br/>レバーを引くと結果がランダムに決まります。
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> このゲームと紹介文はAIで作成しました。
+
+## 説明
+
+コーヒーを賭けて遊ぶドット絵のゲームです。  
+最大30人までキャラクターを選び、レバーを引くと結果がランダムに決まります。  
+インストールや登録なしで、ブラウザーですぐに遊べます。  
+ゲーム画面は韓国語です。
+
+- [ゲームで遊ぶ](https://unppal-coffee.jun-devlog.win/)
+
+## モード
+
+### コーヒー救済
+
+雷、猫の手、UFOなどの災難が参加者を脱落させ、順位を決めます。  
+上位の人が無料でコーヒーをもらえます。  
+何位までもらえるかは開始前に選びます。  
+10人以上では、一度に複数人が脱落します。
+
+### コーヒーのおごり
+
+コーヒーをおごる人ともらう人を別々に選び、ペアにします。  
+選ばれた人が「反射！」でほかの人に回すこともあります。
+
+<ImageLoader src="/images/playground/unppal-coffee/02-buy-reflect.webp" alt="選ばれた人が反射し、矢印が別のキャラクターに移った画面" width={1152} height={600} />
+
+<ImageLoader src="/images/playground/unppal-coffee/03-buy-result.webp" alt="おごる人ともらう人がペアになった結果画面" width={1152} height={600} />
+
+## 機能
+
+- 結果は開始時にすべてランダムで決まります。  
+  災難はその結果を見せる演出です。
+- 名前をカンマで区切ると、複数人をまとめて追加できます。
+- 自動進行と2倍速に対応しています。
+- 結果をテキストでコピーし、グループチャットに貼り付けられます。
