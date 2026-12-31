@@ -1,0 +1,70 @@
+---
+title: Sheep New Year 2027
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['javascript']
+thumbnail: /images/playground/sheep-2027/01-new-year.webp
+description: Shear a sheep to start the new year.<br/>Then write a wish or draw a fortune.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> This card and its introduction were made with AI.
+
+## Description
+
+An interactive card for 2027, the Year of the Red Sheep.  
+Its Korean title wishes you happiness “yangkkeot”, which means “to your heart’s content”.  
+“Yang” is also the Korean word for sheep, so the title is a pun.  
+Shear off the old wool to bring in the new year, then write a wish or draw a fortune.  
+It runs in the browser with no installation or sign-up.  
+The card is in Korean.
+
+- [Open the card](https://sheep-2027.jun-devlog.win/)
+
+## How It Works
+
+### Shear the Old Wool
+
+Press and rub the sheep with the clippers to cut its wool.  
+Tags stuck in the wool fall off too, with labels such as “overtime”, “card bill”, and “gave up in three days”.  
+A button below the sheep shears it all for you.
+
+<ImageLoader src="/images/playground/sheep-2027/02-shear.webp" alt="Clippers cutting the sheep’s wool, which has yellow tags in Korean for overtime, card bill, and other worries" width={1152} height={600} />
+
+### The New Year
+
+Once the sheep is shorn, the wool flies up and forms the number 2027.  
+The sun rises and the sheep grows a new red coat.  
+Tap the sheep and it bleats and jumps.
+
+### Write a Wish
+
+Type a wish of up to 12 characters and the wool regroups to spell it out.
+
+<ImageLoader src="/images/playground/sheep-2027/03-wish.webp" alt="Wool spelling a Korean wish to leave work on time, above the red sheep" width={1152} height={600} />
+
+### Draw a Fortune
+
+Fortune sticks come in a santong, a container that Korean fortune tellers shake to draw a stick.  
+Shake it until one stick rises, and a fortune sheet unrolls.  
+The result is random: great luck, medium luck, small luck, or “twist luck”, where things turn around.  
+The sheet also covers money, work, love, and health, plus a lucky color, time, and item.
+
+<ImageLoader src="/images/playground/sheep-2027/04-fortune.webp" alt="A Korean fortune sheet showing great luck, with bars for money, work, love, and health" width={1152} height={600} />
+
+### Draw a Label
+
+This is a shorter fortune that looks like a laundry care label.  
+It lists three ingredients of your year as percentages, with friendly advice next to the washing symbols.
+
+<ImageLoader src="/images/playground/sheep-2027/05-label.webp" alt="A care label in Korean listing 46% stamina, 34% courage, and 20% surprise vacation, with three lines of advice" width={1152} height={600} />
+
+## Features
+
+- You can also spell out the fortune you drew in wool.
+- If shaking is difficult, a button shakes the container for you.
+- The button at the top right turns the sound off.
+- You can start over and shear the sheep again.
