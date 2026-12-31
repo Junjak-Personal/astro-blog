@@ -1,0 +1,71 @@
+---
+title: jun's 양조장
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['typescript', 'viteplus', 'docker', 'cloudflare']
+thumbnail: /images/playground/juns-brewery/01-bottle.webp
+description: 사케 14종을 직접 빚는 도트 게임입니다.<br/>손님 주문 15건에 맞춰 빚습니다.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> 이 게임과 소개 글은 AI로 만들었습니다.
+
+## 설명
+
+사케를 정미부터 마무리까지 직접 빚는 픽셀 아트 게임입니다.  
+술은 모두 14종이고, 정미, 누룩, 효모, 주모, 담금, 발효, 압착, 마무리 순서로 빚습니다.  
+쌀, 효모, 물을 고르고 공정을 조작하는 데 따라 술의 성분과 라벨에 적히는 이름이 달라집니다.  
+설치나 로그인 없이 브라우저에서 바로 할 수 있습니다.
+
+- [jun's 양조장 열기](https://juns-brewery.jun-devlog.win/)
+- [니혼슈 완전 가이드 읽기](/blog/tasting/nihonshu-guide)
+
+게임에 나오는 술 종류와 공정은 니혼슈 가이드에 자세히 적었습니다.  
+소리가 나는 게임이며, 오른쪽 위 스피커 버튼으로 끌 수 있습니다.
+
+## 하는 방법
+
+### 주문 받기
+
+첫 화면에서 「주문 받기」를 누르면 손님 15명의 주문이 나옵니다.  
+주문을 하나 고르고, 어울리는 술을 골라 「이 술 빚기」를 누릅니다.  
+술을 완성하면 조건을 얼마나 맞췄는지에 따라 별을 최대 세 개 받습니다.  
+주문을 받지 않고 원하는 술을 빚어도 됩니다.
+
+<ImageLoader src="/images/playground/juns-brewery/ko/02-orders.webp" alt="초밥집 사장님, 갈빗집 이모님 등 손님의 주문과 조건이 카드로 나온 화면" width={1152} height={720} />
+
+### 문지르기와 길게 누르기
+
+공정마다 조작이 다르며, 할 일은 화면 아래에 나옵니다.  
+쌀을 깎을 때는 쌀알을 누른 채 문지릅니다.  
+너무 빨리 문지르면 쌀에 금이 갑니다.  
+물을 붓거나 술덧을 식히거나 술을 짤 때는 화면을 길게 누릅니다.
+
+<ImageLoader src="/images/playground/juns-brewery/ko/03-milling.webp" alt="숫돌로 쌀알을 문질러 깎는 정미 화면과 정미보합 막대" width={1152} height={720} />
+
+### 대신 해 주기
+
+조작이 어려우면 「대신 해 주기」를 누릅니다.  
+주문을 받았다면 그 조건에 맞추는 쪽으로 진행합니다.  
+도중에 화면을 누르면 다시 직접 할 수 있습니다.
+
+## 성분표
+
+완성한 술은 뒷라벨, 성분표, 양조 기록으로 볼 수 있습니다.  
+성분표에서는 일본주도, 산도, 아미노산도 등을 시판주 평균과 비교합니다.
+
+<ImageLoader src="/images/playground/juns-brewery/ko/04-chart.webp" alt="완성한 준마이다이긴죠 병과, 성분을 시판 긴죠주 평균과 비교한 성분표" width={1152} height={720} />
+
+- 평균은 일본 국세청 시판주류조사 2024년도에서 가져왔습니다.
+- 조사에 없는 값은 추정했고, 성분표에 * 표시를 붙였습니다.
+- 빚은 술의 값은 게임이 계산한 것이며, 실제 술을 측정한 값이 아닙니다.
+
+## 저장
+
+- 빚은 술과 주문 결과는 지금 쓰는 브라우저에만 저장됩니다.
+- 브라우저 데이터를 지우면 기록도 사라지고, 다른 기기에서는 보이지 않습니다.
+- 첫 공정을 마친 뒤에는 도중에 나가도 「이어서 빚기」로 하던 공정의 처음부터 다시 할 수 있습니다.
+- 술은 200병까지 저장되며, 넘으면 오래된 술부터 빠집니다.
