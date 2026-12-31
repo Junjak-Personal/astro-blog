@@ -24,6 +24,7 @@ import remarkMath from 'remark-math';
 import rehypeImgAttrs from './src/plugins/rehypeImgAttrs.mjs';
 import remarkLyricsBlock from './src/plugins/remarkLyricsBlock.mjs';
 import remarkMermaidToHtml, { closeMermaidRenderer } from './src/plugins/remarkMermaidToHtml.mjs';
+import rocketLoaderOptOut from './src/plugins/rocketLoaderOptOut.mjs';
 
 // https://astro.build/config
 
@@ -82,6 +83,9 @@ export default defineConfig({
   // elements. Pinned to the pre-v7 lossless behaviour; switching to 'jsx' needs a
   // visual pass over the posts first.
   compressHTML: true,
+  // ClientRouter turns prefetching on by default. The HTML is not cached at Cloudflare,
+  // so Speed Brain refuses every prefetch with a 503 and the console fills with errors.
+  prefetch: false,
   integrations: [react(), svelte(), vue(), sitemap({
     filter: (page) => !page.includes('/404'),
   }), expressiveCode({
@@ -93,7 +97,7 @@ export default defineConfig({
       'astro:build:done': closeMermaidRenderer,
       'astro:server:done': closeMermaidRenderer,
     },
-  }],
+  }, rocketLoaderOptOut()],
   image: {
     service: passthroughImageService(),
   },
