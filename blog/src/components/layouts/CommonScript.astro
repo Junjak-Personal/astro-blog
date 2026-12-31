@@ -13,6 +13,12 @@ function aosInit() {
 aosInit();
 document.addEventListener('astro:after-swap', aosInit);
 </script>
+<!-- fallback for broken server-rendered images -->
+<script>
+import { initImageFallback } from '@/utils/imageFallback';
+
+initImageFallback();
+</script>
 <!-- lozad -->
 <script>
 import lozad from 'lozad';

@@ -93,7 +93,7 @@ function resolveThumb(item: PolaroidImage): string {
                   alt={item.alt ?? item.title}
                   loading="lazy"
                   decoding="async"
-                  onerror={`this.onerror=null;this.src='${item.src}'`}
+                  data-image-fallback={item.src}
                 />
               </div>
               <div class="scrapbook-polaroid-card__caption-row">

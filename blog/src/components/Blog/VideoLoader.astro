@@ -1,5 +1,6 @@
 ---
 import { Zorn } from '@minpluto/zorn';
+import ZornActions from './ZornActions.astro';
 
 interface Props {
   src: string;
@@ -9,11 +10,13 @@ const { src } = Astro.props;
 const uuid = crypto.randomUUID();
 ---
 
-<Zorn
-  PlayerName={uuid}
-  Video={src}
-  ShowBackAndForward
-  ShowPlaybackRate
-  BigPlayButton
-  Settings={[]}
-/>
+<ZornActions>
+  <Zorn
+    PlayerName={uuid}
+    Video={src}
+    ShowBackAndForward
+    ShowPlaybackRate
+    BigPlayButton
+    Settings={[]}
+  />
+</ZornActions>

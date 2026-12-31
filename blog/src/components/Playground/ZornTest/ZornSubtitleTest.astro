@@ -1,34 +1,37 @@
 ---
 import { Zorn } from '@minpluto/zorn';
+import ZornActions from '@/components/Blog/ZornActions.astro';
 ---
 
-<Zorn
-  PlayerName="Junjak222"
-  Video="https://www.jun-devlog.win/files/blog/diary/japan-around-trip/assets/IMG_3043.MOV"
-  Subtitles
-  ShowBackAndForward
-  ShowPlaybackRate
-  BigPlayButton
-  Settings={[
-    {
-      Type: 'Button',
-      Name: 'Subtitles',
-      Action: 'document.querySelector(\'#zorn-player-Junjak222 #zorn-menu-subtitles\').style.display = \'flex\'',
-    },
-  ]}
->
-  <slot slot="subtitles">
-    <track
-      kind="subtitles"
-      src="/vtts/testsub.vtt"
-      label="Korean"
-      srclang="ko"
-    />
-    <track
-      kind="subtitles"
-      src="/vtts/testsub.vtt"
-      label="Japanese"
-      srclang="ja"
-    />
-  </slot>
-</Zorn>
+<ZornActions>
+  <Zorn
+    PlayerName="Junjak222"
+    Video="https://www.jun-devlog.win/files/blog/diary/japan-around-trip/assets/IMG_3043.MOV"
+    Subtitles
+    ShowBackAndForward
+    ShowPlaybackRate
+    BigPlayButton
+    Settings={[
+      {
+        Type: 'Button',
+        Name: 'Subtitles',
+        Action: 'document.querySelector(\'#zorn-player-Junjak222 #zorn-menu-subtitles\').style.display = \'flex\'',
+      },
+    ]}
+  >
+    <slot slot="subtitles">
+      <track
+        kind="subtitles"
+        src="/vtts/testsub.vtt"
+        label="Korean"
+        srclang="ko"
+      />
+      <track
+        kind="subtitles"
+        src="/vtts/testsub.vtt"
+        label="Japanese"
+        srclang="ja"
+      />
+    </slot>
+  </Zorn>
+</ZornActions>
