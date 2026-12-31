@@ -1,10 +1,8 @@
 import type { Locale } from '@/i18n';
 import type { StringKeyType } from '@/types/commonType.ts';
-import { useStore } from '@nanostores/react';
 import { motion } from 'framer-motion';
 // @flow
 import * as React from 'react';
-import { useEffect, useState } from 'react';
 import { EachProject } from '@/components/About/ChronicleComp/EachProject.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card.tsx';
@@ -13,7 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator.tsx';
 import { aboutMessages } from '@/i18n/about';
 import { useI18n } from '@/i18n/react';
-import { $theme } from '@/store/system.ts';
+import { themedIcon } from '@/utils/getTechIcons';
 
 type Props = {
   locale?: Locale;
@@ -23,50 +21,38 @@ type Props = {
 
 export function UnivTimeline({ locale: initialLocale, isOpen, handleOpenChange }: Props) {
   const { locale, t } = useI18n(initialLocale, aboutMessages);
-  const theme = useStore($theme);
-  const [isHydrated, setIsHydrated] = useState(false);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  function projectList(mode: string) {
+  function projectList() {
     return [
-      { title: t('about.drone_title', '실시간 드론 관제 웹'), duration: '2021.03 ~ 2021.06', desc: t('about.univ_project_1', '대학교 캡스톤 프로젝트로, 당시 인턴 생활을 했던 트웬티온스와 같이 협업하여 진행하였습니다.\n웹 상에서 웹 소켓 통신을 통해 실시간으로 드론의 위치를 지도에 표시해주는 시스템으로, 프로젝트 구성 및 웹소켓 통신 등의 역할을 맡았습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/javascript.svg`, techName: 'Javascript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/nuxt.svg`, techName: 'Nuxt' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/webpack.svg`, techName: 'Webpack' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/socketdotio.svg`, techName: 'Socket IO' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/swagger.svg`, techName: 'Swagger CodeGen' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-          ]
-        : [] },
-      { title: t('about.youtube_title', '내용 기반 유튜브 영상 추천 시스템'), duration: '2020.03 ~ 2020.7', desc: t('about.univ_project_2', '대학교 캡스톤 프로젝트로, 비디오 벡터를 학습한 딥러닝 모델을 통해 유튜브 영상을 입력하면 관련 태그를 분석해 다른 유튜브 영상을 추천하는 시스템입니다.\n해당 프로젝트에서 프론트화면 구성, 웹 영역과 파이썬 영역 연결, 영상 피쳐맵 추출 등의 역할을 맡았습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/javascript.svg`, techName: 'Javascript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/webpack.svg`, techName: 'Webpack' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuetify.svg`, techName: 'Vuetify' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/python.svg`, techName: 'Python' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/mediapipe.svg`, techName: 'MediaPipe' },
-          ]
-        : [] },
-      { title: 'Nuwbies', duration: '2019.07 ~ 2020.03', desc: t('about.univ_project_3', '나고야대학 유학 시절에 진행한 일본 대학 커뮤니티 사이트 제작 프로젝트이며, 웹 개발을 본격적으로 시작하게 된 계기가 되어준 프로젝트입니다.\n웹 쪽은 Vue 기반으로 제작하였고, 모바일은 Flutter로 개발하였습니다.\n웹, 모바일, 백엔드 부분을 담당하여 개발을 진행했습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/javascript.svg`, techName: 'Javascript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/webpack.svg`, techName: 'Webpack' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuetify.svg`, techName: 'Vuetify' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/flutter.svg`, techName: 'Flutter' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/express.svg`, techName: 'Express' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/mongodb.svg`, techName: 'MongoDB' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/amazons3.svg`, techName: 'Amazon S3' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/amazonec2.svg`, techName: 'Amazon EC2' },
-          ]
-        : [] },
+      { title: t('about.drone_title', '실시간 드론 관제 웹'), duration: '2021.03 ~ 2021.06', desc: t('about.univ_project_1', '대학교 캡스톤 프로젝트로, 당시 인턴 생활을 했던 트웬티온스와 같이 협업하여 진행하였습니다.\n웹 상에서 웹 소켓 통신을 통해 실시간으로 드론의 위치를 지도에 표시해주는 시스템으로, 프로젝트 구성 및 웹소켓 통신 등의 역할을 맡았습니다.'), techStackIcon: [
+        themedIcon('javascript', 'Javascript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('nuxt', 'Nuxt'),
+        themedIcon('webpack', 'Webpack'),
+        themedIcon('antdesign', 'Ant Design Vue'),
+        themedIcon('socketdotio', 'Socket IO'),
+        themedIcon('swagger', 'Swagger CodeGen'),
+        themedIcon('gitlab', 'Gitlab CI'),
+      ] },
+      { title: t('about.youtube_title', '내용 기반 유튜브 영상 추천 시스템'), duration: '2020.03 ~ 2020.7', desc: t('about.univ_project_2', '대학교 캡스톤 프로젝트로, 비디오 벡터를 학습한 딥러닝 모델을 통해 유튜브 영상을 입력하면 관련 태그를 분석해 다른 유튜브 영상을 추천하는 시스템입니다.\n해당 프로젝트에서 프론트화면 구성, 웹 영역과 파이썬 영역 연결, 영상 피쳐맵 추출 등의 역할을 맡았습니다.'), techStackIcon: [
+        themedIcon('javascript', 'Javascript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('webpack', 'Webpack'),
+        themedIcon('vuetify', 'Vuetify'),
+        themedIcon('python', 'Python'),
+        themedIcon('mediapipe', 'MediaPipe'),
+      ] },
+      { title: 'Nuwbies', duration: '2019.07 ~ 2020.03', desc: t('about.univ_project_3', '나고야대학 유학 시절에 진행한 일본 대학 커뮤니티 사이트 제작 프로젝트이며, 웹 개발을 본격적으로 시작하게 된 계기가 되어준 프로젝트입니다.\n웹 쪽은 Vue 기반으로 제작하였고, 모바일은 Flutter로 개발하였습니다.\n웹, 모바일, 백엔드 부분을 담당하여 개발을 진행했습니다.'), techStackIcon: [
+        themedIcon('javascript', 'Javascript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('webpack', 'Webpack'),
+        themedIcon('vuetify', 'Vuetify'),
+        themedIcon('flutter', 'Flutter'),
+        themedIcon('express', 'Express'),
+        themedIcon('mongodb', 'MongoDB'),
+        themedIcon('amazons3', 'Amazon S3'),
+        themedIcon('amazonec2', 'Amazon EC2'),
+      ] },
     ];
   }
 
@@ -113,11 +99,11 @@ export function UnivTimeline({ locale: initialLocale, isOpen, handleOpenChange }
               </CardDescription>
               <Separator className="mt-4" />
               <ul className="p-4">
-                {projectList(theme).map((project, idx) => {
+                {projectList().map((project, idx) => {
                   return (
                     <li className="" key={`twoz-3rd-project-${project.title}`}>
                       <EachProject locale={locale} {...project}></EachProject>
-                      {projectList(theme).length - 1 === idx || <Separator className="my-4" /> }
+                      {projectList().length - 1 === idx || <Separator className="my-4" /> }
                     </li>
                   );
                 })}

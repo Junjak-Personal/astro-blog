@@ -24,6 +24,7 @@ type Props = {
 
 export function TechIcon({ iconUrl, techName, backgroundSize, iconSize, hoverSize }: Props) {
   const [isHovered, setIsHovered] = useState(false);
+  const imgClass = `${iconSize || 'w-12 h-12'} object-contain`;
 
   return (
     <div
@@ -36,7 +37,16 @@ export function TechIcon({ iconUrl, techName, backgroundSize, iconSize, hoverSiz
    ${backgroundSize || 'w-16 h-16'}   bg-neutral-50 dark:bg-neutral-800 rounded-md shadow-md`}
         whileHover={{ scale: 1.2 }}
       >
-        <img src={iconUrl} className={`${iconSize || 'w-12 h-12'} object-contain`} alt={techName} loading="lazy" />
+        {/* 테마를 JS 로 읽어 src 를 고르면 SSR HTML(항상 dark)과 어긋나고, React 는 hydration 때
+            속성을 고치지 않아 틀린 아이콘이 남는다. 숨은 쪽은 lazy 라서 내려받지 않는다. */}
+        {iconUrl.light === iconUrl.dark
+          ? <img src={iconUrl.light} className={imgClass} alt={techName} loading="lazy" />
+          : (
+              <>
+                <img src={iconUrl.light} className={`${imgClass} dark:hidden`} alt={techName} loading="lazy" />
+                <img src={iconUrl.dark} className={`${imgClass} hidden dark:block`} alt={techName} loading="lazy" />
+              </>
+            )}
       </motion.div>
 
       <motion.div

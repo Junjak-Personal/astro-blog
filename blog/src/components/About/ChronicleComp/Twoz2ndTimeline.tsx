@@ -1,10 +1,8 @@
 import type { Locale } from '@/i18n';
 import type { StringKeyType } from '@/types/commonType.ts';
-import { useStore } from '@nanostores/react';
 import { motion } from 'framer-motion';
 // @flow
 import * as React from 'react';
-import { useEffect, useState } from 'react';
 import { EachProject } from '@/components/About/ChronicleComp/EachProject.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card.tsx';
@@ -13,7 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator.tsx';
 import { aboutMessages } from '@/i18n/about';
 import { useI18n } from '@/i18n/react';
-import { $theme } from '@/store/system.ts';
+import { themedIcon } from '@/utils/getTechIcons';
 
 type Props = {
   locale?: Locale;
@@ -23,87 +21,69 @@ type Props = {
 
 export function Twoz2ndTimeline({ locale: initialLocale, isOpen, handleOpenChange }: Props) {
   const { locale, t } = useI18n(initialLocale, aboutMessages);
-  const theme = useStore($theme);
-  const [isHydrated, setIsHydrated] = useState(false);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  function projectList(mode: string) {
+  function projectList() {
     return [
-      { title: '3D Editor', duration: '2023.06 ~ 2024.08', desc: t('about.twoz2nd_project_1', 'Unity WebGL을 활용한 3D Editor.\nUnity WebGL에서 제공하는 API(다른 분이 개발)을 활용하여 3D 오브젝트들을 배치 및 컨트롤하는 에디터를 개발하는 프로젝트입니다.\nWeb 쪽은 설계/디자인 포함 단독으로 개발을 진행했습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/typescript.svg`, techName: 'Typescript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vite.svg`, techName: 'Vite' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/unity.svg`, techName: 'Unity WebGL' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-          ]
-        : [] },
+      { title: '3D Editor', duration: '2023.06 ~ 2024.08', desc: t('about.twoz2nd_project_1', 'Unity WebGL을 활용한 3D Editor.\nUnity WebGL에서 제공하는 API(다른 분이 개발)을 활용하여 3D 오브젝트들을 배치 및 컨트롤하는 에디터를 개발하는 프로젝트입니다.\nWeb 쪽은 설계/디자인 포함 단독으로 개발을 진행했습니다.'), techStackIcon: [
+        themedIcon('typescript', 'Typescript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('vite', 'Vite'),
+        themedIcon('unity', 'Unity WebGL'),
+        themedIcon('antdesign', 'Ant Design Vue'),
+        themedIcon('gitlab', 'Gitlab CI'),
+      ] },
       {
         title: '3D Viewer',
         duration: '2023.03 ~ 2024.08',
         desc: t('about.twoz2nd_project_2', 'Unity WebGL을 활용한 3D Viewer.\n초기에는 3D Editor 없이 수동으로 좌표를 통해 배치하여 웹 사이트에 올렸으나, 3D Editor 개발 후 이를 활용하고 여러 기능들을 추가한 프로젝트.\n이 프로젝트 기반으로 다른 3D가 필요한 프로젝트에 도입되었습니다.'),
-        techStackIcon: isHydrated
-          ? [
-              { iconUrl: `/images/icon/tech-stack/${mode}/typescript.svg`, techName: 'Typescript' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/vite.svg`, techName: 'Vite' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/unity.svg`, techName: 'Unity WebGL' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-            ]
-          : [],
+        techStackIcon: [
+          themedIcon('typescript', 'Typescript'),
+          themedIcon('vuedotjs', 'Vue'),
+          themedIcon('vite', 'Vite'),
+          themedIcon('unity', 'Unity WebGL'),
+          themedIcon('antdesign', 'Ant Design Vue'),
+          themedIcon('gitlab', 'Gitlab CI'),
+        ],
       },
-      { title: 'ACUPS SI', duration: '2023.01 ~ 2023.10', desc: t('about.twoz2nd_project_3', 'ACUPS의 상태, 정보들을 모니터링하는 웹 사이트를 구축하는 프로젝트입니다.\nDraw.io를 통하여 계통도를 그리고 웹에서 상태에 따라 색상, 값들을 변경하는 작업을 거쳤습니다.\n프론트엔드 쪽 단독으로 개발을 맡았습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/javascript.svg`, techName: 'Javascript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/nuxt.svg`, techName: 'Nuxt' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/webpack.svg`, techName: 'Webpack' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/swagger.svg`, techName: 'Swagger CodeGen' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-          ]
-        : [] },
-      { title: 'Viven', duration: '2023.01 ~ 2024.03', desc: t('about.twoz2nd_project_4', '사내의 메타버스 프로덕트인 Viven의 웹 사이트 구축하는 프로젝트입니다.\n특이사항으로는 Viven Unity내에서 UI 중 일부를 웹뷰로 표현하기 때문에 Unity와 WebView 간의 통신이 있습니다.\n프론트엔드 쪽 리드 개발자를 담당하였고, 백엔드도 일부 다루었습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/javascript.svg`, techName: 'Javascript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/typescript.svg`, techName: 'Typescript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vite.svg`, techName: 'Vite' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/spring.svg`, techName: 'Spring' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/postgresql.svg`, techName: 'PostgreSQL' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/swagger.svg`, techName: 'Swagger CodeGen' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-          ]
-        : [] },
-      { title: 'EMS SI', duration: '2022.06 ~ 2023.01', desc: t('about.twoz2nd_project_5', '테양광 에너지 상태, 정보들을 모니터링하는 웹 사이트를 구축하는 프로젝트입니다.\nDraw.io를 통하여 계통도를 그리고 웹에서 상태에 따라 색상, 값들을 변경하는 작업을 거쳤고, NodeRed를 통하여 공공 API 조회 및 데이터 수집 등을 진행해였습니다.\n해당 프로젝트에서 프론트엔드 쪽 리드 개발자를 담당하였습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/javascript.svg`, techName: 'Javascript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/nuxt.svg`, techName: 'Nuxt' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/webpack.svg`, techName: 'Webpack' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/swagger.svg`, techName: 'Swagger CodeGen' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/nodered.svg`, techName: 'Node-RED' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-          ]
-        : [] },
-      { title: 'Spinel', duration: '2021.09 ~ 2024.08', desc: t('about.twoz2nd_project_6', '인턴 시절에 진행한 프로젝트를 이어 진행하였습니다.\n새로운 기능 개발, 성능 이슈 해결, 솔루션화 등을 진행했습니다.\n해당 프로젝트에서 프론트엔드 쪽 리드 개발자를 담당하였습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/javascript.svg`, techName: 'Javascript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/nuxt.svg`, techName: 'Nuxt' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/webpack.svg`, techName: 'Webpack' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/swagger.svg`, techName: 'Swagger CodeGen' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-          ]
-        : [] },
+      { title: 'ACUPS SI', duration: '2023.01 ~ 2023.10', desc: t('about.twoz2nd_project_3', 'ACUPS의 상태, 정보들을 모니터링하는 웹 사이트를 구축하는 프로젝트입니다.\nDraw.io를 통하여 계통도를 그리고 웹에서 상태에 따라 색상, 값들을 변경하는 작업을 거쳤습니다.\n프론트엔드 쪽 단독으로 개발을 맡았습니다.'), techStackIcon: [
+        themedIcon('javascript', 'Javascript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('nuxt', 'Nuxt'),
+        themedIcon('webpack', 'Webpack'),
+        themedIcon('antdesign', 'Ant Design Vue'),
+        themedIcon('swagger', 'Swagger CodeGen'),
+        themedIcon('gitlab', 'Gitlab CI'),
+      ] },
+      { title: 'Viven', duration: '2023.01 ~ 2024.03', desc: t('about.twoz2nd_project_4', '사내의 메타버스 프로덕트인 Viven의 웹 사이트 구축하는 프로젝트입니다.\n특이사항으로는 Viven Unity내에서 UI 중 일부를 웹뷰로 표현하기 때문에 Unity와 WebView 간의 통신이 있습니다.\n프론트엔드 쪽 리드 개발자를 담당하였고, 백엔드도 일부 다루었습니다.'), techStackIcon: [
+        themedIcon('javascript', 'Javascript'),
+        themedIcon('typescript', 'Typescript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('vite', 'Vite'),
+        themedIcon('antdesign', 'Ant Design Vue'),
+        themedIcon('spring', 'Spring'),
+        themedIcon('postgresql', 'PostgreSQL'),
+        themedIcon('swagger', 'Swagger CodeGen'),
+        themedIcon('gitlab', 'Gitlab CI'),
+      ] },
+      { title: 'EMS SI', duration: '2022.06 ~ 2023.01', desc: t('about.twoz2nd_project_5', '테양광 에너지 상태, 정보들을 모니터링하는 웹 사이트를 구축하는 프로젝트입니다.\nDraw.io를 통하여 계통도를 그리고 웹에서 상태에 따라 색상, 값들을 변경하는 작업을 거쳤고, NodeRed를 통하여 공공 API 조회 및 데이터 수집 등을 진행해였습니다.\n해당 프로젝트에서 프론트엔드 쪽 리드 개발자를 담당하였습니다.'), techStackIcon: [
+        themedIcon('javascript', 'Javascript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('nuxt', 'Nuxt'),
+        themedIcon('webpack', 'Webpack'),
+        themedIcon('antdesign', 'Ant Design Vue'),
+        themedIcon('swagger', 'Swagger CodeGen'),
+        themedIcon('nodered', 'Node-RED'),
+        themedIcon('gitlab', 'Gitlab CI'),
+      ] },
+      { title: 'Spinel', duration: '2021.09 ~ 2024.08', desc: t('about.twoz2nd_project_6', '인턴 시절에 진행한 프로젝트를 이어 진행하였습니다.\n새로운 기능 개발, 성능 이슈 해결, 솔루션화 등을 진행했습니다.\n해당 프로젝트에서 프론트엔드 쪽 리드 개발자를 담당하였습니다.'), techStackIcon: [
+        themedIcon('javascript', 'Javascript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('nuxt', 'Nuxt'),
+        themedIcon('webpack', 'Webpack'),
+        themedIcon('antdesign', 'Ant Design Vue'),
+        themedIcon('swagger', 'Swagger CodeGen'),
+        themedIcon('gitlab', 'Gitlab CI'),
+      ] },
     ];
   }
 
@@ -154,11 +134,11 @@ export function Twoz2ndTimeline({ locale: initialLocale, isOpen, handleOpenChang
               </CardDescription>
               <Separator className="mt-4" />
               <ul className="p-4">
-                {projectList(theme).map((project, idx) => {
+                {projectList().map((project, idx) => {
                   return (
                     <li className="" key={`twoz-3rd-project-${project.title}`}>
                       <EachProject locale={locale} {...project}></EachProject>
-                      {projectList(theme).length - 1 === idx || <Separator className="my-4" /> }
+                      {projectList().length - 1 === idx || <Separator className="my-4" /> }
                     </li>
                   );
                 })}

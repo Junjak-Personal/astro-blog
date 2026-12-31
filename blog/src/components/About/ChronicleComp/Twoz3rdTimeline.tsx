@@ -1,10 +1,8 @@
 import type { Locale } from '@/i18n';
 import type { StringKeyType } from '@/types/commonType.ts';
-import { useStore } from '@nanostores/react';
 import { motion } from 'framer-motion';
 // @flow
 import * as React from 'react';
-import { useEffect, useState } from 'react';
 import { EachProject } from '@/components/About/ChronicleComp/EachProject.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card.tsx';
@@ -13,7 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator.tsx';
 import { aboutMessages } from '@/i18n/about';
 import { useI18n } from '@/i18n/react';
-import { $theme } from '@/store/system.ts';
+import { themedIcon } from '@/utils/getTechIcons';
 
 type Props = {
   locale?: Locale;
@@ -23,41 +21,31 @@ type Props = {
 
 export function Twoz3rdTimeline({ locale: initialLocale, isOpen, handleOpenChange }: Props) {
   const { locale, t } = useI18n(initialLocale, aboutMessages);
-  const theme = useStore($theme);
-  const [isHydrated, setIsHydrated] = useState(false);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  function projectList(mode: string) {
+  function projectList() {
     return [
-      { title: t('about.shared_modules_title', '사내 공통 모듈화 프로젝트'), duration: '2024.03 ~ 2024.08', desc: t('about.twoz3rd_project_1', '사내에서 진행하고 있는 여러 프로젝트에서 반복되는 패턴, 모듈들이 많았지만 파편화되어있고 버전 컨트롤이 어려운 문제점이 있었습니다.\n이를 해결하기 위해 모듈들을 공통화하여 사내 Npm Nexus에 배포, 이를 각 프로젝트에서 npm install 하는 방식으로 변경하는 프로젝트입니다.\nMonorepo로 모듈 내에서 테스트할 수 있는 패키지도 포함하였습니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/typescript.svg`, techName: 'Typescript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/vite.svg`, techName: 'Vite' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/npm.svg`, techName: 'Npm workspace' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/sonatype.svg`, techName: 'Sonatype Nexus' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/wijmo.svg`, techName: 'Wijmo Grid' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-          ]
-        : [] },
+      { title: t('about.shared_modules_title', '사내 공통 모듈화 프로젝트'), duration: '2024.03 ~ 2024.08', desc: t('about.twoz3rd_project_1', '사내에서 진행하고 있는 여러 프로젝트에서 반복되는 패턴, 모듈들이 많았지만 파편화되어있고 버전 컨트롤이 어려운 문제점이 있었습니다.\n이를 해결하기 위해 모듈들을 공통화하여 사내 Npm Nexus에 배포, 이를 각 프로젝트에서 npm install 하는 방식으로 변경하는 프로젝트입니다.\nMonorepo로 모듈 내에서 테스트할 수 있는 패키지도 포함하였습니다.'), techStackIcon: [
+        themedIcon('typescript', 'Typescript'),
+        themedIcon('vuedotjs', 'Vue'),
+        themedIcon('vite', 'Vite'),
+        themedIcon('npm', 'Npm workspace'),
+        themedIcon('sonatype', 'Sonatype Nexus'),
+        themedIcon('wijmo', 'Wijmo Grid'),
+        themedIcon('gitlab', 'Gitlab CI'),
+      ] },
       {
         title: t('about.fms_renewal_title', 'FMS 리뉴얼'),
         duration: '2024.02 ~ 2024.08',
         desc: t('about.twoz3rd_project_2', '기존 Nuxt2로 개발되어있던 FMS를 TS, Vue3, Vite 기반으로 변경하고 디자인, 설계 부분도 변경하여 솔루션화하는 프로젝트입니다.\n웹, 모바일 버전이 있으며 해당 프로젝트 기반으로 이후 납품될 FMS가 구성되었습니다.\n해당 프로젝트에서 프론트엔드 쪽 리드 개발자를 담당하였습니다.'),
-        techStackIcon: isHydrated
-          ? [
-              { iconUrl: `/images/icon/tech-stack/${mode}/typescript.svg`, techName: 'Typescript' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/vuedotjs.svg`, techName: 'Vue' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/vite.svg`, techName: 'Vite' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/wijmo.svg`, techName: 'Wijmo Grid' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/antdesign.svg`, techName: 'Ant Design Vue' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/swagger.svg`, techName: 'Swagger CodeGen' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/gitlab.svg`, techName: 'Gitlab CI' },
-            ]
-          : [],
+        techStackIcon: [
+          themedIcon('typescript', 'Typescript'),
+          themedIcon('vuedotjs', 'Vue'),
+          themedIcon('vite', 'Vite'),
+          themedIcon('wijmo', 'Wijmo Grid'),
+          themedIcon('antdesign', 'Ant Design Vue'),
+          themedIcon('swagger', 'Swagger CodeGen'),
+          themedIcon('gitlab', 'Gitlab CI'),
+        ],
       },
     ];
   }
@@ -105,11 +93,11 @@ export function Twoz3rdTimeline({ locale: initialLocale, isOpen, handleOpenChang
               </CardDescription>
               <Separator className="mt-4" />
               <ul className="p-4">
-                {projectList(theme).map((project, idx) => {
+                {projectList().map((project, idx) => {
                   return (
                     <li className="" key={`twoz-3rd-project-${project.title}`}>
                       <EachProject locale={locale} {...project}></EachProject>
-                      {projectList(theme).length - 1 === idx || <Separator className="my-4" /> }
+                      {projectList().length - 1 === idx || <Separator className="my-4" /> }
                     </li>
                   );
                 })}
