@@ -1,0 +1,62 @@
+---
+title: Rain City
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['typescript', 'viteplus', 'docker', 'cloudflare']
+thumbnail: /images/playground/rain-city/01-city.webp
+description: A pixel-art sound toy set in a rainy city.<br/>Every raindrop plays a note.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> This toy and its introduction were made with AI.
+
+## Description
+
+A sound toy set in a pixel-art city on a rainy night.  
+Raindrops make a different sound on each roof, umbrella, and sign, and together they become music.  
+There is no score and no goal.  
+It runs in the browser with no installation or sign-up.  
+The screen is in Korean.
+
+- [Open Rain City](https://rain-city.jun-devlog.win/)
+
+This page plays sound.  
+Sound starts the first time you press the screen, and the rightmost button at the bottom turns it off.
+
+## Controls
+
+### Add Objects
+
+Press the yellow button at the bottom to see 18 kinds of objects.  
+Korean ones include a tiled roof, clay jars, a drum, a gong, and a gayageum, a Korean zither.  
+City ones include an umbrella, a shop sign, a traffic light, and a vending machine.  
+Press an object to place it in an open spot, or drag it to where you want it.
+
+<ImageLoader src="/images/playground/rain-city/02-add.webp" alt="The Add panel with 18 Korean and city objects in two rows, labeled in Korean" width={1152} height={600} />
+
+### Move and Remove
+
+Drag an object to change its note.  
+The higher you place it, the higher the note.  
+While you drag, a box appears at the bottom, and dropping the object there removes it.
+
+<ImageLoader src="/images/playground/rain-city/03-arrange.webp" alt="A rainy night city with clay jars, a wind chime, a drum, a food stall, a silk lantern, a gong, and a gayageum" width={1152} height={600} />
+
+### Make It Rain
+
+Press and hold an empty part of the sky to gather rain there.  
+The slider at the bottom changes how hard it rains.
+
+## Features
+
+- It uses only five notes, so the sounds go well together wherever you place things.
+- The sound depends on each object’s material and shape.
+- Each string of the gayageum plays its own note.
+- You can place up to 28 objects.
+- A shuffle button next to the slider moves everything to random spots, and the arrow button undoes changes.
+- Your layout is saved in the browser and is there the next time you open the page.
+- On a keyboard, choose an object with Tab, move it with the arrow keys, and remove it with Delete.
+- The art is drawn with pixelcore, an MIT-licensed pixel-art library.

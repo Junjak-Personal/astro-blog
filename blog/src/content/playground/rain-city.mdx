@@ -1,0 +1,60 @@
+---
+title: 비로 연주하는 도시
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['typescript', 'viteplus', 'docker', 'cloudflare']
+thumbnail: /images/playground/rain-city/01-city.webp
+description: 비 오는 밤 도시의 도트 소리 장난감입니다.<br/>빗방울이 부딪치면 소리가 납니다.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> 이 장난감과 소개 글은 AI로 만들었습니다.
+
+## 설명
+
+비 오는 밤 도시를 도트 그림으로 그린 소리 장난감입니다.  
+지붕, 우산, 간판에 빗방울이 부딪칠 때마다 다른 소리가 나고, 그 소리가 모여 음악이 됩니다.  
+점수나 목표는 없습니다.  
+설치나 가입 없이 브라우저에서 바로 쓸 수 있습니다.
+
+- [비로 연주하는 도시 열기](https://rain-city.jun-devlog.win/)
+
+소리가 나는 페이지입니다.  
+화면을 처음 누르면 소리가 켜지고, 아래쪽 「소리」 버튼으로 끌 수 있습니다.
+
+## 조작 방법
+
+### 더하기
+
+「더하기」를 누르면 놓을 수 있는 물체 18종이 나옵니다.  
+기와지붕, 장독대, 북, 징, 가야금 같은 한국 물건과 우산, 간판, 신호등, 자판기 같은 도시 물건이 있습니다.  
+물체를 누르면 빈자리에 놓이고, 끌면 원하는 자리에 놓을 수 있습니다.
+
+<ImageLoader src="/images/playground/rain-city/02-add.webp" alt="한국 물건과 도시 물건 18종이 두 줄로 나온 더하기 창" width={1152} height={600} />
+
+### 옮기기와 빼기
+
+물체를 끌어 옮기면 음이 바뀝니다.  
+높이 놓을수록 높은 음이 납니다.  
+옮기는 동안 아래쪽에 나오는 칸에 놓으면 물체가 빠집니다.
+
+<ImageLoader src="/images/playground/rain-city/03-arrange.webp" alt="장독대, 풍경, 북, 포장마차, 청사초롱, 징, 가야금을 놓은 비 오는 밤 도시" width={1152} height={600} />
+
+### 비 내리기
+
+빈 하늘을 누르고 있으면 그 자리에 비가 모입니다.  
+「비」 막대로 빗줄기의 세기를 바꿀 수 있습니다.
+
+## 기능
+
+- 다섯 음만 써서 물체를 어떻게 놓아도 소리가 잘 어울립니다.
+- 물체의 재질과 모양에 따라 소리가 다릅니다.
+- 가야금은 빗방울이 맞은 줄에 따라 음이 다릅니다.
+- 물체는 28개까지 놓을 수 있습니다.
+- 「섞기」는 자리를 무작위로 바꾸고, 화살표 버튼은 이전 배치로 되돌립니다.
+- 바꾼 배치는 브라우저에 저장되어 다음에 열 때도 그대로 나옵니다.
+- 키보드로는 Tab으로 물체를 고르고 방향키로 옮기며 Delete로 뺍니다.
+- 그림은 픽셀 아트 라이브러리 pixelcore(MIT)로 그렸습니다.
