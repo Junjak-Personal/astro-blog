@@ -1,0 +1,167 @@
+---
+import type { Locale } from '../../../i18n/types';
+import { translator } from './translate';
+
+interface Props {
+  locale: Locale;
+  drink: 'beer' | 'whisky' | 'nihonshu';
+}
+
+const { locale, drink } = Astro.props;
+const t = translator(locale);
+const styles = {
+  beer: [
+    {
+      name: t('에일 · IPA', 'Ale · IPA', 'エール・IPA'),
+      family: t('상면발효', 'Top fermentation', '上面発酵'),
+      text: t('IPA는 India Pale Ale의 약자다. 인도 수출과 인연이 있는 페일 에일에서 이름을 따왔다. 이 더블 IPA에서는 자몽 껍질과 솔잎 같은 홉 향, 삼킨 뒤에도 남는 쓴맛을 찾아보자.', 'IPA stands for India Pale Ale, named for the export trade to India. In this double IPA, look for grapefruit peel, pine and a bitterness that outlasts the aroma.', 'IPAはIndia Pale Aleの略。インド向けに輸出されたペールエールに由来する。このダブルIPAではグレープフルーツの皮や松葉の香りと、飲み込んだ後に残る苦味に注目したい。'),
+      bottle: 'Russian River · Pliny the Elder',
+      abv: 8,
+      url: 'https://www.russianriverbrewing.com/brew/pliny-the-elder/',
+    },
+    {
+      name: t('에일 · 바이젠', 'Ale · Weizen', 'エール・ヴァイツェン'),
+      family: t('상면발효', 'Top fermentation', '上面発酵'),
+      text: t('Weizen은 독일어로 밀이다. IPA와 같은 에일 계열이지만 이 잔에서는 효모가 만든 바나나와 정향 향, 부드러운 거품이 먼저 눈에 띈다.', 'Weizen means wheat in German. Like IPA, it belongs to the ale family. Here yeast brings banana and clove notes under a soft head of foam.', 'Weizenはドイツ語で小麦のこと。IPAと同じエールの仲間で、柔らかい泡の下に酵母由来のバナナやクローブの香りが広がる。'),
+      bottle: 'Weihenstephaner · Hefeweißbier',
+      abv: 5.4,
+      url: 'https://www.weihenstephaner.de/unsere-biere/hefeweissbier',
+    },
+    {
+      name: t('라거 · 필스너', 'Lager · Pilsner', 'ラガー・ピルスナー'),
+      family: t('하면발효', 'Bottom fermentation', '下面発酵'),
+      text: t('체코 플젠의 독일어 지명 Pilsen에서 나온 이름이다. 빵처럼 고소한 맥아 맛 뒤로 허브 향과 또렷한 쓴맛이 이어진다.', 'The name comes from Pilsen, the German name for Plzeň in Czechia. Notice the bready malt followed by herbal hops and a firm bitter finish.', 'チェコのプルゼニをドイツ語で呼んだ地名Pilsenが語源。パンを思わせる麦芽の風味に、ハーブの香りとくっきりした苦味が続く。'),
+      bottle: 'Pilsner Urquell',
+      abv: 4.4,
+      url: 'https://www.asahibeer.co.uk/products/pilsner-urquell',
+    },
+    {
+      name: t('람빅 · 괴즈', 'Lambic · Gueuze', 'ランビック・グーズ'),
+      family: t('자연발효', 'Spontaneous fermentation', '自然発酵'),
+      text: t('숙성 기간이 다른 람빅을 섞어 병에서 다시 발효한 맥주가 괴즈다. 이 잔에서는 레몬을 떠올리게 하는 산미와 고운 탄산, 드라이한 끝맛을 비교해 보자.', 'Gueuze blends lambics of different ages and ferments again in the bottle. Look for lemony acidity, fine bubbles and a dry finish.', '熟成期間の異なるランビックを合わせ、瓶内で再発酵させたのがグーズ。レモンを思わせる酸味、細かな泡とドライな余韻を確かめよう。'),
+      bottle: 'Lindemans · Oude Gueuze Cuvée René',
+      abv: 6,
+      url: 'https://lindemans.be/en-be/pages/lindemans-oude-gueuze-cuvee-rene',
+    },
+  ],
+  nihonshu: [
+    {
+      name: t('준마이다이긴죠', 'Junmai Daiginjo', '純米大吟醸'),
+      family: t('純米大吟醸', '純米大吟醸', 'じゅんまいだいぎんじょう'),
+      text: t('준마이는 양조 알코올을 따로 넣지 않았다는 뜻이다. 닷사이 45의 숫자는 쌀을 깎고 남긴 무게의 비율이다. 45%까지 깎은 이 술에서는 은은한 과일 향과 부드러운 단맛을 찾아보자.', 'Junmai means no distilled alcohol was added. The 45 in Dassai 45 tells you that 45% of the original rice weight remains after polishing. Look for delicate fruit and gentle sweetness.', '純米は醸造アルコールを加えないという意味。獺祭45の数字は米を磨いた後に残る重さの割合を表す。精米歩合45%のこの一本では繊細な果実香と柔らかな甘みを探したい。'),
+      bottle: '獺祭 45 · Dassai 45',
+      abv: 16,
+      url: 'https://www.dassaistore.com/product-detail/47',
+    },
+    {
+      name: t('긴죠', 'Ginjo', '吟醸'),
+      family: t('吟醸', '吟醸', 'ぎんじょう'),
+      text: t('긴죠는 쌀을 60% 이하로 남기고 긴죠즈쿠리라는 방식으로 빚는다. 쿠보타 센쥬의 긴죠 버전은 양조 알코올을 더했다. 향이 은은하고 뒷맛이 깔끔해 회 한 점을 먹기 전후로 비교하기 좋다.', 'Ginjo uses rice polished to 60% or less of its original weight and the ginjo brewing method. This version of Kubota Senju includes added alcohol. Try its restrained aroma and clean finish before and after a bite of sashimi.', '精米歩合60%以下の米で吟醸造りをする。久保田 千寿の吟醸には醸造アルコールが入る。穏やかな香りとすっきりした後味を刺身の前後で比べてみよう。'),
+      bottle: '久保田 千寿 · Kubota Senju',
+      abv: 15,
+      url: 'https://www.asahi-shuzo.co.jp/kubota/senjyu/',
+    },
+    {
+      name: t('키죠슈', 'Kijoshu', '貴醸酒'),
+      family: t('貴醸酒 · 특수 제법', '貴醸酒 · Method', 'きじょうしゅ・製法'),
+      text: t('키죠슈는 담금에 물 대신 술을 일부 쓰는 제법을 가리킨다. 특정명칭주 8종과는 분류 기준이 다르다. 하나하토 8년에서는 말린 과일 향과 농밀한 단맛을 느껴 보자.', 'Kijoshu describes replacing some brewing water with sake. It sits outside the eight-name chart as a separate description of technique. Look for dried fruit and rich sweetness in this aged example.', '仕込み水の一部を酒に置き換える製法を表す言葉。特定名称酒の八区分とは別の視点で読む。華鳩の8年物ではドライフルーツの香りと濃厚な甘みを味わいたい。'),
+      bottle: '華鳩 貴醸酒 8年貯蔵 · Hanahato',
+      abv: 16.5,
+      url: 'https://hanahato.ocnk.net/product/24',
+    },
+  ],
+  whisky: [
+    {
+      name: t('싱글 몰트', 'Single Malt', 'シングルモルト'),
+      family: t('한 증류소 · 몰트', 'One distillery · malt', '一つの蒸留所・モルト'),
+      text: t('한 증류소에서 맥아만을 곡물 원료로 써서 단식 증류한다. 여러 통을 섞어도 싱글 몰트다. 더 글렌리벳 12년에서는 파인애플 같은 과일 향을 찾아보자.', 'One distillery uses only malted barley and pot stills. Combining several casks is fine. Look for pineapple in The Glenlivet 12.', '一つの蒸留所で大麦麦芽だけを穀物原料に単式蒸留する。複数の樽を合わせてもよい。グレンリベット12年のパイナップルのような香りを探そう。'),
+      bottle: 'The Glenlivet 12',
+      abv: 40,
+      url: 'https://www.theglenlivet.com/en-us/our-whisky/12-year-old-single-malt-scotch/',
+    },
+    {
+      name: t('싱글 그레인', 'Single Grain', 'シングルグレーン'),
+      family: t('한 증류소 · 그레인', 'One distillery · grain', '一つの蒸留所・グレーン'),
+      text: t('싱글은 증류소가 한 곳이라는 뜻이다. 맥아 외에 밀이나 옥수수도 쓸 수 있다. 헤이그 클럽 클럽맨에서는 바닐라를 닮은 달콤한 향이 난다.', 'Single counts distilleries. Grain whisky can include wheat or corn alongside malted barley. Look for sweet vanilla in Clubman.', 'シングルは蒸留所が一つという意味。大麦麦芽に加えて小麦やトウモロコシも使える。クラブマンではバニラのような甘い香りがする。'),
+      bottle: 'Haig Club Clubman',
+      abv: 40,
+      url: 'https://www.haigwhisky.com/product/haig-club-clubman-lowland-single-grain-scotch-whisky/',
+    },
+    {
+      name: t('블렌디드 몰트', 'Blended Malt', 'ブレンデッドモルト'),
+      family: t('여러 증류소 · 몰트', 'Multiple distilleries · malt', '複数の蒸留所・モルト'),
+      text: t('서로 다른 증류소의 싱글 몰트만 섞는다. 오차드 하우스에서 사과와 배를 떠올리게 하는 향을 찾아보자.', 'Only single malts from different distilleries go into the blend. Look for apple and pear in Orchard House.', '異なる蒸留所のシングルモルトだけを合わせる。オーチャードハウスではリンゴや洋梨の香りを探そう。'),
+      bottle: 'Compass Box · Orchard House',
+      abv: 46,
+      url: 'https://www.compassboxwhisky.com/products/orchard-house-1',
+    },
+    {
+      name: t('블렌디드 그레인', 'Blended Grain', 'ブレンデッドグレーン'),
+      family: t('여러 증류소 · 그레인', 'Multiple distilleries · grain', '複数の蒸留所・グレーン'),
+      text: t('서로 다른 증류소의 싱글 그레인만 섞는다. 헤도니즘의 이 버전에서는 크림처럼 부드러운 질감과 코코넛 향에 집중해 보자.', 'Only single grains from different distilleries go into the blend. Try to pick out coconut and a creamy texture in this release of Hedonism.', '異なる蒸留所のシングルグレーンだけを合わせる。このヘドニズムではクリーミーな舌触りとココナッツの香りに注目しよう。'),
+      bottle: 'Compass Box · Hedonism',
+      abv: 43,
+      url: 'https://www.compassboxwhisky.com/products/hedonism-copy/',
+    },
+    {
+      name: t('블렌디드 스카치', 'Blended Scotch', 'ブレンデッドスコッチ'),
+      family: t('몰트와 그레인', 'Malt and grain', 'モルトとグレーン'),
+      text: t('싱글 몰트와 싱글 그레인을 함께 섞는다. 조니워커 블랙 라벨에서 달콤한 바닐라 향이 가라앉은 뒤 연기 향이 얼마나 남는지 보자.', 'Single malt meets single grain. How long does the smoke linger after the sweet vanilla fades in Black Label?', 'シングルモルトとシングルグレーンを合わせる。ブラックラベルではバニラの甘い香りが引いた後、煙の余韻がどれくらい続くだろう。'),
+      bottle: 'Johnnie Walker · Black Label',
+      abv: 40,
+      url: 'https://www.johnniewalker.com/en-us/our-whisky/core-range/johnnie-walker-black-label',
+    },
+  ],
+};
+---
+
+<div class="style-guide not-prose">
+  <div class="hint">{t('이름을 펼쳐 대표 제품의 향과 도수를 비교해 보세요.', 'Expand a name to compare aromas and bottle strengths.', '名前を開いて代表銘柄の香りと度数を比べてみよう。')}</div>
+  {styles[drink].map((item, i) => (
+    <details open={i === 0}>
+      <summary>
+        <strong>{item.name}</strong>
+        <span>{item.family}</span>
+      </summary>
+      <div class="note">
+        {item.text}
+        <a href={item.url}>{item.bottle} · {item.abv}%</a>
+      </div>
+    </details>
+  ))}
+</div>
+
+<style>
+  .style-guide {
+    margin-block: 1.25rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: .9rem;
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  .hint, summary, .note { padding: .8rem 1rem; }
+  .hint, summary span { font-size: .875rem; color: hsl(var(--muted-foreground)); }
+  .hint { background: hsl(var(--muted) / .5); }
+  details { border-top: 1px solid hsl(var(--border)); }
+  summary {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: .6rem;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; font-size: 1.15rem; }
+  details[open] summary::after { content: '−'; }
+  summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  details[open], summary:hover { background: hsl(var(--muted) / .25); }
+  .note { padding-top: 0; }
+  .note a { display: block; margin-top: .5rem; text-decoration: underline; text-underline-offset: .2em; }
+  @media (max-width: 560px) {
+    summary { grid-template-columns: 1fr auto; gap: 0 .5rem; }
+    summary span { grid-column: 1; }
+    summary::after { grid-column: 2; grid-row: 1 / 3; }
+  }
+</style>

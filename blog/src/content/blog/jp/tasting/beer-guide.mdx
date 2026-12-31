@@ -6,19 +6,33 @@ updated: '2026-12-31'
 drinkKind: beer
 thumbnail: /images/blog/tasting/beer-1-128.webp
 tags: ["tasting", "beer", "ai", "ビール", "お酒ガイド"]
-description: "ビール分類の3軸と糖化生化学・SRM色度・比重計算から、世界四大醸造圏と専用グラス・適温、IPAのホップ化学・醸造水イオン・ノンアルコール工学・BJCPテイスティングまでを一篇に統合した完全ガイド。"
+description: "IPAや小麦ビール、黒ビールの関係を四つの銘柄から読み解く。醸造の歴史や発酵、各地のスタイル、ホップと試飲の方法へ進む。"
 ---
 
 import Beer from '@/components/Blog/DrinkGuide/Beer';
+import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
-ビールのスタイル名には、原料、発酵方式、産地名がしばしば混在している。
+## エールとラガーとIPAの関係
 
-醸造生化学の基礎原理から世界四大醸造圏の伝統、さらにホップ化学・醸造水設計・テイスティング工学までを一つの流れで結び直すことで、ビールの全体像が立体的に浮かび上がる。
+メニューにエールとIPAが並んでいても、<strong>IPAはエールの一種</strong>だ。最後のAはAleを表す。
+
+| 大きな分類や製法 | メニューで見かける名前 |
+| --- | --- |
+| エール | ペールエール、IPA、ヴァイツェン、スタウト、ポーター、セゾン |
+| ラガー | ピルスナー、ヘレス、メルツェン、シュヴァルツ |
+| 自然発酵や混合発酵 | ランビック、グーズ、フランダースレッド |
+
+小麦ビールは<strong>原料</strong>、黒ビールは<strong>色</strong>に注目した呼び名だ。ヴァイツェンは小麦を使ったエール。同じ黒ビールでもスタウトはエールで、シュヴァルツはラガーに属する。
+
+<StyleGuide drink="beer" locale="jp" />
+
+ピルスナーもIPAも苦いと感じたら、どこで違いを見分ければいいだろう。スタイルの歴史をたどりながら、麦芽と酵母とホップの役割を見ていこう。
 
 <img src="/images/blog/tasting/beer-1.webp" alt="背の高いグラスの黄金色のビールと丸いグラスの琥珀色のビール" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
+- エールとラガーとIPAの関係
 - Part 1 醸造生化学と麦芽と酵母と比重の原理
   - ビール分類の三軸と近代スタイルの分岐点
   - 製麦と糖化の生化学
