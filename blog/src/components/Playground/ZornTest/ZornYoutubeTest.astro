@@ -1,16 +1,19 @@
 ---
 import { Zorn } from '@minpluto/zorn';
+import ZornActions from '@/components/Blog/ZornActions.astro';
 ---
 
-<Zorn
-  YouTube
-  Audio
-  WatchId="uBFTCK1EzM4"
-  YouTubeQuality="137"
-  Invidious="yewtu.be"
-  PlayerName="Junjak111"
-  ShowBackAndForward
-  ShowPlaybackRate
-  BigPlayButton
-  Settings={[]}
-/>
+<ZornActions>
+  <Zorn
+    YouTube
+    Audio
+    WatchId="uBFTCK1EzM4"
+    YouTubeQuality="137"
+    Invidious="yewtu.be"
+    PlayerName="Junjak111"
+    ShowBackAndForward
+    ShowPlaybackRate
+    BigPlayButton
+    Settings={[]}
+  />
+</ZornActions>

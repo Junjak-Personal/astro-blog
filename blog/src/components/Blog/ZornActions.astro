@@ -1,0 +1,30 @@
+---
+// @minpluto/zorn writes its buttons with inline onclick. Cloudflare injects
+// Rocket Loader next to every inline handler, so the handlers become data here
+// and the script below runs them.
+import { moveClickHandlersToData } from '@/utils/playerActions';
+
+const html = moveClickHandlersToData(await Astro.slots.render('default'));
+---
+
+<Fragment set:html={html} />
+
+<script>
+  import type { PlayerStep } from '@/utils/playerActions';
+
+  document.addEventListener('click', (e) => {
+    const button = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-player-action]') : null;
+    if (!button?.dataset.playerAction)
+      return;
+    const steps: PlayerStep[] = JSON.parse(button.dataset.playerAction);
+    for (const step of steps) {
+      const target = document.querySelector<HTMLElement>(step.selector);
+      if (step.kind === 'display' && target)
+        target.style.display = step.value;
+      else if (step.kind === 'rate' && target instanceof HTMLVideoElement)
+        target.playbackRate = step.value;
+      else if (step.kind === 'pip' && target instanceof HTMLVideoElement)
+        void target.requestPictureInPicture();
+    }
+  });
+</script>
