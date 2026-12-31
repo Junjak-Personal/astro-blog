@@ -1,0 +1,38 @@
+---
+title: Tokyo Night Vending
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['typescript', 'react']
+thumbnail: /images/playground/tokyo-vending/01-alley.webp
+description: A pixel art vending machine in a rainy Tokyo alley.<br/>Insert 100 yen and collect 15 canned drinks.
+---
+
+import TokyoVending from '@/components/Playground/TokyoVending/TokyoVending';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>Buy canned drinks from a vending machine on a rainy night in Tokyo and fill your catalog.</p>
+</div>
+
+> This playground and its introduction were made with AI.
+
+<TokyoVending locale="en" client:load />
+
+## How to Play
+
+1. Press the coin tray at the bottom to insert 100 yen.
+2. Press the can you want.
+3. When it drops, press the flashing yellow 「取り出す」 (take out) flap.
+4. Drag the can sideways to turn it, or press 「開ける」 (open) to find out how it tastes.
+
+If the numbers match, you get one more can.  
+Look through your cans again in the 「図鑑」 (catalog) next to the coin tray.  
+The catalog is saved only in this browser.
+
+## Good to Know
+
+- Twelve cans come from the machine, and three are hidden.
+- The empty slots in the catalog say how to get the hidden ones.
+- The text in the scene is in Japanese, and all of the drinks are made up.
+- Rain and sound effects start with your first press. The button at the top right turns them off.
+
+The typeface is [Galmuri](https://github.com/quiple/galmuri), under the SIL Open Font License 1.1.

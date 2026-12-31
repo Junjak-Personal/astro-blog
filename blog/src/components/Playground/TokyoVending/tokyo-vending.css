@@ -1,0 +1,407 @@
+@font-face {
+  font-family: Galmuri7;
+  src: url('./fonts/Galmuri7.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Galmuri9;
+  src: url('./fonts/Galmuri9.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Galmuri11;
+  src: url('./fonts/Galmuri11.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Galmuri14;
+  src: url('./fonts/Galmuri14.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* Everything is nested under a doubled class so it neither leaks into the page nor
+   loses to the bare-element rules of .article-entry (h2 underline, p margins). */
+.tokyo-vending.tokyo-vending {
+  --ink: #0d0e1f;
+  --panel: #22284a;
+  --line: #74869a;
+  --paper: #fff4d0;
+  --red: #d8402c;
+  --yellow: #ffcb3d;
+  --frame: 0 -4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink);
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: clamp(570px, calc(100svh - 8.5rem), 800px);
+  margin: 1.5rem 0;
+  color-scheme: dark;
+  background: var(--ink);
+  color: var(--paper);
+  font:
+    15px/24px Galmuri14,
+    'Noto Sans JP',
+    sans-serif;
+  line-break: strict;
+  text-wrap: pretty;
+  -webkit-tap-highlight-color: transparent;
+
+  & *,
+  & *::before,
+  & *::after {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+
+  & canvas {
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+    image-rendering: pixelated;
+    forced-color-adjust: none;
+  }
+
+  & h2 {
+    margin: 0;
+    font:
+      400 24px/32px Galmuri11,
+      sans-serif;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  & p {
+    margin: 0;
+    line-height: 24px;
+  }
+
+  & button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  & :focus-visible {
+    outline: 4px solid var(--yellow);
+    outline-offset: 4px;
+  }
+
+  & [hidden] {
+    display: none;
+  }
+
+  & .tv-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  & .tv-button {
+    min-height: 44px;
+    margin: 4px;
+    padding: 0 16px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow:
+      var(--frame),
+      0 4px var(--ink),
+      inset 0 -4px #d9b978;
+
+    &:hover {
+      background: #fff;
+    }
+
+    &.tv-button-primary {
+      background: var(--yellow);
+      box-shadow:
+        var(--frame),
+        0 4px var(--ink),
+        inset 0 -4px #a86a18;
+    }
+
+    &:active {
+      transform: translateY(4px);
+    }
+
+    &:active:not(.tv-button-primary) {
+      box-shadow:
+        var(--frame),
+        0 0 var(--ink);
+    }
+  }
+
+  /* The alley. --u is the size of one dot; layout() in vendingMachine.ts sets every position. */
+  & .tv-scene {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    transform-origin: 0 0;
+  }
+
+  & .tv-tower {
+    position: absolute;
+  }
+
+  & .tv-machine {
+    position: absolute;
+    width: calc(var(--u) * 100);
+    height: calc(var(--u) * 178);
+  }
+
+  & .tv-machine > * {
+    position: absolute;
+  }
+
+  & .tv-window {
+    top: calc(var(--u) * 26);
+    left: 6%;
+    display: grid;
+    grid-template: repeat(3, 1fr) / repeat(4, 1fr);
+    width: 88%;
+    height: calc(var(--u) * 100);
+  }
+
+  & .tv-door {
+    top: calc(var(--u) * 147);
+    left: 6%;
+    width: 60%;
+    height: calc(var(--u) * 24);
+  }
+
+  & .tv-note {
+    top: calc(var(--u) * 146);
+    left: 69%;
+    width: 28%;
+    height: calc(var(--u) * 26);
+  }
+
+  & .tv-cat {
+    bottom: 100%;
+    left: 30%;
+    width: 66%;
+    height: calc(var(--u) * 46);
+  }
+
+  & .tv-hud {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 6px 4px;
+    pointer-events: none;
+
+    & button {
+      line-height: 0;
+      pointer-events: auto;
+    }
+
+    & canvas {
+      display: block;
+    }
+  }
+
+  & .tv-sound {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    padding: 0;
+
+    & canvas {
+      display: block;
+      width: 33px;
+      height: 24px;
+      margin: auto;
+    }
+  }
+
+  & dialog {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 0;
+    background: var(--panel);
+    color: var(--paper);
+    box-shadow:
+      0 -4px var(--line),
+      0 4px var(--line),
+      -4px 0 var(--line),
+      4px 0 var(--line);
+
+    &::backdrop {
+      background: #0d0e1fd9;
+    }
+  }
+
+  & .tv-viewer {
+    width: 740px;
+
+    & h2 {
+      margin-top: 10px;
+    }
+  }
+
+  & .tv-viewer-grid {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  & .tv-viewer-canvas {
+    display: block;
+    width: 320px;
+    height: 440px;
+    background: var(--ink);
+    cursor: grab;
+    /* Sideways drags turn the can; vertical swipes still scroll the dialog. */
+    touch-action: pan-y;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  & .tv-viewer-text {
+    padding: 20px 24px;
+  }
+
+  & .tv-tag {
+    display: inline-block;
+    padding: 2px 10px;
+    background: #3f7ec0;
+    color: #fff;
+
+    &.is-hot {
+      background: var(--red);
+    }
+  }
+
+  & .tv-reading {
+    margin-bottom: 12px;
+    color: var(--yellow);
+  }
+
+  & .tv-back {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 4px solid var(--ink);
+    color: #d4f8ea;
+  }
+
+  & .tv-taste {
+    margin-top: 14px;
+    padding: 10px 12px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  & .tv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  & .tv-catalog {
+    width: 760px;
+
+    & header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px 0;
+    }
+  }
+
+  & .tv-shelf {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 16px 16px;
+
+    & button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 20px;
+      text-align: center;
+
+      &:disabled {
+        color: #b0b0b8;
+        cursor: default;
+      }
+
+      &:disabled canvas {
+        filter: brightness(0) opacity(0.5);
+      }
+    }
+
+    & canvas {
+      width: 60px;
+      height: 96px;
+      margin-top: 16px;
+    }
+
+    & span {
+      width: 100%;
+      min-height: 52px;
+      padding: 8px 4px 0;
+      border-top: 8px solid var(--ink);
+    }
+  }
+
+  @media (min-width: 700px) {
+    & .tv-viewer h2 {
+      font-size: 36px;
+      line-height: 44px;
+    }
+  }
+
+  @media (max-width: 699px) {
+    & .tv-viewer-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    & .tv-viewer-canvas {
+      width: 100%;
+      height: min(44dvh, 440px);
+      object-fit: contain;
+    }
+
+    & .tv-viewer-text {
+      padding: 12px 16px 16px;
+      text-align: center;
+    }
+
+    & .tv-actions {
+      justify-content: center;
+    }
+  }
+
+  @media (max-width: 620px) {
+    & .tv-shelf {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 0 8px 16px;
+    }
+  }
+}

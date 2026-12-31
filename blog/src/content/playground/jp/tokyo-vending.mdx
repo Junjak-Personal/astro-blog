@@ -1,0 +1,38 @@
+---
+title: 東京深夜自販機
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['typescript', 'react']
+thumbnail: /images/playground/tokyo-vending/01-alley.webp
+description: 雨の路地に立つ、ドット絵の自動販売機です。<br/>100円を入れて、15種類の缶を集めます。
+---
+
+import TokyoVending from '@/components/Playground/TokyoVending/TokyoVending';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>雨の夜、東京の路地にある自動販売機で缶を買い、図鑑に集めます。</p>
+</div>
+
+> このプレイグラウンドと紹介文はAIで作成しました。
+
+<TokyoVending locale="jp" client:load />
+
+## 遊び方
+
+1. 下のコイントレーを押して100円を入れます。
+2. 飲みたい缶を押します。
+3. 缶が落ちたら、黄色く点滅する「取り出す」を押します。
+4. 缶は横にドラッグすると回り、「開ける」を押すと味がわかります。
+
+数字がそろうと、もう1本出てきます。  
+集めた缶は、コイントレーの隣の「図鑑」でもう一度見られます。  
+図鑑はこのブラウザーにだけ保存されます。
+
+## 知っておくと便利なこと
+
+- 12種類は自動販売機で買えて、3種類は隠れています。
+- 隠れた缶の見つけ方は、図鑑の空いた欄に書いてあります。
+- 出てくる飲み物はすべて架空の商品です。
+- 最初に何かを押したときから、雨の音と効果音が鳴ります。右上のボタンで消せます。
+
+フォントは[Galmuri](https://github.com/quiple/galmuri)（SIL Open Font License 1.1）を使っています。

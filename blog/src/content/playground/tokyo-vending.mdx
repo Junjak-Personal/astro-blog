@@ -1,0 +1,38 @@
+---
+title: 도쿄 심야 자판기
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['typescript', 'react']
+thumbnail: /images/playground/tokyo-vending/01-alley.webp
+description: 비 오는 도쿄 골목의 픽셀 아트 자판기입니다.<br/>100엔을 넣고 캔 음료 15종을 모읍니다.
+---
+
+import TokyoVending from '@/components/Playground/TokyoVending/TokyoVending';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>비 오는 밤, 도쿄 골목의 자판기에서 캔 음료를 뽑아 도감에 모읍니다.</p>
+</div>
+
+> 이 플레이그라운드와 소개 글은 AI로 만들었습니다.
+
+<TokyoVending locale="ko" client:load />
+
+## 조작 방법
+
+1. 아래쪽 동전 접시를 눌러 100엔을 넣습니다.
+2. 마시고 싶은 캔을 누릅니다.
+3. 캔이 떨어지면 노랗게 깜빡이는 「取り出す」(꺼내기)를 누릅니다.
+4. 캔을 옆으로 끌면 돌아가고, 「開ける」(열기)를 누르면 맛이 나옵니다.
+
+숫자가 맞으면 캔이 하나 더 나옵니다.  
+모은 캔은 동전 접시 옆의 「図鑑」(도감)에서 다시 볼 수 있습니다.  
+도감은 이 브라우저에만 저장됩니다.
+
+## 알아 두면 좋은 것
+
+- 12종은 자판기에서 뽑고, 3종은 숨어 있습니다.
+- 숨은 캔을 얻는 방법은 도감의 빈 칸에 적혀 있습니다.
+- 화면 속 문구는 일본어이고, 나오는 음료는 모두 가상의 제품입니다.
+- 처음 누를 때부터 빗소리와 효과음이 나옵니다. 오른쪽 위 버튼으로 끌 수 있습니다.
+
+글꼴은 [Galmuri](https://github.com/quiple/galmuri)(SIL Open Font License 1.1)를 썼습니다.
