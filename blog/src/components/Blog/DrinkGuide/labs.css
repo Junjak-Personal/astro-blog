@@ -217,6 +217,12 @@
   outline-offset: 2px;
 }
 
+/* Keep the keyboard ring inside the clipped compass. */
+.drink-lab .dl-quadrant-wrap > svg:focus-visible {
+  outline-offset: -3px;
+  border-radius: 11px;
+}
+
 .dl-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

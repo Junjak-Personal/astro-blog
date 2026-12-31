@@ -10,6 +10,7 @@ description: "Start with four beers and learn why IPA is an ale and dark beer ca
 ---
 
 import Beer from '@/components/Blog/DrinkGuide/Beer';
+import GuideFigure from '@/components/Blog/DrinkGuide/GuideFigure.astro';
 import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
@@ -28,8 +29,6 @@ Wheat beer names a <strong>grain</strong>. Dark beer describes <strong>colour</s
 <StyleGuide drink="beer" locale="en" />
 
 If a Pilsner and an IPA both taste bitter, how can you tell them apart? The history of these styles offers clues to what malt, yeast and hops contribute.
-
-<img src="/images/blog/tasting/beer-1.webp" alt="A tall golden beer and a smaller amber beer" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
 - Where IPA fits among ales and lagers
@@ -214,9 +213,9 @@ Geographic names in beer signify more than a place of origin; they encode region
 
 Mapping the four foundational brewing regions alongside their reference benchmarks, glassware geometry, and serving temperatures builds a practical framework for tasting across styles.
 
-<img src="/images/blog/tasting/beer-2.webp" alt="A brewery with a tiled roof and chimney" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ### Germany and Czechia
+
+<GuideFigure src="/images/blog/tasting/beer-2.webp" alt="A brewery with a tiled roof and chimney">Czech pilsner and Munich helles are both pale golden lagers. After a sip of each, which lingers longer, the bitterness of hops or the soft, bready malt?</GuideFigure>
 
 Central European brewing history pivots around the 1516 Bavarian <strong>Reinheitsgebot</strong>, decreed in Ingolstadt by Dukes Wilhelm IV and Ludwig X.
 
@@ -327,6 +326,8 @@ Tasting two neighbouring or contrasting regional traditions side by side makes s
 
 ### Glassware Geometry and Serving Temperature Matrix
 
+<GuideFigure src="/images/blog/tasting/beer-1.webp" alt="A tall golden beer and a smaller amber beer">Pour the same beer into a tall glass and a glass that narrows at the rim. How does the aroma differ before the first sip?</GuideFigure>
+
 Glass shape and liquid temperature directly control volatile aroma release, foam retention, and how sharply bitterness and carbonation register on the palate.
 
 Serving near freezing (0–2°C) suppresses volatile esters and numbs taste receptors, whereas warming beer into its target window opens malt nuance, yeast character, and barrel complexity.
@@ -363,8 +364,6 @@ Two IPAs built with identical hop weights can taste worlds apart—one biting li
 
 That divergence emerges from thermal hop chemistry, yeast biotransformation, brewing water ion balance, and oxygen and stability control.
 
-<img src="/images/blog/tasting/beer-3.webp" alt="Green hop cone and a barley ear" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ### IPA History Revisited and Modern Substyles
 
 The popular legend that equatorial heat aboard India-bound ships accidentally invented IPA does not hold up well against primary historical records.
@@ -386,6 +385,8 @@ In contemporary craft brewing, hop timing, yeast selection, and adjunct choices 
 | Cold IPA | 6.0–7.5% | 45–70 | Ultra-clear, pale, snapping finish | Rice or corn adjuncts with warm-fermented lager yeast spotlighting hops |
 
 ### Hop Chemistry and Addition Timing
+
+<GuideFigure src="/images/blog/tasting/beer-3.webp" alt="Green hop cone and a barley ear">The same hops can give barley wort different flavors. Add them early in the boil for bitterness or near the end to retain more aroma.</GuideFigure>
 
 Raw hop alpha acids—humulone, cohumulone, and adhumulone—are poorly soluble in cool wort and deliver sharp bitterness only after thermal isomerization into soluble <strong>iso-alpha acids</strong> during boiling.
 

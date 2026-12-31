@@ -210,13 +210,14 @@ export function FermentationDiagram({ locale }: { locale: Locale }) {
           {/* Row 3: Nihonshu — Multiple Parallel Fermentation (Highlighted) */}
           <g>
             <rect x="8" y="170" width="664" height="98" rx="12" fill="var(--wash)" stroke="var(--ink)" strokeWidth="1.5" />
-            <text x="22" y="204" fontSize="13" fontWeight="750" fill="var(--ink-strong)">
+            <text x="22" y="197" fontSize="12.5" fontWeight="750" fill="var(--ink-strong)">
               {t('니혼슈 · 병행복발효', 'Nihonshu · Parallel', '日本酒・並行複発酵')}
             </text>
-            <text x="22" y="222" fontSize="10.5" fill="var(--ink)">
-              並行複発酵 · へいこうふくはっこう
+            <text x="22" y="215" fontSize="10.5" fill="var(--ink)">
+              <tspan x="22">並行複発酵</tspan>
+              <tspan x="22" dy="15">へいこうふくはっこう</tspan>
             </text>
-            <text x="22" y="242" fontSize="10" fill="hsl(var(--muted-foreground))">
+            <text x="22" y="249" fontSize="10" fill="hsl(var(--muted-foreground))">
               {t('단일 탱크 동시 진행', 'Simultaneous in 1 tank', '単一タンクで同時進行')}
             </text>
 
@@ -265,7 +266,7 @@ export function FermentationDiagram({ locale }: { locale: Locale }) {
             <rect x="544" y="196" width="116" height="48" rx="8" fill="var(--node-bg)" stroke="var(--ink)" strokeWidth="1.4" />
             <text x="602" y="216" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--ink-strong)">18–20% ABV</text>
             <text x="602" y="233" textAnchor="middle" fontSize="9.8" fill="var(--ink)">
-              {t('순수 발효주 최고치', 'Highest fermented ABV', '醸造酒で世界最高水準')}
+              {t('가수 전 도수', 'Before dilution', '加水前の度数')}
             </text>
           </g>
         </svg>

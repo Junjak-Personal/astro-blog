@@ -10,6 +10,7 @@ description: "特定名称酒の八区分を表で比べ、獺祭と久保田の
 ---
 
 import Nihonshu from '@/components/Blog/DrinkGuide/Nihonshu';
+import GuideFigure from '@/components/Blog/DrinkGuide/GuideFigure.astro';
 import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
@@ -31,8 +32,6 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 <StyleGuide drink="nihonshu" locale="jp" />
 
 <strong>生酒</strong>は一度も火入れをしていない酒、<strong>原酒</strong>は原則として搾った後に加水して度数を調整していない酒だ。どちらも表の名称と一緒に使える。では、そもそも清酒と日本酒にはどんな違いがあるのだろう。
-
-<img src="/images/blog/tasting/nihonshu-1.webp" alt="青い線が入った白い徳利とお猪口" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
 - 純米と吟醸を一緒に読む
@@ -231,8 +230,6 @@ $$
 
 ---
 
-<img src="/images/blog/tasting/nihonshu-2.webp" alt="白壁と瓦屋根の酒蔵の軒先に下がる杉玉" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ## 酒造好適米の深掘り分析と交配系譜
 
 <strong><ruby>酒造好適米<rt>しゅぞうこうてきまい</rt></ruby>（酒米）</strong>は醸造用玄米として食用米とは品種登録から栽培管理まで明確に区分される。  
@@ -269,6 +266,8 @@ $$
 | <ruby>白鶴錦<rt>はくつるにしき</rt></ruby> | 兵庫 | 山田穂 × 渡船（山田錦の兄弟品種） | 山田錦より短稈で栽培安定性が高く、大粒で高度精米適性に優れる |
 
 ## 地酒とナショナルブランド、主要産地と代表蔵
+
+<GuideFigure src="/images/blog/tasting/nihonshu-2.webp" alt="白壁と瓦屋根の酒蔵の軒先に下がる杉玉">酒蔵の軒先に下がる丸い玉は、杉の葉を束ねた杉玉。新酒ができる頃に青々としたものを吊るし、季節が進むにつれて茶色に変わっていく。</GuideFigure>
 
 日本の清酒市場は、蔵の規模と流通構造によって<strong>ナショナルブランド</strong>と<strong><ruby>地酒<rt>じざけ</rt></ruby></strong>に大別される。
 
@@ -355,6 +354,8 @@ $$
 
 ### 追加表記と複合ラベルの実践解読
 
+<GuideFigure src="/images/blog/tasting/nihonshu-3.webp" alt="淡い青の瓶と花柄の小さなお猪口">「純米吟醸 生原酒」は三つに分けて読む。純米吟醸は特定名称、生は火入れの有無、原酒は加水による度数調整の有無を示している。</GuideFigure>
+
 四工程のマトリクスに加え、瓶詰や熟成の手法を示す補助用語もラベルに並ぶ。
 
 - <strong><ruby>直汲み<rt>じかぐみ</rt></ruby></strong>: 搾り機から流れ出る酒を貯蔵タンクへ移さず直接瓶詰する製法である。  
@@ -378,8 +379,6 @@ $$
 表ラベルの銘柄・特定名称・加工表記と、裏ラベルの原材料・精米歩合・製造者所在地をセットで確認すれば、開栓前から香味の輪郭と保存条件を高い精度で見通せる。
 
 ---
-
-<img src="/images/blog/tasting/nihonshu-3.webp" alt="淡い青の瓶と花柄の小さなお猪口" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 ## 酒母と香味の科学
 
@@ -485,6 +484,8 @@ $$
 <Nihonshu lab="taste" locale="jp" client:visible />
 
 ### 飲用温度の呼称と湯煎の原則
+
+<GuideFigure src="/images/blog/tasting/nihonshu-1.webp" alt="青い線が入った白い徳利とお猪口">徳利を湯煎する前に、お猪口に一杯だけ取り分けておこう。燗をつけた酒と飲み比べると、甘味と酸味のバランスの変化がわかりやすい。</GuideFigure>
 
 日本酒は5℃の冷酒から55℃超の熱燗まで、温度変化で表情が劇的に移ろう稀有な酒である。
 

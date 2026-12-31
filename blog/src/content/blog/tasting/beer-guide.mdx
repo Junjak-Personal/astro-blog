@@ -10,6 +10,7 @@ description: "에일과 라거, IPA와 밀맥주가 어떻게 겹치는지 대�
 ---
 
 import Beer from '@/components/Blog/DrinkGuide/Beer';
+import GuideFigure from '@/components/Blog/DrinkGuide/GuideFigure.astro';
 import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
@@ -30,8 +31,6 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 <StyleGuide drink="beer" locale="ko" />
 
 필스너와 IPA에서 둘 다 쓴맛이 난다면 어떤 차이를 찾아야 할까? 이제 맥주 이름에 얽힌 역사와 함께 맥아, 효모, 홉이 각각 어떤 맛을 내는지 살펴보자.
-
-<img src="/images/blog/tasting/beer-1.webp" alt="서로 다른 잔에 담긴 황금빛 맥주와 갈색 맥주" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
 - IPA는 에일인데 밀맥주는 어디에 속할까
@@ -216,9 +215,9 @@ $$
 
 세계 맥주 문화를 형성한 네 개의 핵심 양조권을 기준으로 대표 스타일과 기준 제품, 그리고 향미를 극대화하는 잔과 서빙 온도를 살펴본다.
 
-<img src="/images/blog/tasting/beer-2.webp" alt="붉은 기와지붕과 굴뚝이 있는 양조장" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ### 독일과 체코 양조권
+
+<GuideFigure src="/images/blog/tasting/beer-2.webp" alt="붉은 기와지붕과 굴뚝이 있는 양조장">체코 필스너와 뮌헨 헬레스는 둘 다 옅은 금빛 라거다. 한 모금 삼킨 뒤 홉의 쌉쌀함과 맥아의 고소함 중 어느 쪽이 오래 남는지 비교해 보자.</GuideFigure>
 
 중부 유럽 양조권을 이해하는 출발점은 1516년 바이에른 잉골슈타트에서 빌헬름 4세와 루트비히 10세가 공포한 <strong>맥주 순수령(Reinheitsgebot)</strong>이다.
 
@@ -330,6 +329,8 @@ $$
 
 ### 잔 형태와 권장 서빙 온도 매트릭스
 
+<GuideFigure src="/images/blog/tasting/beer-1.webp" alt="서로 다른 잔에 담긴 황금빛 맥주와 갈색 맥주">같은 맥주를 길쭉한 잔과 입구가 오므라든 잔에 나눠 따라 보자. 한 모금 마시기 전부터 코에 닿는 향이 어떻게 다를까?</GuideFigure>
+
 같은 맥주라도 잔의 기하학적 구조와 온도에 따라 코에 도달하는 휘발성 향미의 강도와 혀가 느끼는 쓴맛·탄산의 날카로움이 크게 달라진다.
 
 온도가 너무 낮으면(0~2℃) 휘발성 에스테르와 홉 오일이 억제되고 혀의 미각 수용체가 둔해지며, 온도가 적절히 올라갈수록 맥아의 고소함과 효모·배럴의 복합 향이 열린다.
@@ -366,8 +367,6 @@ $$
 
 이 차이는 홉의 열화학 반응, 효모의 생물 전환, 양조수 이온 조성, 그리고 발효와 산화 제어라는 공학적 변수들이 맞물린 결과다.
 
-<img src="/images/blog/tasting/beer-3.webp" alt="초록색 홉과 잘 익은 보리 이삭" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ### IPA의 역사 검증과 현대 세부 스타일
 
 IPA가 인도로 향하는 배의 적도 고온 속에서 우연히 발효·숙성되며 발명되었다는 이야기는 널리 퍼졌지만, 당대 사료로 검증해 보면 과장된 신화에 가깝다.
@@ -389,6 +388,8 @@ IPA가 인도로 향하는 배의 적도 고온 속에서 우연히 발효·숙�
 | 콜드 IPA | 6.0~7.5% | 45~70 | 극도로 맑고 옅은 색, 바삭한 피니시 | 쌀·옥수수 부곡물과 상온대 발효 라거 효모로 홉 강조 |
 
 ### 홉 화학과 투입 타이밍의 공학
+
+<GuideFigure src="/images/blog/tasting/beer-3.webp" alt="초록색 홉과 잘 익은 보리 이삭">보리로 만든 맥즙에 같은 홉을 넣어도 넣는 시점에 따라 맛이 달라진다. 끓이기 시작할 때 넣으면 쓴맛이 강해지고, 끝무렵에 넣으면 향이 더 많이 남는다.</GuideFigure>
 
 생홉에 들어 있는 알파산(휴물론·코휴물론·애드휴물론)은 상온 맥즙에 거의 녹지 않으며, 끓는점 부근의 열을 받아 수용성 <strong>이소알파산(Iso-alpha acids)</strong>으로 열 이성질화될 때 비로소 뚜렷한 쓴맛을 낸다.
 
