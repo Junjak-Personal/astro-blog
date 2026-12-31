@@ -1,9 +1,9 @@
 ---
-title: pic·blog
+title: Picblog
 duration: 2026-08-26 ~ 現在
-techStacks: ['typescript', 'vue', 'nuxt', 'sqlite', 'mapbox', 'flutter', 'dart', 'docker', 'githubactions', 'cloudflare']
-thumbnail: /images/project/pic-blog/01-home-desktop.webp
-description: 写真に含まれる位置と撮影時刻で旅を記録する個人写真ブログです。<br/>近くで撮った写真をまとめて訪問地点を作り、撮影順に地図上へ移動経路を描きます。<br/>NuxtとSQLiteで構成し、画像処理はブラウザーで行います。
+techStacks: ['typescript', 'vue', 'nuxt', 'postgresql', 'flutter', 'claude', 'docker', 'githubactions', 'cloudflare']
+thumbnail: /images/project/pic-blog/01-explore-desktop.webp
+description: 写真のEXIF位置と撮影時刻から旅の経路を整理するマルチユーザー旅行記録・家計簿サービスです。<br/>Nuxt 4・PostgreSQL・CloudflareとFlutter iOSアプリで運用しています。
 ---
 
 import ProjectInfo from '@/components/Project/ProjectInfo.astro';
@@ -14,130 +14,183 @@ import Mermaid from '@/components/Blog/Mermaid.astro';
 
 ## Intro
 
-> **この記事はAIを活用して作成しました。**
+> **このプロジェクトはAIと協業して開発し、この記事もAIを活用して作成しました。**
 
-**pic·blog**は、写真と地図、短い文章を一緒に残す個人の旅行記録です。写真のEXIFにあるGPS座標と撮影時刻から訪問地点と移動経路を作り、そこに場所の名前や文章を添えられます。
+**Picblog**は、写真に含まれるGPS座標と撮影時刻をもとに旅の移動経路と訪問地点を地図上にまとめ、日別の旅行記と旅費の家計簿まで一緒に残せるマルチユーザー向け旅行記録サービスです。  
+当初はSQLiteとローカルファイルで動く個人用の旅行写真ブログとして始めましたが、現在はMarunaruスタジオのドメイン（`picblog.marunaru.com`）のもとでマルチユーザーサービスへ拡張して運用しています。  
+従来の個人向けバージョンは`pic-blog-legacy`として分離しました。
 
-旅の写真を時系列で見れば何を見たかは分かりますが、どこで撮ってどんな順番で回ったかは別に思い出す必要があります。pic·blogは、写真にすでに入っている情報を使って旅を振り返れるようにしました。
-
-長い文章を書く前に写真をアップロードして記録の骨組みを作り、後から物語を加える方式です。閲覧者は公開リンクから直接入り、編集だけをパスワードで保護します。複数ユーザーのアカウントを管理するサービスより、自分の旅を記録して共有するために必要な範囲に絞りました。
+旅の写真を時系列で眺めるだけでは、どこでどの順番に巡り、旅全体でいくら使ったかを振り返るのに別の整理が必要になります。  
+Picblogでは、写真をアップロードした時点で地図上に旅の骨組みができあがり、そのまま詳細日誌と多通貨の家計簿を無理なく重ねられる流れに重点を置きました。
 
 ### サイトリンク
 
-- [pic·blog](https://pic-blog.jun-devlog.win/)
-- [GitHub](https://github.com/Junjak-Personal/pic-blog)
+- [Picblog 探索](https://picblog.marunaru.com/)
+- [Picblog 紹介ページ](https://picblog.marunaru.com/landing)
 
-上部と本文の画面は、実際に運用中の公開旅行記録から撮影しました。モバイル画面はWebのレスポンシブ表示です。
+ソースリポジトリは非公開で管理しています。  
+上部および本文の画面は、運用中の`picblog.marunaru.com`の公開ページと公開旅行記から直接撮影しました。
+
+<ImageLoader src="/images/project/pic-blog/02-landing-desktop.webp" alt="Picblogの公式紹介ランディングページと四つの主要機能案内" width={1440} height={900} />
 
 ## 主な機能
 
-### 写真から訪問地点を作る
+### EXIF・GPS自動クラスタリングとMapLibre GL地図
 
-ブラウザーで写真の位置と撮影時刻を読み、距離・撮影順・旅行の日数・時間の空きを合わせて地点を作ります。同じ場所でも、別の日や長い時間を空けて再訪した場合を区別します。地点ごとに名前・タグ・本文を付けて、旅の一場面として整理できます。
+ブラウザー上で`exifr`により写真の位置と撮影時刻を読み取り、距離・撮影順・日数・時間の空きを組み合わせて訪問ポイントを自動でまとめます。  
+同じ場所でも別の日や長い間隔を空けて再訪した場合は、別のポイントとして区別します。  
+一度決まったポイントの座標は写真を追加しても勝手に動かず、半径を変えてまとめ直す場合は消える可能性のある既存記述を先に示して確認を求めます。
 
-一度決まった地点の座標は、写真を追加しても自動では動きません。まとめ直す場合は編集画面で半径を変更します。その過程で既存の説明が消える場合は、対象を先に表示して確認を求めます。
+旅行記の詳細画面の地図はMapLibre GL JSで実装し、個々の写真座標を撮影時刻順につないで移動経路と累計距離を表示します。  
+探索画面（`/`）ではフィードと地図表示を切り替えられ、探索地図にはクラスター下部プレビュー、30件単位のページ切り替え、現在表示領域（`bbox`）での再検索を備えています。  
+フィードとユーザー公開プロフィール（`/u/:handle`）はカーソルベースの無限スクロールに対応し、プロフィール上部ではその作成者の公開旅行を1枚の地図で一覧できます。
 
-### 撮影順につながる地図
+<ImageLoader src="/images/project/pic-blog/03-route-desktop.webp" alt="静岡・伊豆の公開旅行記におけるMapLibre GLの撮影順ルートと日別ポイント一覧" width={1440} height={900} />
 
-地図では写真を撮った順番に座標をつなぎ、移動経路を表示します。場所ごとの代表座標だけを結ぶと、その場所の中で動いた記録が消えるため、経路と距離の計算には個々の写真の座標を使います。
+<ImageLoader src="/images/project/pic-blog/04-point-story-desktop.webp" alt="訪問ポイントを開くと写真と日誌、カメラのEXIF情報が地図と一緒に表示される画面" width={1440} height={900} />
 
-撮影時刻が分からない写真は経路から除外します。表示する距離も写真間の座標を結んだ値で、道路に沿った移動距離や連続したGPS記録とは異なります。写真に残った旅の流れを見るためのものです。
+<ImageLoader src="/images/project/pic-blog/06-profile-desktop.webp" alt="作成者の公開旅行記録を地図・統計・カードでまとめて見る公開プロフィール画面" width={1440} height={900} />
 
-<ImageLoader src="/images/project/pic-blog/02-route-desktop.webp" alt="静岡・伊豆旅行の日別写真地点と撮影順の移動経路" width={1272} height={874} />
+### 3段階旅行記エディターと全面自動保存
 
-### モバイルで記録し、リンクで共有する
+旅行記の編集は三つの段階に分かれています。  
+第1段階ではタイトル・期間・公開設定と日別グルーピング基準を決め、第2段階ではドラッグボードでポイント順と写真の所属を整え、第3段階では各ポイントのタイトル・タグ・リンクとMarkdown詳細日誌を書きます。  
+Tiptapベースのフルスクリーン日誌エディターには、デスクトップでは左右分割の参考パネル、モバイルでは写真ドロワーを設け、写真を見ながら文章を書けるようにしました。
 
-スマートフォンで写真を選び、場所ごとの内容を編集できます。訪問者はログインせずに写真と地図を一緒に閲覧でき、PWAとしてホーム画面に追加して使うこともできます。
+エディター全体は`useAutosaveQueue`による全面自動保存で動作します。  
+韓国語などのIME変換中は保存を保留して入力の途切れを防ぎ、サーバー側のバージョン比較で同時編集の競合（409）を検出します。  
+オフライン時やページ離脱時には`localStorage`への下書き先行保存と`keepalive`送信で内容を保護し、ヘッダーには固定幅アイコンの状態バッジ（`SaveStatusBadge`）を置いて状態変化によるレイアウトの揺れを抑えました。
 
-画面は写真が先に目に入る構成にし、地図と文章が横で文脈を補うようにしました。写真のアップロードから旅を楽しむところまで、小さな画面でも自然につながるよう意識しています。
+### 多通貨の旅行家計簿と2段階公開制御
 
-<ImageLoader src="/images/project/pic-blog/03-point-story-desktop.webp" alt="訪問地点を選ぶと、写真と物語が地図と一緒に開く画面" width={1272} height={874} />
+旅行家計簿は独立した家計簿として作ることも、特定の旅行記に紐付けて一緒に管理することもできます。  
+複数通貨の支出を日付とカテゴリーごとに記録でき、アプリが推測レートで換算する代わりに、カード明細などの実際のウォン換算合計をユーザーが入力できる設計にしました。  
+支出項目を訪問ポイントに紐付け、場所ごとの出費を振り返ることも可能です。
 
-<ImageLoader src="/images/project/pic-blog/05-point-mobile.webp" alt="スマートフォンの幅で見る場所の説明と旅行写真" width={390} height={844} class="mx-auto max-w-sm" />
+家計簿は標準で非公開となっており、旅行記に連携した場合も作成者が明示的に**要約のみ公開**または**要約＋明細公開**の2段階で公開範囲を選べます。  
+旅行記と家計簿を行き来する際は、アプリ全体で統一した1-hopコンテキスト戻り遷移により、直前の画面文脈を保ったまま往復できます。
 
-### AIで写真を整理し、記録を補う
+<ImageLoader src="/images/project/pic-blog/05-ledger-desktop.webp" alt="多通貨合計とカテゴリー別要約、支出明細を表示する公開旅行家計簿の画面" width={1440} height={900} />
 
-最近、写真とメタデータを分析するClaudeベースの機能を追加しました。写真をまとめ直してタイトルを提案する整理モードと、既存の地点を保ちながら代表写真・短い説明・地名候補を提案する補完モードがあります。上の場所詳細画面の説明も、実際の補完結果です。
+### 5軸の多角検索とオフラインジオタギング
 
-提案は確認してから適用します。地名は根拠となる写真付きの候補として残し、既存のタイトルを自動で上書きしません。ユーザーが書いた文章や写真の所属を守り、確認中に元データが変わっていれば適用を止めます。適用時の状態が維持されている場合は、元に戻すこともできます。
+探索検索（`/search`）では、検索対象（全体・タイトル・場所・作成者）、国・都市、作成者、年・期間、並び順の五つの軸で公開旅行記を絞り込めます。  
+公開中の旅行記分布に合わせて地域と年のファセットが動的に更新され、検索結果もカーソルベースの無限スクロールで閲覧できます。
 
-写真が多い場合は、最大1,000枚を複数のリクエストに分けて非同期で分析します。AIが返した写真IDと地点IDをサーバーで検査し、写真の欠落や重複を確認します。
+国と都市のタグ付けは外部ジオコーディングAPIを呼ばず、サーバー内でオフライン計算します。  
+`@rapideditor/country-coder`で座標からISO国コードを判定し、独自都市カタログとハバーサイン距離計算を組み合わせて同期1ms未満で決定的に付与します。  
+座標で該当しない場合のみ、タイトル・要約・ポイント名から補助的な別名マッチを行います。
 
-MCPも接続し、外部のAIクライアントから旅行記録を読んだり、限られた項目を更新したりできます。Web編集用のパスワードとは別に、OAuthの承認を通る経路です。
+<ImageLoader src="/images/project/pic-blog/07-search-desktop.webp" alt="検索対象・国や年のファセット・並び順で公開旅行記を絞り込む5軸検索画面" width={1440} height={900} />
+
+### AI日誌補助とMCP OAuth 2.1サーバー
+
+写真の整理や記録の補完を支援するAI機能は、ユーザー自身のAnthropic Claude APIキーを登録して使うBYOK方式に対応しています。  
+登録されたAPIキーはHKDF-SHA256で導出した鍵とAES-256-GCMで暗号化し、PostgreSQLに保存します。  
+AIが提案した写真グループやポイント説明は直接上書きせず確認ステップを挟み、確認中に元データが変更されていれば適用を中止してユーザーの記録を守ります。
+
+外部のAIクライアントから自身の旅行記や家計簿を読み取り、限られた項目を更新できるMCP Streamable HTTPサーバーも備えています。  
+認証はOAuth 2.1で実装し、PKCE S256検証、許可オリジンに限定したClient ID Metadata Document（CIMD）、PostgreSQLの`SELECT ... FOR UPDATE`トランザクションによるRefresh Tokenローテーションと再利用検知（検知時は該当トークンファミリー全体を即時失効）を導入しました。  
+旅行記の更新にはバージョン一致を必須とし、家計簿ツールではユーザーの依頼原文メモと金額の照合を行って勝手な推測を防ぎます。
+
+### Flutter製iOSネイティブシェルアプリ
+
+Webと同じ編集・閲覧体験をiPhoneでも滑らかに使えるよう、Flutter製のiOSネイティブシェルアプリ（`com.marunaru.picblog`）を開発・運用しています。  
+iOSのWebファイル選択における大容量HEIC変換の待ち時間を減らすため、PhotoKitブリッジで必要なメタデータとサイズだけを取得し、Google・Appleサインインは`ASWebAuthenticationSession`とPKCE S256で処理します。  
+日誌入力時にはキーボード上部のネイティブ書式ツールバーとハプティックフィードバックを提供します。  
+現在はTestFlight検証とApp Store 1.0のリリース準備を進めており、今後はAndroidアプリへの展開も予定しています。
+
+<ImageLoader src="/images/project/pic-blog/08-explore-mobile.webp" alt="スマートフォン幅で探索地図と公開旅行記フィードを一緒に表示するレスポンシブ画面" width={390} height={844} class="mx-auto max-w-sm" />
 
 ## 技術スタック
 
 | 領域 | 使用技術 |
 | --- | --- |
-| フレームワーク | Nuxt 4, Vue, TypeScript |
-| UI | Reka UI、CSSトークン、scoped CSS |
-| 地図 | Mapbox GL JS |
-| 写真のメタデータ | exifr |
-| iPhoneアプリ | Flutter WebView、PhotoKit連携 |
-| 保存 | SQLite、better-sqlite3、ローカルファイル |
-| 認証 | nuxt-auth-utils、パスワードによる編集権限 |
-| 写真AI・外部接続 | Anthropic Claude, MCP, OAuth |
-| 検証 | Vitest, Playwright |
-| デプロイ | Docker, GitHub Actions, Cloudflare Tunnel |
+| Webアプリ・サーバー | Nuxt 4, Vue 3, TypeScript, Nitro SSR |
+| UI・エディター | Reka UI, Tiptap 3, Swiper, デザイントークン |
+| 地図・ジオタギング | MapLibre GL JS, OpenFreeMapスタイル, `@rapideditor/country-coder` |
+| 写真メタデータ・OG | `exifr`, `@resvg/resvg-js`, `@jsquash/webp` |
+| データベース | PostgreSQL, Drizzle ORM |
+| メディア・エッジ | Cloudflare R2, Cloudflare Workers Media Proxy, Cloudflare KV, Tunnel, WAF |
+| 認証・外部連携 | `nuxt-auth-utils`, Google/Apple OAuth, Anthropic Claude（BYOK）, MCP OAuth 2.1 |
+| モバイルアプリ | Flutter, Dart, WKWebView, PhotoKit, `ASWebAuthenticationSession` + PKCE |
+| 検証・デプロイ | Vitest, Playwright, Docker, GitHub Actions |
 
 ## 設計と実装
 
 ### 全体構成
 
-写真の準備、旅行記録の保存、記録を楽しむ画面を分けました。個人サーバーが重い画像変換まで担わずに済むよう、アップロード前の準備はクライアントが担当します。
+クライアント側でEXIF解析と画像リサイズを終えてから送信し、サーバーはメタデータ・権限制御・検索・家計簿・AI連携に集中する構成です。  
+原本画像はサーバーに保存せず、閲覧用（長辺最大2,048px）とサムネイル（400px）のみをCloudflare R2へ保管します。
 
-<Mermaid title="写真の準備・保存・閲覧画面の構成">
+<Mermaid title="Picblogサービス全体のアーキテクチャ">
 
 ```mermaid
 flowchart TB
-  Browser["ブラウザー<br/>メタデータ · 画像サイズ調整"] --> Server["Nuxtサーバー"]
-  Phone["iPhone · PhotoKit<br/>必要なサイズの写真を準備"] --> Server
-  Server --> DB[("SQLite<br/>旅行 · 訪問地点の情報")]
-  Server --> Photos[("写真フォルダー<br/>閲覧用画像 · サムネイル")]
-  Server --> View["フォトギャラリー · Mapbox地図"]
-  AI["AI分析<br/>整理 · 内容補完の提案"] -. 確認後に適用 .-> Server
+  Web["Webブラウザー<br/>EXIF · リサイズ · MapLibre"] --> CF["Cloudflare Tunnel · WAF"]
+  iOS["Flutter iOSシェル<br/>PhotoKit · ASWebAuth · ツールバー"] --> CF
+  MCP["外部AIクライアント<br/>MCP OAuth 2.1 · PKCE · CIMD"] --> CF
+  CF --> App["Nuxt 4 · Nitro SSR"]
+  App --> PG[("PostgreSQL · Drizzle ORM<br/>ユーザー · 旅行記 · 家計簿 · 監査ログ")]
+  App --> R2[("Cloudflare R2<br/>閲覧用画像 · サムネイル")]
+  App -. 暗号化BYOKキー .-> Claude["Anthropic Claude API"]
+  Worker["Workers Media Proxy<br/>HMAC-SHA256 · KV即時失効"] --> R2
+  Web --> Worker
+  iOS --> Worker
 ```
 
 </Mermaid>
 
 | 構成要素 | 役割 |
 | --- | --- |
-| ブラウザー・iPhoneアプリ | 写真の選択、メタデータの確認、アップロード画像の準備。iPhoneはPhotoKitで必要なサイズの写真を取得 |
-| Nuxtサーバー | 旅行・訪問地点の情報をSQLiteに保存し、処理済み写真をファイルで保管 |
-| 地図・ギャラリー | GPS座標と撮影順を基に、場所・写真・移動の流れを一緒に表示 |
-| AI分析経路 | 写真整理・内容補完を非同期で提案し、確認と検証を経て変更を適用 |
+| Web・Flutter iOSシェル | 写真選択・EXIF抽出・クライアントリサイズ、MapLibre地図探索、3段階自動保存編集 |
+| Nuxt 4 · Nitro SSR | 認証・プライバシー境界、5軸検索とオフラインジオタギング、家計簿、動的OGカード、AI・MCP API |
+| PostgreSQL · Drizzle | マルチユーザーアカウント、旅行記・ポイント・写真メタ、家計簿、OAuthファミリー、セキュリティ監査ログ保存 |
+| Cloudflare R2 · Workers | 写真オブジェクト保管、HMAC-SHA256署名URL検証、KV即時失効、公開・非公開キャッシュ分離 |
 
-保存構成はSQLiteと写真フォルダーだけで運用できるほど小さく保ちました。AI分析も既存記録を直接上書きする経路にはせず、提案と適用の間に確認段階を置き、自分で整理した旅行記録を守るようにしました。
+### 署名付きメディアプロキシと即時失効の流れ
 
-### AIの提案を旅行記録に反映する流れ
+マルチユーザーサービスでは、旅行記を非公開に切り替えたり削除したりした直後に古い写真URLへアクセスできなくなる境界が欠かせません。  
+PicblogではR2バケットを直接公開せず、Cloudflare Workers Media Proxyを前段に置いています。
 
-<Mermaid title="AIの提案を旅行記録に反映する流れ">
+<Mermaid title="Workers Media Proxyの署名検証と即時失効フロー">
 
 ```mermaid
 flowchart TB
-  Photos["写真とメタデータ"] --> Analyze["非同期AI分析"]
-  Analyze --> Proposal["場所 · 代表写真 · 説明の提案"]
-  Proposal --> Review{"ユーザーの確認後に適用？"}
-  Review -->|いいえ| Keep["既存の記録を維持"]
-  Review -->|はい| Check{"確認中に元データが変わった？"}
-  Check -->|はい| Stop["適用を中止 · 再確認"]
-  Check -->|いいえ| Apply["検証済みの変更を適用"]
+  Req["画像リクエスト<br/>パス · m · v · e · s パラメーター"] --> Norm{"パス・クエリー正規化と<br/>許可キー検証を通過？"}
+  Norm -->|いいえ| Reject["400 / 403 拒否<br/>no-store 応答"]
+  Norm -->|はい| Sig{"HMAC-SHA256署名と<br/>有効期限は正当？"}
+  Sig -->|いいえ| Reject
+  Sig -->|はい| KV{"Cloudflare KVに<br/>失効バージョンあり？"}
+  KV -->|はい| Reject
+  KV -->|いいえ| Mode{"公開(pub) / 非公開(priv)？"}
+  Mode -->|pub| Pub["R2取得 · エッジキャッシュ<br/>public max-age"]
+  Mode -->|priv| Priv["R2取得 · キャッシュ禁止<br/>private no-store"]
 ```
 
 </Mermaid>
 
-### 画像処理はブラウザーで
+許可外のクエリーパラメーターや重複キーはエッジで遮断し、公開旅行記が非公開化または削除された場合はCloudflare KVに失効マークを書き込むことで、有効期限内の署名URLでも即座に無効化します。  
+公開画像はエッジキャッシュで高速に返し、非公開画像は`private, no-store`でキャッシュ流出を防ぎます。
 
-Webでは写真をブラウザーでリサイズしてからサーバーに送ります。長辺最大2,048pxの閲覧用画像と400pxのサムネイルを作り、サーバーには原本を別途保存しません。
+### プライバシー、セキュリティ観測性とバックアップ
 
-複数枚のアップロードも、一枚ずつ処理してメモリーを解放する流れにしました。サーバーが画像変換を担う必要がなく、受け取った写真をファイルとして保存する単純な構造を保てます。
+公開旅行記で自宅や宿泊先などの正確な位置がそのまま露出しないよう、**約300mの位置ぼかしモード**とカメラEXIF表示の制御オプションを備えています。  
+公開APIは常に有効ユーザー・公開記事・ブロックリストを絞り込んだ上でホワイトリスト項目だけを返し、投稿やコメントに対する通報・ブロック（UGCモデレーション）経路も整えています。
 
-iPhone向けにはFlutter WebViewアプリも作りました。iOSのWeb写真選択で大きな画像の変換を待つ問題を減らすため、PhotoKitと接続しています。必要なメタデータだけを読み、必要なサイズで画像を取得してWebのアップロード処理に渡します。写真をまとめるルールと編集ロジックはWebと共通です。
+アプリケーション層では、全体のCSRF検証ミドルウェア、HSTS・CSPなどのセキュリティヘッダー、IP別および全体のレート制限を適用しています。  
+運用時の観測性は三つの層で構成しました。
 
-### 小さなサーバーで管理しやすい構成
+- リクエスト・エラー・セキュリティイベントを構造化JSONで出力するアプリケーションロガー（機密情報のマスキング付き）。  
+- ログイン・権限変更・MCPトークンローテーションと再利用・CSRF遮断などの重要イベントを記録するPostgreSQLセキュリティ監査ログ（`security_audit_logs`、90日保持）。  
+- ログイン総当たり、Refresh Token再利用、機密パススキャン（`.env`、`.git`など）、5xxやレート制限の急増を検知し、Discord WebhookとResendメールへ即時通知するアラート（クールダウンによる重複抑制付き）。
 
-データはSQLiteファイルに、写真はサーバーのフォルダーに保存します。外部DBやオブジェクトストレージを別途置かず、アプリのプロセスとデータフォルダーを管理する構成です。
+データベースは毎日カスタム形式の`pg_dump`でバックアップし、`gzip`整合性チェックを通過したものだけをCloudflare R2のオフサイトバケットへ転送して、ローカル14日・オフサイト30日で保持しています。
 
-個人の旅行記録という規模に合わせ、運用する構成要素を減らしました。その代わり、コンテナを入れ替えてもDBと写真が残るよう、データディレクトリを分離しています。
+### 韓国語対応の動的OGカードとSSR
 
-pic·blogは、写真を選んでアップロードするだけで記録を始められるプロジェクトです。地図上で当時の写真を見つけ直し、必要な物語を加えて旅を整理することに重点を置いています。
+共有リンクのプレビュー用に、`@resvg/resvg-js`で1200×630のダークエディトリアル調PNG OGカードをサーバー側で生成します。  
+バンドルしたPretendardフォントを直接読み込んで韓国語のタイトル・日程・移動距離を崩れなく描画し、R2上のWebPサムネイルは`@jsquash/webp`でデコードしてカバー画像として合成します。  
+`/landing`、`/support`、`/legal/**`の各ページはSSRと構造化データ（JSON-LD）で配信し、検索エンジンやストア審査リンクからも確実に読めるように整えました。
+
+個人用の写真地図として始まったPicblogは、複数のユーザーが旅の写真・移動経路・日誌・旅費を安心して積み重ね、共有できるサービスへと育ち続けています。

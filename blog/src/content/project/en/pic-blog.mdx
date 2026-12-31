@@ -1,9 +1,9 @@
 ---
-title: pic·blog
+title: Picblog
 duration: 2026-08-26 ~ Present
-techStacks: ['typescript', 'vue', 'nuxt', 'sqlite', 'mapbox', 'flutter', 'dart', 'docker', 'githubactions', 'cloudflare']
-thumbnail: /images/project/pic-blog/01-home-desktop.webp
-description: A personal photo blog that records trips using the locations and capture times embedded in photos.<br/>It groups nearby photos into visited places and draws routes on a map in shooting order.<br/>Built with Nuxt and SQLite, with image processing handled in the browser.
+techStacks: ['typescript', 'vue', 'nuxt', 'postgresql', 'flutter', 'claude', 'docker', 'githubactions', 'cloudflare']
+thumbnail: /images/project/pic-blog/01-explore-desktop.webp
+description: A multi-user travel photo journal and expense ledger built from photo EXIF locations and timestamps.<br/>Runs on Nuxt 4, PostgreSQL, Cloudflare, and a Flutter iOS shell app.
 ---
 
 import ProjectInfo from '@/components/Project/ProjectInfo.astro';
@@ -14,130 +14,183 @@ import Mermaid from '@/components/Blog/Mermaid.astro';
 
 ## Intro
 
-> **This article was written with the help of AI.**
+> **This project was developed in collaboration with AI, and this article was also written with the help of AI.**
 
-**pic·blog** is my personal travel record combining photos, maps, and short stories. GPS coordinates and capture times in photo EXIF data generate visited places and routes, to which place names and writing can be added.
+**Picblog** is a multi-user travel photo journal and expense ledger that builds trip routes and visited places on a map from photo EXIF GPS coordinates and capture timestamps, paired with daily notes and travel budgets.  
+It started as a single-user personal photo blog backed by SQLite and local files, and has since evolved into a multi-user service under the Marunaru studio domain (`picblog.marunaru.com`).  
+The original single-user version was separated as `pic-blog-legacy`.
 
-Browsing travel photos chronologically tells me what I saw, but I still have to recall where they were taken and the order in which I visited. pic·blog uses information already present in photos to let me revisit a trip.
-
-Photos go up first to form the outline of a record, with stories added later instead of writing a long article first. Visitors enter directly through a public link; only editing is password-protected. Rather than managing multiple user accounts, I focused on what I need to record and share my travels.
+Scrolling through travel photos chronologically shows what I saw, but recalling where each photo was taken, in what order I moved, and how much the trip cost requires separate effort.  
+Picblog focuses on forming the map skeleton of a trip as soon as photos are uploaded, then letting the author layer detailed journals and multi-currency expenses naturally on top.
 
 ### Site links
 
-- [pic·blog](https://pic-blog.jun-devlog.win/)
-- [GitHub](https://github.com/Junjak-Personal/pic-blog)
+- [Explore Picblog](https://picblog.marunaru.com/)
+- [Picblog Landing Page](https://picblog.marunaru.com/landing)
 
-The screenshots at the top and in this article were taken from real, publicly available travel records in production. The mobile screenshots show the responsive website.
+The source repository is kept private.  
+The screenshots at the top and throughout this page were captured directly from public pages and public travelogues on `picblog.marunaru.com`.
+
+<ImageLoader src="/images/project/pic-blog/02-landing-desktop.webp" alt="Picblog official landing page introducing its four core capabilities" width={1440} height={900} />
 
 ## Main features
 
-### Turning photos into visited places
+### EXIF/GPS auto-clustering and MapLibre GL maps
 
-The browser reads photo locations and capture times, then creates points using distance, shooting order, travel day, and time gaps together. It distinguishes visits made on a different day or after a long gap even at the same location. Each point can have a name, tags, and body text to describe a scene from the trip.
+In the browser, `exifr` reads each photo's coordinates and capture time, then clusters photos into visited points by combining distance, shooting order, travel day, and time gaps.  
+Returning to the same spot on a different day or after a long interval creates a distinct point rather than merging visits together.  
+Once a point's coordinates are set, appending new photos does not silently shift it; regrouping by changing the clustering radius previews any descriptions that would be cleared and asks for confirmation first.
 
-Once a point’s coordinates are set, adding more photos does not move it automatically. Regrouping requires changing the radius in the editor. If this would remove existing descriptions, the affected items are shown for confirmation first.
+Trip detail maps run on MapLibre GL JS and connect individual photo coordinates in capture order to display both the route polyline and cumulative distance.  
+The explore view (`/`) switches between a feed and a full map equipped with bottom cluster previews, 30-item map pagination, and bounding-box (`bbox`) area re-search.  
+Both the explore feed and public user profiles (`/u/:handle`) support cursor-based infinite scroll, with a personal overview map at the top of each profile.
 
-### A map connected in shooting order
+<ImageLoader src="/images/project/pic-blog/03-route-desktop.webp" alt="Shizuoka and Izu public travelogue showing a MapLibre GL shooting-order route and day-grouped point list" width={1440} height={900} />
 
-The map connects coordinates in the order the photos were taken. Connecting only representative coordinates for each place would erase movement within the same location, so routes and distances are calculated using each individual photo’s coordinates.
+<ImageLoader src="/images/project/pic-blog/04-point-story-desktop.webp" alt="Opening a visited point displays its photos, journal text, and camera EXIF metadata alongside the map" width={1440} height={900} />
 
-Photos with unknown capture times are excluded from the route. The displayed distance joins coordinates between photos, so it differs from road distance or a continuous GPS track. It is intended to show the flow of a journey preserved in photos.
+<ImageLoader src="/images/project/pic-blog/06-profile-desktop.webp" alt="Public user portfolio showing all public trips on a map with summary stats and cards" width={1440} height={900} />
 
-<ImageLoader src="/images/project/pic-blog/02-route-desktop.webp" alt="Daily photo points and routes in shooting order for a Shizuoka–Izu trip" width={1272} height={874} />
+### 3-step travelogue editor and full autosave
 
-### Recording on mobile and sharing by link
+Editing a travelogue is organized into three steps.  
+Step 1 configures the title, dates, visibility, and day-grouping criteria; Step 2 arranges points and photo membership on a drag-and-drop board; Step 3 writes point titles, tags, links, and markdown journal entries.  
+The fullscreen Tiptap journal editor adds a split reference panel on desktop and a photo drawer on mobile so authors can browse photos while writing.
 
-Photos can be selected and place-specific content edited on a phone. Visitors can explore photos and maps without signing in, and can also add the PWA to their home screen.
+Across the editor, `useAutosaveQueue` handles full autosave.  
+It defers saves during Korean IME composition so text is never split mid-character, and checks post versions on the server to catch concurrent edit conflicts (HTTP 409).  
+When offline or leaving the page, local draft buffering in `localStorage` and `keepalive` flushes protect unsaved work, while a fixed-width icon indicator (`SaveStatusBadge`) reports save state without shifting the header layout.
 
-The layout puts photos first, with the map and stories beside them to add context. I focused on keeping both uploading photos and enjoying a trip’s record smooth on a small screen.
+### Multi-currency travel ledger and 2-stage visibility
 
-<ImageLoader src="/images/project/pic-blog/03-point-story-desktop.webp" alt="Selecting a visited place opens its photos and story alongside the map" width={1272} height={874} />
+A travel ledger can be created on its own or linked to a travelogue.  
+Expenses are recorded across multiple currencies by date and category, and instead of guessing exchange rates, the ledger lets users enter their actual KRW converted total from card statements.  
+Individual expenses can also be linked to visited points to review spending by location.
 
-<ImageLoader src="/images/project/pic-blog/05-point-mobile.webp" alt="A place description and travel photos at phone width" width={390} height={844} class="mx-auto max-w-sm" />
+Ledgers are private by default; when linked to a public travelogue, the author explicitly chooses between two visibility levels: **summary only** or **summary plus itemized details**.  
+Moving between a travelogue and its ledger uses unified 1-hop contextual back navigation across the app so readers and authors return cleanly without losing context.
 
-### Organizing photos and enriching records with AI
+<ImageLoader src="/images/project/pic-blog/05-ledger-desktop.webp" alt="Public travel ledger modal showing multi-currency totals, category summaries, and itemized expenses" width={1440} height={900} />
 
-Recently I added Claude-based features that analyze photos and metadata. Organization mode regroups photos and suggests titles, while enrichment mode retains existing points and proposes representative photos, short descriptions, and place-name candidates. The description in the place-detail screenshot above is an actual enrichment result.
+### 5-axis search and offline geo-tagging
 
-Suggestions are reviewed before applying. Place names remain candidates with supporting photos and do not automatically overwrite existing titles. User writing and photo membership are protected, and application is blocked if the originals changed during review. Changes can also be undone if the state at application time is still intact.
+Explore search (`/search`) narrows public travelogues along five axes: search scope (all, title, place, author), country and city, author, year and date range, and sort order.  
+Region and year facets update dynamically to reflect currently published trips, and results paginate smoothly via cursor-based infinite scroll.
 
-For large collections, up to 1,000 photos are analyzed asynchronously across multiple requests. The server checks photo and point IDs returned by AI, including missing and duplicate photos.
+Country and city tags are computed offline on the server with zero external geocoding API calls.  
+`@rapideditor/country-coder` resolves ISO country codes from coordinates, and a curated city catalog with Haversine distance matching assigns cities deterministically in under 1ms.  
+Text aliases in titles, summaries, and point names act only as a fallback when coordinates do not match a cataloged city.
 
-MCP also lets external AI clients read travel records and update a limited set of fields. This uses OAuth approval separately from the password used for web editing.
+<ImageLoader src="/images/project/pic-blog/07-search-desktop.webp" alt="Five-axis search screen filtering public travelogues by scope, country and year facets, and sort order" width={1440} height={900} />
+
+### AI journal assistance and MCP OAuth 2.1 server
+
+AI photo organization and point enrichment operate in BYOK mode using each user's own Anthropic Claude API key.  
+Stored keys are encrypted in PostgreSQL with AES-256-GCM using a key derived via HKDF-SHA256.  
+AI-proposed point groupings and descriptions never overwrite records directly: every proposal goes through a review step and aborts if the underlying post changed during review.
+
+Picblog also exposes a multi-user MCP Streamable HTTP server so external AI clients can read a user's travelogues and ledgers and perform bounded updates.  
+Authentication follows OAuth 2.1 with PKCE S256, origin-allowlisted Client ID Metadata Documents (CIMD), and PostgreSQL `SELECT ... FOR UPDATE` refresh token rotation with reuse detection that immediately revokes the entire token family.  
+Post updates require version matching, and ledger tools verify amounts against the user's original prompt note to prevent fabricated figures.
+
+### Flutter-based iOS native shell app
+
+To deliver the same editing and browsing experience smoothly on iPhone, Picblog includes a Flutter-based iOS native shell (`com.marunaru.picblog`).  
+A PhotoKit bridge reads only the required metadata and resized image bytes to avoid iOS web file-picker delays on large HEIC libraries, while Google and Apple sign-in run through `ASWebAuthenticationSession` with PKCE S256.  
+During journal writing, the shell adds a native formatting toolbar above the keyboard with haptic feedback.  
+The app is currently preparing for TestFlight validation and its App Store 1.0 release, with Android support planned next.
+
+<ImageLoader src="/images/project/pic-blog/08-explore-mobile.webp" alt="Responsive mobile layout showing the explore map and public travelogue feed at phone width" width={390} height={844} class="mx-auto max-w-sm" />
 
 ## Tech stack
 
 | Area | Technologies |
 | --- | --- |
-| Framework | Nuxt 4, Vue, TypeScript |
-| UI | Reka UI, CSS tokens, scoped CSS |
-| Map | Mapbox GL JS |
-| Photo metadata | exifr |
-| iPhone app | Flutter WebView, PhotoKit integration |
-| Storage | SQLite, better-sqlite3, local files |
-| Authentication | nuxt-auth-utils, password-based editing permissions |
-| Photo AI and external integration | Anthropic Claude, MCP, OAuth |
-| Verification | Vitest, Playwright |
-| Deployment | Docker, GitHub Actions, Cloudflare Tunnel |
+| Web app and server | Nuxt 4, Vue 3, TypeScript, Nitro SSR |
+| UI and editor | Reka UI, Tiptap 3, Swiper, design tokens |
+| Maps and geo-tagging | MapLibre GL JS, OpenFreeMap styles, `@rapideditor/country-coder` |
+| Photo metadata and OG | `exifr`, `@resvg/resvg-js`, `@jsquash/webp` |
+| Database | PostgreSQL, Drizzle ORM |
+| Media and edge | Cloudflare R2, Cloudflare Workers Media Proxy, Cloudflare KV, Tunnel, WAF |
+| Auth and integrations | `nuxt-auth-utils`, Google/Apple OAuth, Anthropic Claude (BYOK), MCP OAuth 2.1 |
+| Mobile app | Flutter, Dart, WKWebView, PhotoKit, `ASWebAuthenticationSession` + PKCE |
+| Verification and deploy | Vitest, Playwright, Docker, GitHub Actions |
 
 ## Design and implementation
 
 ### Overall architecture
 
-Photo preparation, travel-record storage, and the viewing interface are separate. Pre-upload preparation runs on the client so the personal server does not have to perform heavy image conversions.
+Clients finish EXIF parsing and image resizing before upload, leaving the server focused on metadata, access control, search, ledgers, and AI/MCP workflows.  
+Originals are not kept on the server: only display images (up to 2,048px) and thumbnails (400px) are uploaded to Cloudflare R2.
 
-<Mermaid title="Photo preparation, storage, and viewing architecture">
+<Mermaid title="Picblog overall service architecture">
 
 ```mermaid
 flowchart TB
-  Browser["Browser<br/>Metadata · Image resizing"] --> Server["Nuxt server"]
-  Phone["iPhone · PhotoKit<br/>Prepare photos at the required size"] --> Server
-  Server --> DB[("SQLite<br/>Trips · Visited places")]
-  Server --> Photos[("Photo folder<br/>Viewing images · Thumbnails")]
-  Server --> View["Photo gallery · Mapbox map"]
-  AI["AI analysis<br/>Organization · Enrichment suggestions"] -. Apply after review .-> Server
+  Web["Web browser<br/>EXIF · Resize · MapLibre"] --> CF["Cloudflare Tunnel · WAF"]
+  iOS["Flutter iOS shell<br/>PhotoKit · ASWebAuth · Toolbar"] --> CF
+  MCP["External AI clients<br/>MCP OAuth 2.1 · PKCE · CIMD"] --> CF
+  CF --> App["Nuxt 4 · Nitro SSR"]
+  App --> PG[("PostgreSQL · Drizzle ORM<br/>Users · Trips · Ledgers · Audit logs")]
+  App --> R2[("Cloudflare R2<br/>Display images · Thumbnails")]
+  App -. Encrypted BYOK key .-> Claude["Anthropic Claude API"]
+  Worker["Workers Media Proxy<br/>HMAC-SHA256 · KV revocation"] --> R2
+  Web --> Worker
+  iOS --> Worker
 ```
 
 </Mermaid>
 
 | Component | Responsibility |
 | --- | --- |
-| Browser and iPhone app | Select photos, inspect metadata, and prepare upload images. iPhone obtains photos at the required size through PhotoKit |
-| Nuxt server | Save trip and visited-place information in SQLite and keep processed photos as files |
-| Map and gallery | Show places, photos, and movement together using GPS coordinates and shooting order |
-| AI analysis path | Suggest photo organization and content enrichment asynchronously, then apply changes after review and validation |
+| Web and Flutter iOS shell | Photo selection, EXIF extraction, client resizing, MapLibre browsing, and 3-step autosave editing |
+| Nuxt 4 and Nitro SSR | Auth and privacy boundaries, 5-axis search and offline geo-tagging, ledgers, dynamic OG cards, AI and MCP APIs |
+| PostgreSQL and Drizzle | Multi-user accounts, travelogue points and photo metadata, ledgers, OAuth families, and security audit logs |
+| Cloudflare R2 and Workers | Object storage, HMAC-SHA256 signed URL verification, instant KV revocation, and public/private cache separation |
 
-I kept storage small enough to run with SQLite and a photo folder. AI analysis does not overwrite existing records directly: a review step between suggestion and application protects the travel records I have organized myself.
+### Signed media proxy and instant revocation flow
 
-### Applying AI suggestions to travel records
+In a multi-user service, turning a trip private or deleting it must stop old photo URLs from serving immediately.  
+Rather than exposing R2 directly, Picblog routes all photo delivery through a Cloudflare Workers Media Proxy.
 
-<Mermaid title="Applying AI suggestions to travel records">
+<Mermaid title="Workers Media Proxy signature verification and instant revocation">
 
 ```mermaid
 flowchart TB
-  Photos["Photos and metadata"] --> Analyze["Asynchronous AI analysis"]
-  Analyze --> Proposal["Place · Cover photo · Description suggestions"]
-  Proposal --> Review{"Apply after user review?"}
-  Review -->|No| Keep["Keep existing records"]
-  Review -->|Yes| Check{"Original changed during review?"}
-  Check -->|Yes| Stop["Stop application · Review again"]
-  Check -->|No| Apply["Apply validated changes"]
+  Req["Image request<br/>Path · m · v · e · s params"] --> Norm{"Path and query normalized<br/>with allowed keys only?"}
+  Norm -->|No| Reject["400 / 403 reject<br/>no-store response"]
+  Norm -->|Yes| Sig{"HMAC-SHA256 signature<br/>and expiry valid?"}
+  Sig -->|No| Reject
+  Sig -->|Yes| KV{"Revoked version entry<br/>found in Cloudflare KV?"}
+  KV -->|Yes| Reject
+  KV -->|No| Mode{"Public (pub) or Private (priv)?"}
+  Mode -->|pub| Pub["Fetch R2 · Edge cache<br/>public max-age"]
+  Mode -->|priv| Priv["Fetch R2 · No cache<br/>private no-store"]
 ```
 
 </Mermaid>
 
-### Processing images in the browser
+Disallowed or duplicated query parameters are rejected at the edge, and marking a trip private or deleted writes a revocation marker to Cloudflare KV so even unexpired signed URLs stop working right away.  
+Public photos benefit from edge caching, while private photos always return `private, no-store`.
 
-On the web, photos are resized in the browser before being sent to the server. It creates viewing images up to 2,048px on the long edge and 400px thumbnails; the server does not keep separate originals.
+### Privacy, security observability, and backups
 
-Even when uploading multiple photos, processing happens one at a time with memory released after each. Because the server does not need to convert images, it can retain a simple receive-and-save-to-file structure.
+To avoid exposing exact home or lodging coordinates in public travelogues, Picblog offers an **approximate ~300m location blur mode** along with controls for hiding camera EXIF metadata.  
+Public APIs enforce active-user, public-post, and block-list boundaries and return only whitelisted author fields, paired with UGC reporting and user blocking flows.
 
-I also built an iPhone app using Flutter WebView. PhotoKit reduces the wait caused by converting large images during web photo selection on iOS. It reads only the necessary metadata and obtains images at the required size before handing them to the web upload flow. Photo-grouping rules and editing logic are shared with the web.
+At the application layer, global CSRF verification, HSTS/CSP security headers, and per-IP and global rate limits guard mutating and auth routes.  
+Operational observability spans three layers.
 
-### A structure that is easy to manage on a small server
+- Structured JSON application logging with sensitive field redaction for requests, errors, and security events.  
+- PostgreSQL security audit logs (`security_audit_logs`, 90-day retention) recording logins, permission changes, MCP token rotations and reuse events, and CSRF blocks.  
+- Real-time anomaly alerts dispatched to Discord webhooks and Resend email (with cooldown deduplication) for login brute-force attempts, refresh token reuse, sensitive path scans (`.env`, `.git`), and spikes in 5xx responses or rate limits.
 
-Data is stored in a SQLite file and photos in server folders. There is no separate external database or object storage: operations revolve around the app process and its data folders.
+Backups run daily via custom-format `pg_dump`, pass a `gzip` integrity check, and sync offsite to a Cloudflare R2 backup bucket with 14-day local and 30-day offsite retention.
 
-I reduced operational components to match the scale of a personal travel record. The data directory is separated so the database and photos survive container replacement.
+### Dynamic Korean OG cards and SSR
 
-With pic·blog, recording can begin simply by selecting and uploading photos. The focus is on finding those photos again on a map and adding the stories needed to organize a trip.
+For link previews, the server renders 1200×630 dark editorial PNG OG cards with `@resvg/resvg-js`.  
+Bundled Pretendard fonts ensure crisp Korean titles, dates, and distances, while WebP cover thumbnails fetched from R2 are decoded via `@jsquash/webp` and composited into the card.  
+Public informational routes (`/landing`, `/support`, `/legal/**`) are server-rendered with JSON-LD metadata so search engines and app store review links read them reliably.
+
+What began as a small personal photo map has grown into Picblog, a multi-user platform for organizing travel photos, routes, journals, and expenses safely in one place.
