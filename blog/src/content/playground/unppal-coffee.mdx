@@ -1,0 +1,47 @@
+---
+title: 운빨 커피 망겜
+duration: 2026-12-31 ~ 2026-12-31
+techStacks: ['javascript']
+thumbnail: /images/playground/unppal-coffee/01-rescue-ufo.webp
+description: 커피 내기를 운에 맡기는 도트 게임입니다.<br/>레버를 당기면 무작위로 결과가 정해집니다.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> 이 게임과 소개 글은 AI로 만들었습니다.
+
+## 설명
+
+커피 내기를 할 때 쓰는 도트 그래픽 게임입니다.  
+최대 30명까지 캐릭터를 고르고 레버를 당기면 결과가 무작위로 정해집니다.  
+설치나 가입 없이 브라우저에서 바로 할 수 있습니다.
+
+- [게임 하기](https://unppal-coffee.jun-devlog.win/)
+
+## 모드
+
+### 커피 구제
+
+번개, 고양이 앞발, UFO 같은 재앙이 참가자를 탈락시켜 순위를 정합니다.  
+상위 등수가 공짜 커피를 받고, 몇 등까지 받을지는 시작하기 전에 고릅니다.  
+10명부터는 한 번에 여러 명씩 탈락합니다.
+
+### 커피 사주기
+
+커피를 살 사람과 받을 사람을 따로 뽑아 짝짓습니다.  
+걸린 사람이 「반사!」로 다른 사람에게 넘기기도 합니다.
+
+<ImageLoader src="/images/playground/unppal-coffee/02-buy-reflect.webp" alt="걸린 사람이 반사를 외쳐 다른 캐릭터로 화살표가 넘어간 화면" width={1152} height={600} />
+
+<ImageLoader src="/images/playground/unppal-coffee/03-buy-result.webp" alt="살 사람과 받을 사람이 짝지어진 결과 화면" width={1152} height={600} />
+
+## 기능
+
+- 결과는 시작할 때 무작위로 모두 정해집니다.  
+  재앙은 그 결과를 보여 주는 연출입니다.
+- 이름을 쉼표로 구분해 여러 명을 한 번에 넣을 수 있습니다.
+- 자동 진행과 2배속을 지원합니다.
+- 결과를 글로 복사해 단체 대화방에 붙여 넣을 수 있습니다.

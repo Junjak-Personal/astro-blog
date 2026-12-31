@@ -1,0 +1,48 @@
+---
+title: Lucky Coffee Game
+duration: 2026-12-31 ~ 2026-12-31
+techStacks: ['javascript']
+thumbnail: /images/playground/unppal-coffee/01-rescue-ufo.webp
+description: A pixel-art coffee betting game.<br/>Pull the lever and luck decides the result.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> This game and its introduction were made with AI.
+
+## Description
+
+A pixel-art game for deciding who gets coffee and who pays for it.  
+Up to 30 players pick characters, pull the lever, and get a random result.  
+It runs in the browser with no installation or sign-up.  
+The game interface is in Korean.
+
+- [Play the game](https://unppal-coffee.jun-devlog.win/)
+
+## Modes
+
+### Coffee Rescue
+
+Disasters such as lightning, a cat paw, and a UFO knock players out to set the ranking.  
+The top ranks get free coffee, and you choose how many ranks win before starting.  
+With 10 or more players, several are knocked out at once.
+
+### Coffee Treat
+
+The game draws buyers and receivers separately, then pairs them up.  
+A player who gets picked sometimes reflects the pick onto someone else.
+
+<ImageLoader src="/images/playground/unppal-coffee/02-buy-reflect.webp" alt="A picked player reflects the arrow onto another character" width={1152} height={600} />
+
+<ImageLoader src="/images/playground/unppal-coffee/03-buy-result.webp" alt="Result screen pairing buyers with receivers" width={1152} height={600} />
+
+## Features
+
+- The whole result is drawn at random when the game starts.  
+  The disasters only act it out.
+- You can add several players at once by separating names with commas.
+- Auto play and 2x speed are available.
+- You can copy the result as text and paste it into a group chat.
