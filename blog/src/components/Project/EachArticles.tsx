@@ -1,12 +1,10 @@
 import type { Locale } from '@/i18n';
 import type { ProjectInfo } from '@/types/commonType';
-import { useStore } from '@nanostores/react';
 import React from 'react';
 import { TechIcon } from '@/components/About/TechStackComp/TechIcon';
 import { contentMessages } from '@/i18n/content';
 import { useI18n } from '@/i18n/react';
 import { cn } from '@/lib/utils';
-import { $theme } from '@/store/system';
 import getTechIcons from '@/utils/getTechIcons';
 import { srcSet, variant } from '@/utils/imageVariant';
 
@@ -18,8 +16,7 @@ interface EachArticlesProps {
 
 const EachArticles: React.FC<EachArticlesProps> = ({ frontmatter, url, locale: initialLocale }) => {
   const { t, localizePath } = useI18n(initialLocale, contentMessages);
-  const theme = useStore($theme);
-  const techStacks = getTechIcons(frontmatter.techStacks ?? [], theme);
+  const techStacks = getTechIcons(frontmatter.techStacks ?? []);
 
   return (
     <figure

@@ -1,10 +1,8 @@
 import type { Locale } from '@/i18n';
 import type { TechIconType } from '@/types/commonType.ts';
-import { useStore } from '@nanostores/react';
 import { AnimatePresence, motion } from 'framer-motion';
 // @flow
 import * as React from 'react';
-import { useEffect, useState } from 'react';
 import { TechIcon } from '@/components/About/TechStackComp/TechIcon.tsx';
 import {
   Card,
@@ -22,21 +20,12 @@ import {
 
 import { aboutMessages } from '@/i18n/about';
 import { useI18n } from '@/i18n/react';
-import { $theme } from '@/store/system.ts';
 import getTechIcons from '@/utils/getTechIcons';
 
 export function TechStack({ locale: initialLocale }: { locale?: Locale } = {}) {
   const { t } = useI18n(initialLocale, aboutMessages);
-  const theme = useStore($theme);
-  const [isHydrated, setIsHydrated] = useState(false);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  function usingTechList(mode: string): TechIconType[] {
-    if (!isHydrated)
-      return [];
+  function usingTechList(): TechIconType[] {
     return getTechIcons([
       'typescript',
       'javascript',
@@ -66,12 +55,10 @@ export function TechStack({ locale: initialLocale }: { locale?: Locale } = {}) {
       'claude',
       'chatgpt',
       'hermes',
-    ], mode);
+    ]);
   }
 
-  function experimentTechList(mode: string) {
-    if (!isHydrated)
-      return [];
+  function experimentTechList() {
     return getTechIcons([
       'docker',
       'aws',
@@ -85,7 +72,7 @@ export function TechStack({ locale: initialLocale }: { locale?: Locale } = {}) {
       'hermes',
       'tauri',
       'rust',
-    ], mode);
+    ]);
   }
 
   const tabVariants = {
@@ -141,7 +128,7 @@ export function TechStack({ locale: initialLocale }: { locale?: Locale } = {}) {
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12 gap-4">
-                    {usingTechList(theme).map((item) => (
+                    {usingTechList().map((item) => (
                       <TechIcon key={`using-${item.techName}`} iconUrl={item.iconUrl} techName={item.techName} />
                     ))}
                   </div>
@@ -167,7 +154,7 @@ export function TechStack({ locale: initialLocale }: { locale?: Locale } = {}) {
                 <CardContent>
                   <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12 gap-4">
 
-                    {experimentTechList(theme).map((item) => (
+                    {experimentTechList().map((item) => (
                       <TechIcon key={`learning-${item.techName}`} iconUrl={item.iconUrl} techName={item.techName} />
                     ))}
                   </div>

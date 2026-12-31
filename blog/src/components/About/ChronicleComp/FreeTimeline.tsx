@@ -1,10 +1,8 @@
 import type { Locale } from '@/i18n';
 import type { StringKeyType } from '@/types/commonType.ts';
-import { useStore } from '@nanostores/react';
 import { motion } from 'framer-motion';
 // @flow
 import * as React from 'react';
-import { useEffect, useState } from 'react';
 import { EachProject } from '@/components/About/ChronicleComp/EachProject.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card.tsx';
@@ -13,7 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator.tsx';
 import { aboutMessages } from '@/i18n/about';
 import { useI18n } from '@/i18n/react';
-import { $theme } from '@/store/system.ts';
+import { themedIcon } from '@/utils/getTechIcons';
 
 type Props = {
   locale?: Locale;
@@ -23,43 +21,33 @@ type Props = {
 
 export function FreeTimeline({ locale: initialLocale, isOpen, handleOpenChange }: Props) {
   const { locale, t } = useI18n(initialLocale, aboutMessages);
-  const theme = useStore($theme);
-  const [isHydrated, setIsHydrated] = useState(false);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  function projectList(mode: string) {
+  function projectList() {
     return [
       {
         title: 'Yosul',
         duration: '2024.06 ~ 2025-07',
         desc: t('about.free_project_1', '국내에 전문적인 주류 리뷰 커뮤니티가 없어 우리가 한번 만들어보자는 생각하에 진행하고 있는 프로젝트.\n구성원은 모두 전/현직 직장인으로 사이드 프로젝트 겸 진행하고 있습니다.\n차별점으로는 주류 리뷰를 좀 더 디테일하게 작성할 수 있다는 점입니다.\n프론트엔드 및 마크업 작업을 맡아서 진행했으나, 서로 시간을 내기가 힘들다고 판단하여 중단에 프로젝트를 중단했습니다.'),
-        techStackIcon: isHydrated
-          ? [
-              { iconUrl: `/images/icon/tech-stack/${mode}/typescript.svg`, techName: 'Typescript' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/nextdotjs.svg`, techName: 'Next' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/graphql.svg`, techName: 'GraphQL' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/tailwindcss.svg`, techName: 'Tailwind CSS' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/pm2.svg`, techName: 'PM2' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/nginx.svg`, techName: 'NGINX' },
-              { iconUrl: `/images/icon/tech-stack/${mode}/github.svg`, techName: 'GitHub Action' },
-            ]
-          : [],
+        techStackIcon: [
+          themedIcon('typescript', 'Typescript'),
+          themedIcon('nextdotjs', 'Next'),
+          themedIcon('graphql', 'GraphQL'),
+          themedIcon('tailwindcss', 'Tailwind CSS'),
+          themedIcon('pm2', 'PM2'),
+          themedIcon('nginx', 'NGINX'),
+          themedIcon('github', 'GitHub Action'),
+        ],
       },
-      { title: 'Blog', duration: t('about.ongoing_2025_02', '2025.02 ~ Present'), desc: t('about.free_project_2', '현재 보고 있는 이 블로그로, 위에 소개글에 나와있는대로 새로운 기술을 써서 개인 블로그를 만들어보자라는 마인드로 진행하고 있는 프로젝트.\n시간이 날 때 Blog와 Playground에 게시글을 올릴 예정입니다.'), techStackIcon: isHydrated
-        ? [
-            { iconUrl: `/images/icon/tech-stack/${mode}/typescript.svg`, techName: 'Typescript' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/astro.svg`, techName: 'Astro' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/react.svg`, techName: 'React' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/tailwindcss.svg`, techName: 'Tailwind CSS' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/framer.svg`, techName: 'Framer' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/nginx.svg`, techName: 'NGINX' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/docker.svg`, techName: 'Docker' },
-            { iconUrl: `/images/icon/tech-stack/${mode}/github.svg`, techName: 'GitHub Action' },
-          ]
-        : [] },
+      { title: 'Blog', duration: t('about.ongoing_2025_02', '2025.02 ~ Present'), desc: t('about.free_project_2', '현재 보고 있는 이 블로그로, 위에 소개글에 나와있는대로 새로운 기술을 써서 개인 블로그를 만들어보자라는 마인드로 진행하고 있는 프로젝트.\n시간이 날 때 Blog와 Playground에 게시글을 올릴 예정입니다.'), techStackIcon: [
+        themedIcon('typescript', 'Typescript'),
+        themedIcon('astro', 'Astro'),
+        themedIcon('react', 'React'),
+        themedIcon('tailwindcss', 'Tailwind CSS'),
+        themedIcon('framer', 'Framer'),
+        themedIcon('nginx', 'NGINX'),
+        themedIcon('docker', 'Docker'),
+        themedIcon('github', 'GitHub Action'),
+      ] },
     ];
   }
 
@@ -110,11 +98,11 @@ export function FreeTimeline({ locale: initialLocale, isOpen, handleOpenChange }
               </CardDescription>
               <Separator className="mt-4" />
               <ul className="p-4">
-                {projectList(theme).map((project, idx) => {
+                {projectList().map((project, idx) => {
                   return (
                     <li className="" key={`free-project-${project.title}`}>
                       <EachProject locale={locale} {...project}></EachProject>
-                      {projectList(theme).length - 1 === idx || <Separator className="my-4" /> }
+                      {projectList().length - 1 === idx || <Separator className="my-4" /> }
                     </li>
                   );
                 })}

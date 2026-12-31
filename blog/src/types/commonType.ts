@@ -21,8 +21,7 @@ export type StringKeyType<T> = {
 };
 
 export interface TechIconType {
-  iconUrl: string;
+  /** 두 주소를 모두 렌더링하고 표시는 CSS(.dark)가 정한다. 테마 공용 아이콘은 두 값이 같다 */
+  iconUrl: { light: string; dark: string };
   techName: string;
 }
-
-export type TechStackType = StringKeyType<TechIconType>;
