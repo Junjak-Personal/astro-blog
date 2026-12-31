@@ -212,9 +212,19 @@
   font-weight: 650;
 }
 
+.drink-lab :is(svg, [tabindex], button, input, .dl-stage):focus:not(:focus-visible) {
+  outline: none;
+}
+
 .drink-lab :is(button, input, [tabindex]):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* Keep the keyboard ring inside the clipped compass. */
+.drink-lab .dl-quadrant-wrap > svg:focus-visible {
+  outline-offset: -3px;
+  border-radius: 11px;
 }
 
 .dl-body {
