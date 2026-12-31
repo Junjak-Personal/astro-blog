@@ -1,9 +1,9 @@
 ---
 title: Crowfoot
 duration: 2026-08-03 ~ 現在
-techStacks: ['typescript', 'react', 'nodedotjs', 'vite', 'githubactions']
+techStacks: ['typescript', 'react', 'nodedotjs', 'postgresql', 'vite', 'esbuild', 'pnpm', 'githubactions']
 thumbnail: /images/project/crowfoot/01-overview.webp
-description: データベーススキーマから独立したERD Webアプリを作るCLIツールです。<br/>Liam ERDをフォークし、テーブル配置の保存、キャンバスメモ、色とグループ、スキーマ編集とエクスポートを追加しました。<br/>説明と配置を一緒に残し、スキーマを再生成しても読みやすい図を保てるようにしました。
+description: 静的ERD Webアプリを作るCanvas2D製CLIです。<br/>スキーマDiff・ライブ編集・配置保存に対応します。
 ---
 
 import ProjectInfo from '@/components/Project/ProjectInfo.astro';
@@ -12,132 +12,168 @@ import Mermaid from '@/components/Blog/Mermaid.astro';
 
 <ProjectInfo frontmatter={frontmatter} />
 
+> この紹介記事はAIで作成・更新しました。
+
 ## Intro
 
-> **この記事はAIを活用して作成しました。**
+**Crowfoot**は、データベースのスキーマファイルから静的なERD Webアプリ（HTML・JS・JSON）を生成するCLIツールです。  
+出力物は別のバックエンドやDB接続なしで、S3・GitHub Pages・nginx・ローカルディスクのどこからでもそのまま配信できます。  
+現在のバージョンは**v2.7.0**で、**MITライセンス**で公開しています。
 
-**Crowfoot**は、データベースのスキーマファイルからERDを作り、静的Webアプリとして共有するCLIツールです。[Liam ERD](https://github.com/liam-hq/liam)を基にしたフォークで、元の図に配置保存・メモ・色・テーブルグループなどの機能を追加しました。
+v1は[Liam ERD](https://github.com/liam-hq/liam)（Apache-2.0）のフォークとして始まり、配置保存・メモ・グループ・エクスポート機能を追加する形で運用していました。  
+しかしテーブルが100個を超える大規模な本番ERDでは、`@xyflow/react`のカラム単位DOMノードや`ResizeObserver`、SVGエッジの再描画による性能限界がはっきり表れました。  
+この制約を根本から解消するため、**v2.0.0で100%クリーンルームの独自実装**へ全面再構築しました。
 
-ERDは、テーブル同士が線でつながっているだけでは読みにくいことがあります。関連テーブルを近くに置き、ドメインごとにまとめ、関係の横に説明を添えることで構造が見えてきます。そうして整理した配置が再読み込みや再生成後も残ると、文書として使いやすくなります。
-
-実際のプロジェクトのDB構造を文書として共有するためLiam ERDを使う中で、移動したテーブル位置が初期化されることや、キャンバスに説明を残せないことを不便に感じました。MySQL DDLへの出力も必要だったため、まずこれらを追加しました。
-
-Crowfootは、スキーマとともに**人が整理した配置と説明を残すこと**に重点を置いています。出力は、別のバックエンドなしでHTTP配信できる静的サイトです。
+現在のCrowfootは、純粋なTypeScript製の**2レイヤーHiDPI Canvas2Dエンジン（`@crowfoot/erd-engine`）**と軽量な**React 19 UIシェル（`@crowfoot/erd-viewer`）**を核に構成しています。  
+スキーマ解析・Diff・逆変換・レイアウト契約を担う`@crowfoot/schema`、静的サイトテンプレートを同梱する`crowfoot` CLIとあわせた4パッケージ体制です。
 
 ### リンク
 
-- [Crowfootデモ](https://crowfoot.jun-devlog.win/)
+- [Crowfootライブデモ](https://crowfoot.jun-devlog.win/)
 - [GitHub](https://github.com/Junjak-Personal/crowfoot)
 - [npmパッケージ](https://www.npmjs.com/package/crowfoot)
-- [使い方](https://github.com/Junjak-Personal/crowfoot/blob/master/docs/usage.md)
+- [変更履歴（CHANGELOG）](https://github.com/Junjak-Personal/crowfoot/blob/master/CHANGELOG.md)
 
-上部と本文の画面は公開デモから撮影しました。デモのスキーマはNiVocaのレガシー版で、現在のFlutterアプリの本番DBとは別のものです。
+上部と本文の画面はv2.7.0の公開デモから撮影しました。  
+デモにはストアフロント（`customers`・`products`・`orders`・`payments`）とブログ（`articles`・`comments`）を組み合わせた、8テーブル・9外部キーのサンプルスキーマを使っています。
+
+## v2アーキテクチャ刷新と性能
+
+テーブル100〜300個規模の大規模本番スキーマでも滑らかに操作できるよう、描画とレイアウトの仕組みを一から設計し直しました。
+
+- **決定的な`O(1)`カラムポート計算**: `@crowfoot/schema`の`LAYOUT_METRICS`を単一の信頼できる情報源（SSOT）として共有し、DOM計測なしでカード寸法とポート座標を即座に求めます。
+- **STR R-tree空間インデックス**: ビューポートカリングとポインターのヒット判定を空間インデックスで行い、画面外のテーブルやエッジの計算コストを抑えました。
+- **`OffscreenCanvas`カードキャッシュと3段階LOD**: テーブルカードをオフスクリーンにキャッシュし、ズーム倍率に応じて`full` / `table-name` / `group-only`の3段階で表示密度を切り替えます。
+- **ELK Web Worker自動配置**: レイアウト計算をWorkerに分離し、固定済みの配置（`layout.json`）がある場合は不要な再計算を省きます。
+- **ネイティブ`OffscreenCanvas` PNG出力**: DOMキャプチャではなくCanvas2Dから全体図と現在表示範囲を直接描画し、200〜300ms前後で鮮明なPNGを書き出します。
+
+Headless Chrome（1440×900、DPR 2x）環境で、175テーブル・1,622カラム・454外部キー（最大181-degreeハブを含む）規模の本番相当スキーマを計測したところ、初回ロード69ms、パン・ズームとドラッグはp95 ≤ 1.6ms、1-hopハブホバーはp95 ≤ 0.4ms、全体PNG出力は192msでした。  
+300テーブル・3,600カラム超・500外部キーのベンチマークでも初回ロード47ms、パン・ズームとドラッグはp95 ≤ 0.3msと、安定した60fpsを維持します。
 
 ## 主な機能
 
-### 開き直しても残る配置
+### 絞り込んだ入力形式と安全なマイグレーション再生
 
-移動したテーブルの位置をURLに含めて共有できます。配信された`layout.json`にURLの編集内容を重ねる構造で、`erd from-link`コマンドにより、リンクの変更を配置・グループ・メモのファイルへ保存できます。
+v2.0からはパーサーの精度と保守性を高めるため、入力形式を**`postgres`**、**`tbls` JSON**、**`json`**（CrowfootスキーマIR、`--format liam`は後方互換エイリアス）の3種類に絞りました。  
+Prisma・Rails・Drizzle環境でも、PostgreSQL DDLや`tbls` JSONへ書き出せばそのまま取り込めます。
 
-これらのファイルをスキーマと一緒にバージョン管理し、生成したサイトに提供すれば、再ビルド後も配置と説明を引き継げます。位置が未設定のテーブルは自動配置を使うため、新しいテーブルが増えるたびに全体を最初から並べ直す必要はありません。
-
-複数のテーブルやメモをまとめて選択し、移動や色の設定ができます。関連テーブルを名前付きグループにまとめると、キャンバスとサイドバーで同じ区分を確認できます。
-
-拡大時はカラムを詳しく、縮小時はテーブル名やグループ名を中心に表示するよう、情報量も調整します。同じキャンバスで全体構造から気になるテーブルまで行き来できます。
-
-<ImageLoader src="/images/project/crowfoot/02-table-detail.webp" alt="Crowfootのドメイン別テーブル一覧と漢字テーブルの関係詳細" width={1512} height={872} />
-
-### 図の上に説明を残す
-
-キャンバスにメモを置き、サイズ・色・文字サイズを調整できます。テーブルや関係線だけでは伝わらない業務ルールや設計理由を、近くに書き添えるためのものです。
-
-配置・グループ・メモをそれぞれ`layout.json`、`groups.json`、`memos.json`に保存し、スキーマと一緒に管理できます。共有したERDは標準で閲覧モードになり、編集モードを有効にしたときだけ配置や内容を変更できます。
-
-### ブラウザーでスキーマを編集する
-
-編集モードでは、テーブル・カラム・制約・インデックスの修正と外部キーの接続ができます。変更対象はビューアー内で扱うスキーマであり、実際のデータベースにDDLを実行する機能ではありません。
-
-作業結果はDDLや画像としてエクスポートできます。元の出力機能にMySQL DDLを追加し、構造を確認して別の形式に移す作業にも使えるようにしました。
-
-<ImageLoader src="/images/project/crowfoot/03-schema-editor.webp" alt="Crowfootの編集モードでカラムと制約を修正する画面" width={1512} height={872} />
-
-<ImageLoader src="/images/project/crowfoot/04-export.webp" alt="MySQL・PostgreSQL DDL、PNG、配置ファイルを出力するCrowfootのメニュー" width={1512} height={872} />
-
-### CLIで生成して配置する
-
-PostgreSQL SQLのほか、Prisma、Rails、Drizzle、tblsなどのスキーマを入力できます。簡単な生成コマンドは次のとおりです。
+`postgres`パーサーは単一のDDLダンプだけでなく、マイグレーションディレクトリの順次リプレイに対応します。  
+`INSERT`・`UPDATE`・`DELETE`・`COPY`といった大容量のシードDMLはWASMパーサーへ渡す前に高速スキップするため、20MB超のマイグレーションでもメモリ不足を防ぎます。  
+部分インデックスの`WHERE`句や生成カラム（`GENERATED`）、`EXCLUDE`制約も保持し、`--strict`オプションはビュー・関数・トリガー（`not-in-erd`）とスキーマに影響し得る`DO`ブロックや未対応構文（`may-change-schema`）を区別して検証します。
 
 ```sh
-npx crowfoot erd build --input schema.sql --format postgres --output-dir dist
-npx serve dist/
+# 単一のPostgreSQLスキーマまたはマイグレーションディレクトリからビルド
+npx crowfoot erd build --input ./migrations --output-dir ./dist
+
+# 基準スキーマと比較するファーストクラスのスキーマDiffビルド
+npx crowfoot erd build \
+  --input ./migrations \
+  --baseline ./migrations-prev \
+  --layout-dir ./erd-sidecars \
+  --output-dir ./dist
+
+npx serve ./dist
 ```
 
-複数のマイグレーションSQLを順番に読み、最終的なスキーマを組み立てることにも対応しています。SQLをDBに実行する方式ではないため、動的SQLやデータ条件によって変わる変更までは再現できません。解釈できない構文を黙って飛ばさないよう、`--strict`オプションでビルドを失敗させられます。
+### ファーストクラスのスキーマDiff（`--baseline`）
 
-`erd plan`と`erd arrange`は、座標を一つずつ指定する代わりに、テーブルをどのグループにまとめるかという計画から配置ファイルを作る機能です。AIエージェントもグループや説明を提案し、配置はCLIに任せられる構成にしました。
+`--baseline`を指定すると、以前のスキーマや過去のマイグレーション一式と現在のスキーマを直接比較できます。  
+`@crowfoot/schema`の`diffSchemas`がテーブル・カラム・型・NULL許容・デフォルト値・制約・インデックス・外部キーの追加（`+`）・変更（`~`）・削除（`-`）を算出し、`diff.json`を出力します。  
+ビューアー上部で**`Off`** / **`Overlay`** / **`Changed Only`**の3モードを切り替え、変更箇所に絞って確認できます。
+
+<ImageLoader src="/images/project/crowfoot/02-table-detail.webp" alt="Crowfoot v2.7.0の左サイドバーのドメイン別テーブル一覧、ordersテーブルの1-hop関係ハイライト、右側の詳細ドロワー画面" width={1512} height={872} />
+
+### ライブ編集とサイドカー永続化
+
+共有されたERDは標準で閲覧モードとして開き、編集モードを有効にするとキャンバス上でそのまま変更できます。  
+複数選択と矩形（Marquee）選択、グループヘッダーのドラッグと色付け、メモのインライン編集・リサイズ、インプレースの`TableEditor`（テーブル・カラム・制約・外部キー編集）、インメモリUndo/Redoを備えています。
+
+<ImageLoader src="/images/project/crowfoot/03-schema-editor.webp" alt="Crowfoot v2.7.0の編集モードでJ-DSフォームコントロールを使ってordersテーブルのコメントとカラムを編集する画面" width={1512} height={872} />
+
+編集内容は共有URLとして渡せるほか、`crowfoot erd from-link`でリンクの差分を`layout.json`・`groups.json`・`memos.json`のサイドカーファイルへ統合してバージョン管理できます。  
+自動配置と検証コマンドもエンジンと同じ`LAYOUT_METRICS` SSOTを使うため、実描画と0px誤差で整合性をチェックできます。
+
+- **`crowfoot erd arrange --check`**: テーブル同士の重なり、グループ枠の重なり、未グループテーブルの枠内侵入、未配置テーブルが0件であることを検査します。
+- **`crowfoot erd plan --check` / `--update`**: スキーマとサイドカーを比較し、削除済みテーブル（stale）・未グループ・重複グループを検出して安全に整理します。
+
+<ImageLoader src="/images/project/crowfoot/04-export.webp" alt="Crowfoot v2.7.0で全体図と現在表示範囲をネイティブOffscreenCanvas PNGとして書き出すメニュー" width={1512} height={872} />
+
+### v2.4.0 〜 v2.7.0 の主な更新
+
+v2.0.0の再構築以降も、ライセンス・ランタイム・UIの完成度を継続的に引き上げています。
+
+- **v2.4.0 — MITライセンスへ移行**: v2.0.0から100%クリーンルーム実装となったことを受け、全パッケージと配布物をMITライセンスへ切り替えました。
+- **v2.5.0 — Node 26 Active LTS対応とセキュリティ整備**: 実行基盤をNode 26 Active LTS（`>=26.0.0`）へ更新し、`pnpm audit`で検出された依存関係の脆弱性をすべて解消しました。
+- **v2.6.0 — J-DSデザインシステム導入**: 個人デザインシステム（`@junjak-personal/design-system`、J-DS）をビューアー全体に適用し、背景ドットグリッドの廃止や1pxヘアライン、落ち着いた配色で開発ツールらしいダークUIへ整えました。
+- **v2.7.0 — Pretendard統一と`ko`/`en` i18n**: オフライン同梱の`Pretendard`フォントをUIシェルとCanvas2D双方に適用し、`KO`/`EN`切替トグル（`?lang=ko|en`・`localStorage`同期）や画面端で自動反転する下部ズームバーのツールチップを整えました。
 
 ## 技術スタック
 
 | 領域 | 使用技術 |
 | --- | --- |
-| ベースプロジェクト | Liam ERD, Apache-2.0 |
-| ビューアー | React, TypeScript, React Flow |
-| 自動配置 | ELK.js |
-| UI | Radix UI, CSS Modules |
-| CLI | Node.js, Commander |
-| ビルド | Vite、pnpmワークスペース |
-| 出力 | 静的SPA、配置・グループ・メモのJSONファイル |
+| ライセンス | MIT（v2.4.0〜、100%クリーンルーム） |
+| スキーマ基盤（`@crowfoot/schema`） | TypeScript、`pg-query-emscripten`、Valibot、YAML |
+| キャンバスエンジン（`@crowfoot/erd-engine`） | Pure TypeScript、2レイヤーHiDPI Canvas2D、`OffscreenCanvas`、STR R-tree、ELK.js（Web Worker） |
+| ビューアーシェル（`@crowfoot/erd-viewer`） | React 19、J-DS（`@junjak-personal/design-system`）、`@tanstack/react-virtual`、Pretendard、`ko`/`en` i18n |
+| CLI（`crowfoot`） | Node.js 26 Active LTS、Commander、esbuild |
+| ビルド・品質管理 | Vite、pnpmワークスペース、Turborepo、Biome、Vitest |
+| 出力物 | 静的SPA（`index.html`、`schema.json`、`diff.json`、`layout/groups/memos.json`） |
 
 ## 設計と実装
 
-### 全体構成
+### 4パッケージ構成のクリーンルーム設計
 
-スキーマを読み取って成果物を作るCLIと、それを探索・編集するブラウザービューアーを分けました。成果物は静的Webアプリなので、別のバックエンドなしで共有できます。
+スキーマ解析・Canvas2D描画・React UIシェル・CLI配布を4パッケージへ分離し、ブラウザー側のバンドルに不要な依存が混ざらないようにしています。  
+`@crowfoot/schema`の`LAYOUT_METRICS`をCanvas2DエンジンとCLIの`erd arrange --check`で共有することで、CI検査とブラウザー描画のずれを防ぎました。
 
-<Mermaid title="生成ツールと静的ビューアーの構成">
+<Mermaid title="Crowfoot v2の4パッケージ構成とデータフロー">
 
 ```mermaid
 flowchart TB
-  Input["SQL · ORMスキーマ"] --> CLI["Crowfoot CLI<br/>スキーマ解析 · Webアプリ生成"]
-  CLI --> Static["静的ERD Webアプリ"]
-  Metadata["配置 · グループ · メモJSON"] --> Viewer["React Flowビューアー"]
-  Static --> Viewer
-  URL["URLの編集内容"] --> Viewer
-  Viewer --> Export["共有リンク · DDL · 画像"]
+  Input["PostgreSQL DDL · マイグレーション · tbls · JSON"] --> Schema["@crowfoot/schema<br/>パーサー · Diff · 逆変換 · LAYOUT_METRICS"]
+  Baseline["--baseline 基準スキーマ"] --> Schema
+  Schema --> CLI["Crowfoot CLI<br/>静的ビルド · arrange/plan検証"]
+  CLI --> Static["静的サイト<br/>schema.json · diff.json · サイドカー"]
+  Static --> Engine["@crowfoot/erd-engine<br/>Canvas2D · STR R-tree · OffscreenCanvas"]
+  Engine --> Viewer["@crowfoot/erd-viewer<br/>React 19 · J-DS · ko/en i18n"]
+  Viewer --> Export["OffscreenCanvas PNG · 共有リンク"]
   Viewer --> FromLink["erd from-link"]
-  FromLink --> Metadata
+  FromLink --> Sidecar["layout · groups · memos JSON"]
+  Sidecar --> CLI
 ```
 
 </Mermaid>
 
-| 構成要素 | 役割 |
+| パッケージ | 役割 |
 | --- | --- |
-| CLI | SQL・ORMスキーマを解析し、ERD Webアプリと関連ファイルを生成 |
-| React Flowビューアー | テーブルと関係を表示し、配置・メモ・グループ・スキーマを編集 |
-| 配置・グループ・メモのファイル | スキーマ本体とは別に、人が整理した図の情報を保持 |
-| URL・出力経路 | 編集状態をリンクで共有し、CLIでファイルへ反映したり、DDL・画像などで出力したりする |
+| `@crowfoot/schema` | PostgreSQL・`tbls`・JSON解析、`diffSchemas` Diffエンジン、PostgreSQL・MySQL・YAML逆変換、`LAYOUT_METRICS` SSOT |
+| `@crowfoot/erd-engine` | 2レイヤーHiDPI Canvas2D描画、STR R-treeカリング・ヒット判定、3段階LOD、ELK Worker配置、PNG出力 |
+| `@crowfoot/erd-viewer` | J-DSダークシェル、仮想化テーブル一覧、詳細ドロワー・`TableEditor`、Diffモード切替、`ko`/`en` i18n、URL同期 |
+| `crowfoot`（CLI） | `erd build`・`erd arrange`・`erd plan`・`erd from-link`・`init`コマンドと静的サイト同梱 |
 
-### スキーマ解析の抜けを明らかにする流れ
+### `--strict`解析と欠落分類の流れ
 
-<Mermaid title="スキーマ解析の抜けを明らかにする流れ">
+<Mermaid title="マイグレーション再生と--strict欠落分類の流れ">
 
 ```mermaid
 flowchart TB
-  Input["スキーマ · マイグレーションSQLの入力"] --> Parse["スキーマ解析"]
-  Parse --> Unsupported{"解釈できない構文がある？"}
-  Unsupported -->|なし| Build["静的ERDを生成"]
-  Unsupported -->|あり| Strict{"strictモード？"}
-  Strict -->|はい| Fail["ビルドを失敗させ欠落を通知"]
+  Input["DDL · マイグレーションディレクトリ入力"] --> FastSkip["大容量シードDMLの高速スキップ<br/>INSERT · UPDATE · COPY"]
+  FastSkip --> Parse["pg-query-emscripten 解析 · リプレイ"]
+  Parse --> Unparsed{"未対応構文があるか？"}
+  Unparsed -->|なし| Build["schema.json · diff.json · 静的ビルド"]
+  Unparsed -->|あり| Classify{"impact分類"}
+  Classify -->|not-in-erd| Build
+  Classify -->|may-change-schema| Strict{"--strictモード？"}
+  Strict -->|はい| Fail["終了コード1で欠落を通知"]
   Strict -->|いいえ| Build
-  Parse -. JSON出力 .-> Report["解析結果 · 未対応構文の確認"]
 ```
 
 </Mermaid>
 
-### スキーマを更新しても説明を残す
+### スキーマが変わっても保ち続けられるERD文書化
 
-スキーマを作るデータと、画面上で整理した情報を分けて管理しました。スキーマを読み直しても既存テーブルの配置や説明を再適用できてこそ、図を使い捨てではなく継続して更新する文書として扱えるためです。
+テーブル100〜300個規模の本番ERDは、一度描いて終わる図ではなくスプリントごとにスキーマと並走して更新する文書です。  
+スキーマデータ（`schema.json`・`diff.json`）と人が整えた配置・グループ・メモ（`layout.json`・`groups.json`・`memos.json`）を分離することで、マイグレーションが増えても文脈を保ったまま差分だけを素早く確認できます。
 
-最近は、解析できなかった内容を明らかにすることにも力を入れました。`--json`で解析結果と未対応構文を確認し、入力ファイルのハッシュ・ツールのバージョン・ビルド時刻を成果物に残します。見栄えのよい図でもスキーマ変更が一つ黙って抜けると文書として信頼しにくいため、自動化の中で欠落を確認できるようにしたものです。
-
-また、フォークで追加した機能と元の機能を分け、READMEとNOTICEに記載しました。CrowfootはLiam ERD全体を作り直したものではなく、既存ツールを実際に使う中で必要だった機能を加え、別の名前で配布するプロジェクトです。
+さらに`erd build --strict`、`erd plan --check`、`erd arrange --check`をCIへ組み込めば、解析漏れ・未分類テーブル・レイアウトの重なりまで自動で検出できます。  
+v1からの出発点である「人が整理した配置と説明を長く残す」という軸は変えずに、v2では大規模な実務スキーマに耐える独自Canvas2DエンジンとCI向けの検証基盤へと仕上げました。

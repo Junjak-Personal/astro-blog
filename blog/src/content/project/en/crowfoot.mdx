@@ -1,9 +1,9 @@
 ---
 title: Crowfoot
 duration: 2026-08-03 ~ Present
-techStacks: ['typescript', 'react', 'nodedotjs', 'vite', 'githubactions']
+techStacks: ['typescript', 'react', 'nodedotjs', 'postgresql', 'vite', 'esbuild', 'pnpm', 'githubactions']
 thumbnail: /images/project/crowfoot/01-overview.webp
-description: A CLI tool that turns database schemas into standalone ERD web apps.<br/>Forked from Liam ERD, it adds saved table layouts, canvas notes, colors and groups, schema editing, and export.<br/>Keeping explanations alongside layouts preserves readable diagrams even when the schema is regenerated.
+description: Canvas2D CLI for static ERD web apps.<br/>Supports schema diff, live editing, and saved layouts.
 ---
 
 import ProjectInfo from '@/components/Project/ProjectInfo.astro';
@@ -12,132 +12,168 @@ import Mermaid from '@/components/Blog/Mermaid.astro';
 
 <ProjectInfo frontmatter={frontmatter} />
 
+> This project page was written and updated with AI.
+
 ## Intro
 
-> **This article was written with the help of AI.**
+**Crowfoot** is a CLI tool that builds standalone static ERD web apps (HTML, JS, and JSON) from database schema files.  
+The generated bundle can be hosted anywhere—S3, GitHub Pages, nginx, or local disk—with no backend server and no database connection at view time.  
+The current release is **v2.7.0**, distributed under the **MIT License**.
 
-**Crowfoot** is a CLI tool that creates ERDs from database schema files and shares them as static web apps. It is a fork based on [Liam ERD](https://github.com/liam-hq/liam), adding saved layouts, notes, colors, and table groups on top of the original diagrams.
+Version 1 started as a fork of [Liam ERD](https://github.com/liam-hq/liam) (Apache-2.0), adding saved layouts, canvas memos, table groups, and extra export formats.  
+On large production ERDs with 100+ tables, however, `@xyflow/react` hit clear DOM and SVG bottlenecks from per-column nodes, `ResizeObserver` callbacks, and full-graph re-renders.  
+To solve this at the root, **v2.0.0 was rebuilt from scratch as a 100% clean-room architecture**.
 
-An ERD can be difficult to read when it consists only of tables joined by lines. The structure becomes clearer when related tables are placed together, grouped by domain, and annotated beside their relationships. For documentation, that carefully arranged layout also needs to survive refreshes and regeneration.
-
-While using Liam ERD to document a real project’s database structure, I missed the ability to retain moved table positions and leave explanations on the canvas. I also needed MySQL DDL export, so these were the first features I added.
-
-Crowfoot focuses on **preserving human-arranged layouts and explanations** alongside the schema. The output is a static site that can be served over HTTP without a separate backend.
+Today Crowfoot runs on a pure TypeScript **2-layer HiDPI Canvas2D engine (`@crowfoot/erd-engine`)** paired with a lightweight **React 19 UI shell (`@crowfoot/erd-viewer`)**.  
+Alongside `@crowfoot/schema` (parsing, diffing, deparsing, and layout contracts) and the `crowfoot` CLI with its bundled static template, the codebase is organized into four clean packages.
 
 ### Links
 
-- [Crowfoot demo](https://crowfoot.jun-devlog.win/)
+- [Crowfoot live demo](https://crowfoot.jun-devlog.win/)
 - [GitHub](https://github.com/Junjak-Personal/crowfoot)
 - [npm package](https://www.npmjs.com/package/crowfoot)
-- [Usage](https://github.com/Junjak-Personal/crowfoot/blob/master/docs/usage.md)
+- [Changelog](https://github.com/Junjak-Personal/crowfoot/blob/master/CHANGELOG.md)
 
-The screenshots at the top and in this article were taken from the public demo. Its schema belongs to the legacy version of NiVoca, separate from the production database of the current Flutter app.
+The screenshots at the top and throughout this page were captured from the v2.7.0 public demo.  
+The demo uses a synthetic sample schema combining a storefront (`customers`, `products`, `orders`, `payments`) and a blog (`articles`, `comments`) with 8 tables and 9 foreign keys.
 
-## Main features
+## v2 Architecture Rewrite and Performance
 
-### Layouts that survive reopening
+Both the renderer and layout pipeline were redesigned from the ground up so 100–300-table production schemas stay smooth during pan, zoom, and live editing.
 
-Moved table positions can be included in a URL for sharing. URL edits are applied on top of the deployed `layout.json`, and the `erd from-link` command can persist changes from the link into layout, group, and memo files.
+- **Deterministic `O(1)` column port geometry**: `LAYOUT_METRICS` in `@crowfoot/schema` acts as a single source of truth (SSOT), computing card heights and port coordinates without DOM measurement.
+- **STR R-tree spatial indexing**: Viewport culling and pointer hit-testing run against an R-tree so off-screen tables and edges cost virtually nothing.
+- **`OffscreenCanvas` card caching and 3-tier LOD**: Table cards are cached offscreen, and detail adapts across `full`, `table-name`, and `group-only` zoom tiers.
+- **ELK Web Worker auto-layout**: Automatic layout runs off the main thread and skips recomputation whenever saved positions already exist in `layout.json`.
+- **Native `OffscreenCanvas` PNG export**: Renders the full diagram or current viewport directly from Canvas2D in roughly 200–300ms instead of capturing the DOM.
 
-Versioning these files with the schema and serving them with the generated site preserves layouts and explanations after rebuilding. Tables that have not been positioned yet use automatic layout, so new tables do not require arranging everything from scratch.
+In Headless Chrome benchmarks (1440×900, DPR 2x) on a large production-scale schema with 175 tables, 1,622 columns, and 454 foreign keys (including a 181-degree hub), initial load finishes in 69ms, pan/zoom and drag stay at p95 ≤ 1.6ms, 1-hop hub hover runs at p95 ≤ 0.4ms, and whole-diagram PNG export completes in 192ms.  
+On a synthetic 300-table, 3,600+-column, 500-FK workload, initial load takes 47ms and pan/zoom and drag stay at p95 ≤ 0.3ms, sustaining a locked 60fps.
 
-Multiple tables and notes can be selected together to move or recolor them. Related tables can be put in named groups, which appear consistently on the canvas and in the sidebar.
+## Main Features
 
-The amount of detail adapts to zoom: columns are shown up close, while table or group names take priority when zoomed out. The same canvas supports moving between the overall structure and a table of interest.
+### Focused Input Formats and Safe Migration Replay
 
-<ImageLoader src="/images/project/crowfoot/02-table-detail.webp" alt="Crowfoot domain-organized table list and detailed kanji table relationships" width={1512} height={872} />
+Starting with v2.0, input formats were focused on **`postgres`**, **`tbls` JSON**, and **`json`** (the canonical Crowfoot schema IR, with `--format liam` kept as a deprecated alias).  
+Teams using Prisma, Rails, or Drizzle can export PostgreSQL DDL or `tbls` JSON and pass it straight to Crowfoot.
 
-### Explanations on the diagram
-
-Notes can be placed on the canvas with adjustable size, color, and font size. They provide a nearby place for business rules or design decisions that tables and relationship lines alone cannot explain.
-
-Layouts, groups, and notes can be kept in `layout.json`, `groups.json`, and `memos.json`, respectively, alongside the schema. Shared ERDs open in read mode by default; layouts and content can only be changed after enabling edit mode.
-
-### Editing schemas in the browser
-
-Edit mode supports changes to tables, columns, constraints, and indexes, as well as foreign-key connections. These changes affect the schema within the viewer; they do not execute DDL against a real database.
-
-Results can be exported as DDL or images. I added MySQL DDL output to the original export functionality, making it useful for reviewing structures and moving them to other formats.
-
-<ImageLoader src="/images/project/crowfoot/03-schema-editor.webp" alt="Editing columns and constraints in Crowfoot edit mode" width={1512} height={872} />
-
-<ImageLoader src="/images/project/crowfoot/04-export.webp" alt="Crowfoot export menu for MySQL and PostgreSQL DDL, PNG, and layout files" width={1512} height={872} />
-
-### Generating and arranging with the CLI
-
-Besides PostgreSQL SQL, input formats include Prisma, Rails, Drizzle, and tbls schemas. A simple generation command looks like this.
+The `postgres` parser handles both single DDL dumps and sequential replay of ordered migration directories.  
+Pure non-DDL seed statements (`INSERT`, `UPDATE`, `DELETE`, `COPY`) take a pre-WASM fast-path skip so 20MB+ seed migrations never trigger WASM heap OOM.  
+It also preserves partial index `WHERE` predicates, generated columns, and `EXCLUDE` constraints, while `--strict` separates `not-in-erd` statements (views, functions, triggers) from `may-change-schema` statements (`DO` blocks, unsupported `ALTER` forms) so builds only fail when schema fidelity is actually at risk.
 
 ```sh
-npx crowfoot erd build --input schema.sql --format postgres --output-dir dist
-npx serve dist/
+# Build from a PostgreSQL dump or ordered migration directory
+npx crowfoot erd build --input ./migrations --output-dir ./dist
+
+# Build with first-class Schema Diff against a previous baseline
+npx crowfoot erd build \
+  --input ./migrations \
+  --baseline ./migrations-prev \
+  --layout-dir ./erd-sidecars \
+  --output-dir ./dist
+
+npx serve ./dist
 ```
 
-It also supports reading migration SQL files in order to assemble the final schema. Because SQL is not executed against a database, it cannot reproduce dynamic SQL or changes that depend on data conditions. The `--strict` option can fail a build rather than silently skip unsupported statements.
+### First-Class Schema Diff (`--baseline`)
 
-`erd plan` and `erd arrange` generate layout files from a plan describing table groups, rather than assigning every coordinate individually. AI agents can suggest groups and explanations while leaving placement to the CLI.
+Passing `--baseline` compares the current schema against an earlier dump or migration set.  
+`diffSchemas` in `@crowfoot/schema` computes added (`+`), modified (`~`), and removed (`-`) tables, columns, types, nullability, defaults, constraints, indexes, and foreign keys, writing `diff.json` alongside `schema.json`.  
+In the viewer toolbar, switching between **`Off`**, **`Overlay`**, and **`Changed Only`** lets you inspect schema changes right on the Canvas2D diagram.
 
-## Tech stack
+<ImageLoader src="/images/project/crowfoot/02-table-detail.webp" alt="Crowfoot v2.7.0 showing the grouped table sidebar, 1-hop foreign-key highlight on orders, and the table detail drawer" width={1512} height={872} />
+
+### Live Editing and Sidecar Persistence
+
+Shared ERDs open in read-only mode by default, and toggling Edit Mode lets you modify both layout and schema in place.  
+It supports multi-select and marquee box selection, group header dragging and color tinting, inline memo editing and resizing, an in-place `TableEditor` (tables, columns, constraints, and relations), and in-memory Undo/Redo.
+
+<ImageLoader src="/images/project/crowfoot/03-schema-editor.webp" alt="Editing the orders table comment and columns with J-DS form controls in Crowfoot v2.7.0 edit mode" width={1512} height={872} />
+
+Edits can be shared through URL links and merged back into versioned `layout.json`, `groups.json`, and `memos.json` sidecars via `crowfoot erd from-link`.  
+Because the CLI shares `LAYOUT_METRICS` with the Canvas2D renderer, automated layout checks match the rendered diagram with 0px drift.
+
+- **`crowfoot erd arrange --check`**: Verifies zero table overlaps, zero group box overlaps, zero ungrouped table intrusions, and zero unplaced tables.
+- **`crowfoot erd plan --check` / `--update`**: Compares the schema against sidecars to catch stale, ungrouped, or duplicate group entries and prune removed tables safely.
+
+<ImageLoader src="/images/project/crowfoot/04-export.webp" alt="Native OffscreenCanvas PNG export menu for whole diagram and current viewport in Crowfoot v2.7.0" width={1512} height={872} />
+
+### Recent Releases (v2.4.0 – v2.7.0)
+
+Following the v2.0.0 rewrite, recent releases focused on licensing, runtime modernization, and UI polish.
+
+- **v2.4.0 — MIT License**: Transitioned the entire clean-room codebase and published packages to the MIT License.
+- **v2.5.0 — Node 26 Active LTS & Security**: Moved the runtime baseline to Node 26 Active LTS (`>=26.0.0`) and resolved all reported `pnpm audit` advisories to zero.
+- **v2.6.0 — J-DS Design System**: Adopted the personal design system (`@junjak-personal/design-system`, J-DS) across the viewer shell and refined the dark IDE chrome with 1px hairlines, restrained accents, and a cleaner canvas.
+- **v2.7.0 — Pretendard & `ko`/`en` i18n**: Unified offline-bundled `Pretendard` typography across both the UI shell and Canvas2D, added full `ko`/`en` localization with a toolbar toggle (`?lang=ko|en` and `localStorage` sync), and improved bottom zoom-bar tooltips with viewport auto-flip and click-to-reset zoom.
+
+## Tech Stack
 
 | Area | Technologies |
 | --- | --- |
-| Base project | Liam ERD, Apache-2.0 |
-| Viewer | React, TypeScript, React Flow |
-| Automatic layout | ELK.js |
-| UI | Radix UI, CSS Modules |
-| CLI | Node.js, Commander |
-| Build | Vite, pnpm workspace |
-| Output | Static SPA, JSON layout, group, and memo files |
+| License | MIT (v2.4.0+, 100% clean-room) |
+| Schema core (`@crowfoot/schema`) | TypeScript, `pg-query-emscripten`, Valibot, YAML |
+| Canvas engine (`@crowfoot/erd-engine`) | Pure TypeScript, 2-Layer HiDPI Canvas2D, `OffscreenCanvas`, STR R-tree, ELK.js (Web Worker) |
+| Viewer shell (`@crowfoot/erd-viewer`) | React 19, J-DS (`@junjak-personal/design-system`), `@tanstack/react-virtual`, Pretendard, `ko`/`en` i18n |
+| CLI (`crowfoot`) | Node.js 26 Active LTS, Commander, esbuild |
+| Build & QA | Vite, pnpm workspace, Turborepo, Biome, Vitest |
+| Output | Static SPA (`index.html`, `schema.json`, `diff.json`, `layout/groups/memos.json`) |
 
-## Design and implementation
+## Design and Implementation
 
-### Overall architecture
+### 4-Package Clean-Room Architecture
 
-The CLI that reads schemas and generates output is separate from the browser viewer used to explore and edit that output. Because the result is a static web app, it can be shared without a separate backend.
+Schema parsing, Canvas2D rendering, the React UI shell, and CLI packaging are separated into four workspace packages so the browser bundle stays lean.  
+Sharing `LAYOUT_METRICS` from `@crowfoot/schema` across both the engine and `erd arrange --check` ensures CI checks and browser rendering agree to the pixel.
 
-<Mermaid title="Generator and static viewer architecture">
+<Mermaid title="Crowfoot v2 4-package architecture and data flow">
 
 ```mermaid
 flowchart TB
-  Input["SQL · ORM schema"] --> CLI["Crowfoot CLI<br/>Parse schema · Generate web app"]
-  CLI --> Static["Static ERD web app"]
-  Metadata["Layout · Groups · Memos JSON"] --> Viewer["React Flow viewer"]
-  Static --> Viewer
-  URL["Edits in the URL"] --> Viewer
-  Viewer --> Export["Share link · DDL · Images"]
+  Input["PostgreSQL DDL · Migrations · tbls · JSON"] --> Schema["@crowfoot/schema<br/>Parsers · Diff · Deparsers · LAYOUT_METRICS"]
+  Baseline["--baseline schema"] --> Schema
+  Schema --> CLI["Crowfoot CLI<br/>Static build · arrange/plan checks"]
+  CLI --> Static["Static site<br/>schema.json · diff.json · sidecars"]
+  Static --> Engine["@crowfoot/erd-engine<br/>Canvas2D · STR R-tree · OffscreenCanvas"]
+  Engine --> Viewer["@crowfoot/erd-viewer<br/>React 19 · J-DS · ko/en i18n"]
+  Viewer --> Export["OffscreenCanvas PNG · Share link"]
   Viewer --> FromLink["erd from-link"]
-  FromLink --> Metadata
+  FromLink --> Sidecar["layout · groups · memos JSON"]
+  Sidecar --> CLI
 ```
 
 </Mermaid>
 
-| Component | Responsibility |
+| Package | Responsibility |
 | --- | --- |
-| CLI | Parse SQL and ORM schemas and generate the ERD web app and related files |
-| React Flow viewer | Display tables and relationships, and edit layouts, memos, groups, and schemas |
-| Layout, group, and memo files | Store human-organized diagram information separately from the schema itself |
-| URL and export paths | Share editing state through links, persist it to files with the CLI, or export it as DDL, images, and other formats |
+| `@crowfoot/schema` | PostgreSQL, `tbls`, and JSON parsing, `diffSchemas` diff engine, PostgreSQL/MySQL/YAML deparsers, `LAYOUT_METRICS` SSOT |
+| `@crowfoot/erd-engine` | 2-layer HiDPI Canvas2D rendering, STR R-tree culling and hit-testing, 3-tier LOD, ELK Web Worker layout, PNG export |
+| `@crowfoot/erd-viewer` | J-DS dark shell, virtualized table list, detail drawer and `TableEditor`, Diff mode controls, `ko`/`en` i18n, URL sync |
+| `crowfoot` (CLI) | `erd build`, `erd arrange`, `erd plan`, `erd from-link`, and `init` commands plus static site bundling |
 
-### Revealing omissions in schema parsing
+### `--strict` Parsing and Impact Classification Flow
 
-<Mermaid title="Revealing omissions in schema parsing">
+<Mermaid title="Migration replay and --strict impact classification flow">
 
 ```mermaid
 flowchart TB
-  Input["Schema · Migration SQL input"] --> Parse["Parse schema"]
-  Parse --> Unsupported{"Any unsupported statements?"}
-  Unsupported -->|None| Build["Generate static ERD"]
-  Unsupported -->|Yes| Strict{"Strict mode?"}
-  Strict -->|Yes| Fail["Fail build to report omissions"]
+  Input["DDL · Migration directory input"] --> FastSkip["Fast-skip large seed DML<br/>INSERT · UPDATE · COPY"]
+  FastSkip --> Parse["pg-query-emscripten parse · replay"]
+  Parse --> Unparsed{"Any unparsed statements?"}
+  Unparsed -->|None| Build["schema.json · diff.json · Static build"]
+  Unparsed -->|Yes| Classify{"Impact classification"}
+  Classify -->|not-in-erd| Build
+  Classify -->|may-change-schema| Strict{"--strict enabled?"}
+  Strict -->|Yes| Fail["Exit code 1 to report omission"]
   Strict -->|No| Build
-  Parse -. JSON output .-> Report["Inspect parsing results · Unsupported statements"]
 ```
 
 </Mermaid>
 
-### Keeping explanations when the schema changes
+### Keeping Large ERDs Maintainable as Schemas Evolve
 
-I separated the data used to build the schema from the information arranged in the UI. Existing table layouts and explanations need to be reapplied when a schema is reread so the diagram can become continuously updated documentation rather than a disposable picture.
+A production ERD with 100–300 tables is living documentation that evolves with every sprint rather than a one-off diagram.  
+By separating schema artifacts (`schema.json`, `diff.json`) from human-curated layout, group, and memo sidecars (`layout.json`, `groups.json`, `memos.json`), Crowfoot preserves existing context across migrations while highlighting exactly what changed.
 
-Recently I also focused on exposing unsupported input. `--json` shows parsing results and skipped statements, while input hashes, tool versions, and build times are recorded in the output. Even a polished diagram is hard to trust as documentation if a schema change disappears silently, so these omissions can be checked in automation.
-
-The README and NOTICE also distinguish features added in the fork from those in the original. Crowfoot is not a rebuild of all of Liam ERD: it adds features I needed while using the existing tool and distributes the result under a separate name.
+Wiring `erd build --strict`, `erd plan --check`, and `erd arrange --check` into CI catches unparsed DDL, ungrouped tables, and layout overlaps automatically.  
+The original goal from v1—preserving human-arranged layouts and context—remains intact, now backed by a custom Canvas2D engine and CI-friendly verification built for real-world scale.
