@@ -8,7 +8,7 @@
  */
 ---
 
-<div id="pelica-cursor" transition:persist="pelica-cursor">
+<div id="pelica-cursor" popover="manual" aria-hidden="true" transition:persist="pelica-cursor">
   <div class="pelica-sprite" data-cursor="normal"></div>
   <div class="pelica-sprite" data-cursor="link"></div>
   <div class="pelica-sprite" data-cursor="text"></div>
@@ -19,10 +19,18 @@
   #pelica-cursor {
     pointer-events: none;
     position: fixed;
-    /* a custom cursor must paint above every overlay (modals, lightboxes at
-       z-index:9999) — otherwise the real cursor is hidden (cursor:none) and the
-       sprite is covered, leaving no visible cursor inside overlays. */
+    /* The real cursor is hidden (cursor:none), so the sprite must paint above
+       every overlay. z-index covers normal overlays. Modal dialogs, popovers and
+       fullscreen elements are in the top layer, where only a later top layer
+       element can cover them, so the sprite is a popover too (see raise()). */
     z-index: 2147483647;
+    /* reset the browser's default popover box */
+    inset: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
     opacity: 0;
     transition: opacity 0.15s ease-out;
   }
@@ -83,6 +91,35 @@ if (!isMobileUA()) {
 
   sprites.normal.style.display = 'block';
 
+  // The top layer paints in the order elements were added, so the sprite has to
+  // be added again whenever something else opens there.
+  function raise() {
+    if (!('showPopover' in el))
+      return;
+    // The mouse is not tracked inside an iframe; the sprite would stay still on top of it.
+    if (document.fullscreenElement instanceof HTMLIFrameElement)
+      return;
+    if (el.matches(':popover-open'))
+      el.hidePopover();
+    el.showPopover();
+  }
+
+  raise();
+
+  new MutationObserver((records) => {
+    if (records.some(({ target }) => target instanceof HTMLDialogElement && target.open))
+      raise();
+  }).observe(document, { subtree: true, attributeFilter: ['open'] });
+
+  // toggle does not bubble, so listen in the capture phase.
+  document.addEventListener('toggle', (e) => {
+    const target = e.target;
+    if (target !== el && target instanceof HTMLElement && target.popover && target.matches(':popover-open'))
+      raise();
+  }, true);
+
+  document.addEventListener('fullscreenchange', raise);
+
   function detectState(target: Element): string {
     if (isLoading)
       return 'loading';
@@ -104,6 +141,8 @@ if (!isMobileUA()) {
       );
       sprites[currentState].style.display = 'block';
     }
+    // Moving the persisted element to the new page can close the popover.
+    raise();
   });
 
   document.addEventListener('astro:before-preparation', () => {
