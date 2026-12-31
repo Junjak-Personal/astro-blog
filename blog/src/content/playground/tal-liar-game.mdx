@@ -1,0 +1,62 @@
+---
+title: 탈 라이어게임
+duration: 2026-12-31 ~ 2026-12-31
+techStacks: ['javascript']
+thumbnail: /images/playground/tal-liar-game/01-home.webp
+description: 폰 하나로 3~12명이 하는 라이어게임입니다.<br/>탈을 밀어 올려 제시어를 몰래 봅니다.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> 이 게임과 소개 글은 AI로 만들었습니다.
+
+## 설명
+
+폰 하나를 돌려가며 3~12명이 하는 라이어게임입니다.  
+라이어 한 명만 제시어를 모르고, 나머지는 한마디씩 설명을 들으며 라이어를 찾습니다.  
+화면은 탈춤에서 가져왔고, 참가자마다 탈을 하나씩 받습니다.  
+설치나 가입 없이 브라우저에서 바로 할 수 있습니다.
+
+- [게임 하기](https://tal-liar-game.jun-devlog.win/)
+
+## 진행
+
+### 제시어 확인
+
+내 탈을 손가락으로 밀어 올리는 동안만 제시어가 보입니다.  
+손을 떼면 탈이 다시 덮이고, 다음 사람에게 폰을 넘깁니다.
+
+<ImageLoader src="/images/playground/tal-liar-game/02-lift-mask.webp" alt="양반탈을 밀어 올려 제시어 호떡이 보이는 화면" width={1152} height={600} />
+
+### 설명과 토론
+
+차례대로 제시어를 한마디씩 설명한 뒤 토론합니다.  
+토론 시간은 북장단으로 알려 줍니다.  
+시간이 얼마 남지 않으면 장단이 빨라지고, 징이 울리면 끝납니다.
+
+<ImageLoader src="/images/playground/tal-liar-game/03-drum-timer.webp" alt="북 모양 타이머에 남은 토론 시간 2분 38초가 표시된 화면" width={1152} height={600} />
+
+### 지목
+
+라이어로 지목된 사람의 탈을 벗겨 정체를 확인합니다.  
+라이어가 아니면 라이어가 이깁니다.  
+라이어가 잡혀도 최대 12개의 후보 중에서 제시어를 맞히면 역전승합니다.
+
+<ImageLoader src="/images/playground/tal-liar-game/04-unmask.webp" alt="지목된 말뚝이탈을 벗기자 라이어라는 글자가 드러나는 화면" width={1152} height={600} />
+
+## 방식
+
+- 기본: 라이어는 자기가 라이어인 것을 알고, 제시어는 모릅니다.
+- 바보: 라이어도 비슷한 다른 단어를 받아서 자기가 라이어인 줄 모릅니다.
+- 공범: 공범 한 명이 제시어와 라이어를 모두 알고 라이어를 몰래 돕습니다.  
+  5명부터 할 수 있습니다.
+
+## 기능
+
+- 주제는 9가지이고, 단어를 6개 이상 직접 넣어서 할 수도 있습니다.
+- 토론 시간은 1분, 2분, 3분, 5분 중에서 고릅니다.
+- 「하나 둘 셋」에 손가락으로 지목하거나, 폰을 돌려 비밀투표를 합니다.
+- 판마다 점수를 더해 순위를 보여 줍니다.

@@ -1,0 +1,64 @@
+---
+title: Mask Liar Game
+duration: 2026-12-31 ~ 2026-12-31
+techStacks: ['javascript']
+thumbnail: /images/playground/tal-liar-game/01-home.webp
+description: A Korean party game on one shared phone.<br/>Find the liar who doesn’t know the word.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> This game and its introduction were made with AI.
+
+## Description
+
+A liar game for 3 to 12 players who pass a single phone around.  
+The liar game is a Korean party game: everyone gets a secret word except one player, the liar.  
+Players take turns giving a short hint about the word, then work out who was bluffing.  
+The look comes from talchum, a traditional Korean dance performed in masks, and each player gets a mask.  
+It runs in the browser with no installation or sign-up.  
+The game interface and words are in Korean.
+
+- [Play the game](https://tal-liar-game.jun-devlog.win/)
+
+## How It Plays
+
+### Check the Word
+
+The word is visible only while you push your mask up with a finger.  
+Let go and the mask drops back, then you pass the phone to the next player.
+
+<ImageLoader src="/images/playground/tal-liar-game/02-lift-mask.webp" alt="A mask pushed up to show the secret word hotteok, a Korean filled pancake" width={1152} height={600} />
+
+### Hints and Discussion
+
+Each player gives a short hint about the word, and then the discussion starts.  
+A Korean drum beat serves as the timer.  
+The beat speeds up as time runs out, and a gong ends the discussion.
+
+<ImageLoader src="/images/playground/tal-liar-game/03-drum-timer.webp" alt="A drum-shaped timer showing 2 minutes 38 seconds left to discuss" width={1152} height={600} />
+
+### Unmask the Suspect
+
+The accused player’s mask comes off to reveal who they are.  
+If they are not the liar, the liar wins.  
+A caught liar can still win by picking the secret word from up to 12 candidates.
+
+<ImageLoader src="/images/playground/tal-liar-game/04-unmask.webp" alt="The accused player’s mask lifts to reveal the Korean word for liar" width={1152} height={600} />
+
+## Modes
+
+- Basic: the liar knows they are the liar but does not know the word.
+- Fool: the liar gets a similar but different word and does not know they are the liar.
+- Accomplice: one player knows both the word and the liar, and secretly helps the liar.  
+  This mode needs at least 5 players.
+
+## Features
+
+- There are 9 topics, or you can enter 6 or more words of your own.
+- Discussion time can be 1, 2, 3, or 5 minutes.
+- Players point at a suspect on the count of three, or pass the phone around for a secret vote.
+- Scores add up across rounds and appear as a ranking.
