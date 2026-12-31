@@ -6,20 +6,38 @@ updated: '2026-12-31'
 drinkKind: nihonshu
 thumbnail: /images/blog/tasting/nihonshu-1-128.webp
 tags: [tasting, nihonshu, ai, 니혼슈, 주류 가이드]
-description: '니혼슈의 어원과 지리적 표시(GI), 정미와 병행복발효, 특정명칭주 8종, 주조호적미 14종 계보, 라벨 해독, 주모·키죠슈·온도, 본격소주까지 한 편으로 정리한 통합 가이드.'
+description: "특정명칭주 8종을 한 표로 비교하고 닷사이와 쿠보타의 라벨을 읽어 본다. 쌀과 효모, 지역별 양조장, 키죠슈와 계절주, 음용 온도까지 이어진다."
 ---
 
 import Nihonshu from '@/components/Blog/DrinkGuide/Nihonshu';
+import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
-니혼슈는 쌀과 물, 누룩, 효모만으로 빚어내는 일본의 전통 발효주다.  
-단순해 보이는 네 가지 원료 뒤에는 고도의 정미 물리학과 미생물 발효 공학, 법적 품질 분류 체계가 촘촘히 맞물려 있다.
+## 준마이와 긴죠를 한 번에 읽는 법
 
-이 통합 가이드는 어원과 지리적 표시(GI), 원료와 병행복발효, 특정명칭주 8종의 기초에서 출발해 주조호적미 14종 계보와 산지·라벨 해독을 거쳐 주모, 키죠슈, 음용 온도, 일본 본격소주까지 니혼슈의 전 영역을 하나의 흐름으로 정리한다.
+‘준마이긴죠’는 준마이일까, 긴죠일까? <strong>준마이(純米)</strong>는 양조 알코올을 따로 넣지 않았다는 뜻이고, <strong>긴죠(吟醸)</strong>는 쌀을 얼마나 깎고 어떻게 빚었는지 알려 준다. 두 조건을 모두 충족하면 한 이름에 함께 쓸 수 있다.
+
+특정명칭주 여덟 가지를 짝지어 보면 기억하기 쉽다. 양조 알코올을 넣지 않은 술은 가운데 열에, 넣은 술은 오른쪽 열에 모았다.
+
+| 명칭 구분 | 양조 알코올 무첨가 | 양조 알코올 첨가 |
+| --- | --- | --- |
+| 기본 | 준마이 | 혼죠조 |
+| 특별 | 토쿠베츠준마이 | 토쿠베츠혼죠조 |
+| 긴죠 | 준마이긴죠 | 긴죠 |
+| 다이긴죠 | 준마이다이긴죠 | 다이긴죠 |
+
+이 표의 순서는 맛의 우열과 무관하다. 같은 줄이라도 정미 기준은 다를 수 있다. 특히 준마이에는 정미보합 상한이 없고 혼죠조는 70% 이하다.
+
+<StyleGuide drink="nihonshu" locale="ko" />
+
+<strong>나마자케(生酒)</strong>는 가열 살균을 한 번도 하지 않은 술이고, <strong>겐슈(原酒)</strong>는 원칙적으로 짜낸 뒤 물을 더해 도수를 조절하지 않은 술이다. 이 말들은 표에 있는 명칭과 함께 쓸 수 있다.
+
+그럼 정작 병에 적힌 ‘청주’와 ‘니혼슈’는 어떻게 다를까?
 
 <img src="/images/blog/tasting/nihonshu-1.webp" alt="파란 줄무늬의 도쿠리와 작은 잔" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
+- 준마이와 긴죠를 한 번에 읽는 법
 - 사케와 세이슈, 니혼슈의 어원과 지리적 표시
   - 정종이라는 명칭의 역사
 - 원료의 과학, 쌀과 물

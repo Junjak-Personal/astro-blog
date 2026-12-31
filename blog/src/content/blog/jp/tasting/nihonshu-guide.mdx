@@ -6,20 +6,36 @@ updated: '2026-12-31'
 drinkKind: nihonshu
 thumbnail: /images/blog/tasting/nihonshu-1-128.webp
 tags: ['tasting', 'nihonshu', 'ai', '日本酒', 'お酒ガイド']
-description: '日本酒の語源と地理的表示（GI）、精米と並行複発酵、特定名称酒8区分、酒造好適米14品種の交配系譜、ラベル解読、酒母・貴醸酒・飲用温度、本格焼酎までを一編に統合した完全ガイド。'
+description: "特定名称酒の八区分を表で比べ、獺祭と久保田のラベルを読む。米や酵母、各地の蔵、貴醸酒、季節の酒と飲み頃の温度まで紹介する。"
 ---
 
 import Nihonshu from '@/components/Blog/DrinkGuide/Nihonshu';
+import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
-日本酒は米・水・麹・酵母という最小限の原料から造られる伝統的な醸造酒である。  
-一見単純な構成の背後には、精密な精米技術、高度な微生物発酵、そして明確な法的分類体系が組み合わされている。
+## 純米と吟醸を一緒に読む
 
-この完全ガイドでは、語源と地理的表示（GI）・原料と並行複発酵・特定名称酒8区分の基礎から、酒造好適米14品種の交配系譜と産地・ラベル解読、さらには酒母・貴醸酒・飲用温度・本格焼酎と泡盛の体系までを一つの流れで解説する。
+純米吟醸は純米酒なのか、吟醸酒なのか。<strong>純米</strong>は醸造アルコールを加えないことを表し、<strong>吟醸</strong>は米の磨き方や造り方を表す。両方の条件を満たせば一つの名前に並ぶ。
+
+特定名称酒の八区分を醸造アルコールの有無で左右に並べてみよう。
+
+| 名称の目安 | 添加なし | 醸造アルコール添加 |
+| --- | --- | --- |
+| 基本 | 純米酒 | 本醸造酒 |
+| 特別 | 特別純米酒 | 特別本醸造酒 |
+| 吟醸 | 純米吟醸酒 | 吟醸酒 |
+| 大吟醸 | 純米大吟醸酒 | 大吟醸酒 |
+
+表の順番で味の優劣は決まらない。同じ行でも精米歩合の基準が異なる場合がある。純米酒には上限がなく、本醸造酒は70%以下だ。
+
+<StyleGuide drink="nihonshu" locale="jp" />
+
+<strong>生酒</strong>は一度も火入れをしていない酒、<strong>原酒</strong>は原則として搾った後に加水して度数を調整していない酒だ。どちらも表の名称と一緒に使える。では、そもそも清酒と日本酒にはどんな違いがあるのだろう。
 
 <img src="/images/blog/tasting/nihonshu-1.webp" alt="青い線が入った白い徳利とお猪口" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
+- 純米と吟醸を一緒に読む
 - 酒と清酒、日本酒の語源と地理的表示
   - 正宗という呼称の歴史
 - 原料の科学、米と水
