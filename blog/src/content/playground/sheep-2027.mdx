@@ -1,0 +1,67 @@
+---
+title: 양껏 행복하세요 2027
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['javascript']
+thumbnail: /images/playground/sheep-2027/01-new-year.webp
+description: 양의 묵은 털을 밀어 새해를 여는 카드입니다.<br/>소원을 쓰고 운세도 뽑습니다.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> 이 카드와 소개 글은 AI로 만들었습니다.
+
+## 설명
+
+2027년 붉은 양의 해를 맞아 만든 인터랙티브 새해 카드입니다.  
+제목의 「양껏」에는 동물 양을 겹쳐 썼습니다.  
+양의 묵은 털을 밀면 새해가 되고, 그다음에 소원을 쓰거나 운세를 뽑을 수 있습니다.  
+설치나 가입 없이 브라우저에서 바로 볼 수 있습니다.
+
+- [카드 열기](https://sheep-2027.jun-devlog.win/)
+
+## 진행
+
+### 묵은 털 밀기
+
+바리깡으로 양을 누르고 문지르면 털이 깎입니다.  
+털에 붙은 「야근」, 「카드값」, 「작심삼일」 같은 딱지도 같이 떨어집니다.  
+「한 번에 싹 밀기」를 누르면 바리깡이 알아서 밉니다.
+
+<ImageLoader src="/images/playground/sheep-2027/02-shear.webp" alt="바리깡으로 양털을 미는 중이고 야근, 카드값, 작심삼일 딱지가 붙어 있는 화면" width={1152} height={600} />
+
+### 새해
+
+다 밀면 깎인 털이 날아올라 2027 글자가 됩니다.  
+해가 뜨고 양에게 붉은 새 털이 자랍니다.  
+양을 누르면 울면서 뛰어오릅니다.
+
+### 소원 쓰기
+
+소원을 12자까지 적으면 양털이 그 글자로 다시 모입니다.
+
+<ImageLoader src="/images/playground/sheep-2027/03-wish.webp" alt="붉은 양 위에 양털로 쓴 제때 퇴근 글자가 떠 있는 화면" width={1152} height={600} />
+
+### 운세 뽑기
+
+산통을 잡고 흔들면 막대가 하나 올라오고 운세지가 펼쳐집니다.  
+결과는 대길, 중길, 소길, 반전길 중에서 무작위로 나옵니다.  
+재물, 일, 사랑, 건강 운과 행운의 색, 시간, 물건도 나옵니다.
+
+<ImageLoader src="/images/playground/sheep-2027/04-fortune.webp" alt="대길이 나온 운세지에 재물, 일, 사랑, 건강 운이 막대로 표시된 화면" width={1152} height={600} />
+
+### 라벨 뽑기
+
+세탁 라벨처럼 생긴 짧은 운세입니다.  
+새해의 성분 세 가지를 비율로 보여 주고, 세탁 기호 옆에 덕담을 적어 줍니다.
+
+<ImageLoader src="/images/playground/sheep-2027/05-label.webp" alt="체력 46%, 용기 34%, 뜻밖의 휴가 20%와 덕담 세 줄이 적힌 세탁 라벨 모양의 화면" width={1152} height={600} />
+
+## 기능
+
+- 뽑은 운세의 이름도 양털 글자로 새길 수 있습니다.
+- 산통을 직접 흔들기 어려우면 「대신 흔들어 주기」를 누르면 됩니다.
+- 효과음은 오른쪽 위 버튼으로 끌 수 있습니다.
+- 「다시 밀기」를 누르면 처음부터 다시 할 수 있습니다.
