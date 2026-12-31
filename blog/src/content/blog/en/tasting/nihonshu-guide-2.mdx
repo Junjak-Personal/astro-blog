@@ -1,76 +1,190 @@
 ---
-title: "Nihonshu Guide 2 · From Niigata to Tokushima, one label at a time"
+title: "Nihonshu Guide 2 · Sake Rice, Regions, Jizake, and Label Reading"
 category: Tasting
 created: '2026-12-31T00:05:00Z'
 updated: '2026-12-31'
 drinkKind: nihonshu
 thumbnail: /images/blog/tasting/nihonshu-2-128.webp
-tags: ["tasting", "nihonshu", "Nihonshu", "Drink guides"]
-description: "Pair breweries with bottles and learn what the small print about pressing, heat and dilution tells you."
+tags: ["tasting", "nihonshu", "ai", "Nihonshu", "Drink guides"]
+description: "Explore fourteen sake rice varieties and their lineage, jizake versus national brands, regional benchmark breweries, and the filtration, pasteurization, and dilution matrix."
 ---
 
 import Nihonshu from '@/components/Blog/DrinkGuide/Nihonshu';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
-[1. Basics](/en/blog/tasting/nihonshu-guide) · **2. Regions and bottles** · [3. Beyond the basics](/en/blog/tasting/nihonshu-guide-3)
+**Nihonshu Series**
 
-Kubota and Asahi Shuzo on the same line of a menu can look like two choices. One is a brand, the other the brewery. Add Senju and you are much closer to knowing what you ordered.
+[1. Basics](/en/blog/tasting/nihonshu-guide) · **2. Sake Rice and Label Reading** · [3. Starters, Temperature, and Shochu](/en/blog/tasting/nihonshu-guide-3)
+
+If special designations and polishing ratios define a bottle's architectural blueprint, the actual character in the glass is shaped by rice cultivar, brewing region, and post-pressing treatment.
+
+This guide maps fourteen major sake rice varieties and their breeding lineages, contrasts national brands with regional jizake breweries, surveys benchmark bottles across Japan, and breaks down compound label terms such as muroka namagenshu.
 
 <img src="/images/blog/tasting/nihonshu-2.webp" alt="White brewery with a cedar ball beneath its tiled roof" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
-- What a place name can tell you
-- Four labels to get your bearings
-- Six names to look for
-- Differences within one brewery
-- Three words on a single label
+- Sake Rice Varieties and Breeding Lineage
+  - Comparison of Fourteen Major Sake Rice Varieties
+- Jizake Versus National Brands
+- Regional Profiles and Benchmark Breweries
+  - Four Benchmark Breweries and Bottles
+  - Notable Contemporary Jizake Labels
+- Processing and Bottling Label Matrix
+  - Additional Terms and Decoding Compound Labels
 </TableOfContents>
 
 > AI assisted with the text, illustrations and interactive examples.
 
-## What a place name can tell you
+## Sake Rice Varieties and Breeding Lineage
 
-Niigata evokes light, dry sake and Kochi dry food-friendly bottles. Nada in Hyogo is known for mineral-rich Miyamizu water, while Fushimi has softer water. Rice and brewery addresses can differ. A bottle brewed in Yamaguchi might use Yamada Nishiki grown elsewhere. Ask for a regional classic and then a local bottle that goes against type.
+**Sake brewing rice (shuzo kotekimai, or sakamai)** is registered, cultivated, and graded independently from table rice. Its defining features—a prominent shinpaku core, low outer protein, strong milling resilience, and clean water absorption—respond sharply to local climate and soil.
 
-## Four labels to get your bearings
+In Hyogo Prefecture, for instance, **Yamada Nishiki** exhibits such pronounced terroir variation that parcels in Yokawa and Tojo with wide diurnal temperature swings and clay-rich soil are formally classified as the "Special A District."
 
-- **Niigata, Asahi Shuzo.** [Kubota Senju](https://www.asahi-shuzo.co.jp/kubota/senjyu/) is a restrained, clean Ginjo. Try it before and after sashimi. The Senju range also includes a Junmai Ginjo, so check the small print.
-- **Fushimi, Gekkeikan.** [Densho Junmai Ginjo](https://www.gekkeikan.co.jp/products/type16/densho_junmaiginjo/) combines a sense of rice with a clean finish. Compare the weight on entry with the length of the finish. A rich first sip can disappear quickly.
-- **Iwakuni, Dassai.** My [Dassai 45 notes](/en/blog/tasting/dassai-45) mention lychee, white peach, delicate sweetness and a clean finish. Older bottles can say 旭酒造. Niigata’s 朝日酒造 shares the reading Asahi Shuzo but is a different company.
-- **Naruto, Honke Matsuura.** [Narutotai LED](https://narutotai.jp/product/junmaiginjo/led/), read “Red” in Japanese, uses Tokushima’s LED Yume yeast. The acidity arriving after the fruit is what separates it from Dassai for me.
+Most modern sake rice varieties descend directly or indirectly from three nineteenth-century heirloom ancestors: **Omachi (雄町)**, **Yamadaho (山田穂)**, and **Kame no O (亀の尾)**.
 
-## Six names to look for
+```mermaid
+flowchart TD
+  OM["Omachi (Okayama Heirloom)"] --> WT["Wataribune (Ibaraki)"]
+  YH["Yamadaho (Hyogo Heirloom)"] --> YN["Yamada Nishiki (Hyogo)"]
+  WT --> YN
+  YH --> HN["Hakutsuru Nishiki (Hyogo)"]
+  WT --> HN
+  YN --> AY["Aiyama (Hyogo)"]
+  OM --> AY
+  KM["Kame no O (Yamagata Heirloom)"] --> GM["Gohyakumangoku (Niigata)"]
+  OM --> GM
+  YN --> KT["Koshitanrei (Niigata)"]
+  GM --> KT
+  TK["Takane Nishiki (Nagano)"] -->|"Gamma-Ray Mutation"| MY["Miyama Nishiki (Nagano)"]
+  MY --> DS["Dewa Sansan (Yamagata)"]
+  YN --> SN["Senbon Nishiki (Hiroshima)"]
+  HG["Hattangusa (Hiroshima Heirloom)"] --> HT["Hattan Nishiki (Hiroshima)"]
+  HT --> GP["Ginpu (Hokkaido)"]
+```
 
-[SAKETIME](https://www.saketime.jp/ranking/) and this [October 2026 ranking](https://sakeee.com/sake/ranking/202610/) offer a glimpse of enthusiast interest. National sales are a different question. I picked one bottle per brewery and paired them by what to look for.
+Tracing this lineage reveals how prefectures solved local climate and milling challenges. Niigata crossed Yamada Nishiki with Gohyakumangoku to create **Koshitanrei** for deep milling, while Nagano irradiated Takane Nishiki with gamma rays to develop cold-hardy **Miyama Nishiki**.
 
-### When the fruit fades
+### Comparison of Fourteen Major Sake Rice Varieties
 
-Start with [Juyondai Honmaru](https://iyasake.com/brewery/070012/) from Takagi Shuzo in Yamagata. How long does the fruity sweetness survive the swallow? Kiyasho Shuzo of Nabari, Mie, launched [Jikon](https://gi-mie.jp/?p=101) in 2004. Try its **Tokubetsu Junmai** alongside Honmaru. Which clears the palate sooner? That can be easier to remember than which tasted sweeter.
+The table below summarizes the origins, breeding history, and brewing traits of fourteen prominent sake rice cultivars.
 
-### Two starters in Akita
+| Variety | Primary Region | Lineage and Development | Brewing Traits and Flavor Profile |
+| --- | --- | --- | --- |
+| Yamada Nishiki (山田錦) | Hyogo (Special A District) | 1923 cross of Yamadaho × Wataribune | Large kernels, firm shinpaku, ideal for deep milling, balanced aroma and umami |
+| Omachi (雄町) | Okayama | 1859 heirloom line, ancestor of Wataribune | Stalks exceed 1.5 m and lodge easily, yields structured umami and layered depth |
+| Gohyakumangoku (五百万石) | Niigata | Kame no O line × Kikusui (Omachi/Wataribune line) | Crisp, light tanrei karakuchi style; smaller kernels limit milling below 50% |
+| Miyama Nishiki (美山錦) | Nagano | 1972 gamma-ray mutant of Takane Nishiki | High cold tolerance, silky texture and soft aroma, parent of many northern varieties |
+| Aiyama (愛山) | Hyogo | Bred in 1941 from Yamada Nishiki and Omachi lines | Scarce and highly soluble, prized for juicy fruit intensity and plush umami |
+| Kame no O (亀の尾) | Yamagata | 1890s heirloom ancestor of Koshihikari and Gohyakumangoku | Distinct acidity and earthy rice character, revived for expressive craft sake |
+| Koshitanrei (越淡麗) | Niigata | Development began 1989, Yamada Nishiki × Gohyakumangoku | Niigata's dedicated Daiginjo rice pairing gentle softness with a clear finish |
+| Dewa Sansan (出羽燦々) | Yamagata | Miyama Nishiki × Hanafubuki (registered 1995) | Cold- and lodging-resistant, tailored for supple, aromatic Junmai Ginjo |
+| Akita Sake Komachi (あきた酒こまち) | Akita | Strategically bred in Akita in 1992 | Strong yeast responsiveness delivering delicate sweetness and clean finish |
+| Ginpu (吟風) | Hokkaido | Hattan Nishiki line × Kirara 397 | Combines northern cold hardiness with a large shinpaku for clean premium brews |
+| Hattan Nishiki (八反錦) | Hiroshima | Derived from heirloom Hattangusa (registered 1983) | Broad shinpaku suited to Ginjo and Daiginjo with bright, tidy flow |
+| Senbon Nishiki (千本錦) | Hiroshima | Bred in 1990 from Yamada Nishiki for Hiroshima's climate | Controlled saccharification yielding pronounced ginjo aromatics and crisp poise |
+| Iwai (祝) | Kyoto | 1930s Kyoto heirloom derivative, revived in 1991 | Large firm shinpaku harmonizing with soft Fushimi water for graceful texture |
+| Hakutsuru Nishiki (白鶴錦) | Hyogo | Sibling cross of Yamadaho × Wataribune | Shorter, more stable stalks than Yamada Nishiki with large deep-milling grains |
 
-Aramasa Shuzo’s [No.6 R-type](https://www.aramasa.jp/collection/no.6.html) is an unpasteurised kimoto sake. R means Regular. Compare it with Saiya Shuzoten’s [Yuki no Bosha Yamahai Junmai](https://www.yukinobousha.jp/products/). Does the acidity seem bright like a cut apple or round like the savoury depth of broth? Try the question again as both warm up.
+## Jizake Versus National Brands
 
-### A rice terrace and a product name
+Japan's sake industry is broadly organized into **National Brands** and regional **Jizake** producers.
 
-On Okazaki Shuzo’s [Shinshu Kirei Inagura no Tanada Hitogokochi Junmai Ginjo Nama](https://shinshu-kirei.com/sake/) from Ueda, Nagano, 稲倉の棚田 identifies the rice terraces and ひとごこち the rice variety. On Horie Sakaba’s [Kinsuzume Hisho](https://www.horiesakaba.com/products/detail/7) from Iwakuni, Yamaguchi, 飛翔 names a junmai daiginjo release. Separating the place and grain from the rest of a long name makes it easier to find the same rice next year.
+**National Brands** represent roughly the top thirty breweries by shipment volume. Operating large-scale facilities and nationwide distribution, they deliver rigorous batch-to-batch consistency across accessible everyday bottles as well as refined specialty lines.
 
-## Differences within one brewery
+**Jizake** ("local sake") refers to small- and medium-sized regional breweries rooted in local water, climate, and community traditions. Smaller tank volumes enable agile experimentation—such as single-label series comparing rice cultivars or yeast strains, and seasonal unpasteurized releases.
 
-At Kankiku Meijo in Chiba, both Ocean 99 and Sake Mirai 50 Wonderland gave me fizz and lychee. I preferred the more pronounced yet gentle acidity of the latter. That is a more useful note than “I like Chiba sake.”
+In recent decades, domestic consumption of mass-market ordinary sake (*futsushu*) has gradually contracted, whereas premium Junmai and Ginjo categories led by jizake producers—alongside overseas exports—have steadily expanded.
 
-## Three words on a single label
+When interpreting regional identity, always separate **rice origin** from **brewery location**. A brewery in Yamaguchi or Akita frequently mills and ferments Yamada Nishiki harvested in Hyogo.
 
-Muroka usually means skipping filtration such as activated carbon treatment after pressing. It can look clear. Namazake has never been heat-pasteurised. Read the storage directions. Genshu generally means there was no water adjustment after pressing. Even a low-strength brew can be genshu.
+## Regional Profiles and Benchmark Breweries
+
+Water hardness and winter temperatures have historically forged recognizable regional styles across Japan.
+
+**Nada** in Hyogo pairs mineral-rich hard Miyamizu water with cold winds off Mount Rokko to brew firm, dry *otokozake*. By contrast, **Fushimi** in Kyoto draws soft subterranean water that slows fermentation into supple, rounded *onnazake*.
+
+Snowy **Niigata** combined prolonged winter fermentation with soft snowmelt to define crisp *tanrei karakuchi* (light and dry). **Yamagata** leads aromatic modern ginjo through prefecture-bred rice and yeast, **Yamaguchi** is recognized for high-precision milling and data-driven brewing, and **Tokushima** pairs the clear waters of the Anabuki River with locally developed yeast strains.
+
+| Region | Water and Climate Profile | Signature Style |
+| --- | --- | --- |
+| Nada, Hyogo | Mineral-rich hard water (Miyamizu), cold winter winds | Firm, crisp, dry *otokozake* |
+| Fushimi, Kyoto | Soft underground spring water (Gokosui) | Slow-fermented, silky *onnazake* |
+| Niigata | Heavy snow, cold winters, soft snowmelt water | Clean, transparent *tanrei karakuchi* |
+| Yamagata | Cool climate with prefecture-led rice and yeast breeding | Fragrant, supple modern Ginjo |
+| Yamaguchi | Mild climate paired with deep milling and precision controls | Lifted fruit aromatics and tidy modern finish |
+| Tokushima | Pure subterranean river water (Anabuki) and local yeast | Bright fruit balanced by crisp acidity |
+
+### Four Benchmark Breweries and Bottles
+
+Japanese menus often print brand and brewery names side by side. Separating **Kubota (brand)**, **Asahi Shuzo (brewery)**, and **Senju (product)** prevents confusion when reordering.
+
+- **Nagaoka, Niigata · Asahi Shuzo (朝日酒造) · [Kubota Senju (久保田 千寿)](https://www.asahi-shuzo.co.jp/kubota/senjyu/)**: A benchmark restrained, dry Ginjo built to accompany delicate dishes such as sashimi without masking their flavor. Because a Junmai Ginjo edition also carries the Senju name, checking the designation line is essential.
+- **Fushimi, Kyoto · Gekkeikan · [Densho Gekkeikan Junmai Ginjo (伝匠月桂冠 純米吟醸)](https://www.gekkeikan.co.jp/products/type16/densho_junmaiginjo/)**: A flagship national-brand Junmai Ginjo demonstrating Fushimi's soft-water approach, balancing mid-palate rice presence with a brisk, tidy finish.
+- **Iwakuni, Yamaguchi · Dassai (獺祭) · Dassai 45**: A widely referenced Junmai Daiginjo milled to 45 percent Yamada Nishiki, characterized by clear lychee and white-peach esters, light sweetness, and a clean fade. Its former corporate name (旭酒造) shares the reading *Asahi Shuzo* with Niigata's 朝日酒造, so checking kanji and prefecture avoids mix-ups.
+- **Naruto, Tokushima · Honke Matsuura · [Narutotai LED (鳴門鯛 LED)](https://narutotai.jp/product/junmaiginjo/led/)**: Pronounced "Red" in Japanese and brewed with Tokushima's LED Yume yeast. Bright acidity follows its fruity aromatics, illustrating how modern yeast selection reshapes structural balance.
+
+### Notable Contemporary Jizake Labels
+
+Leading contemporary jizake breweries highlight distinct philosophies in fruit expression, traditional starters, and parcel-level labeling.
+
+- **Yamagata · Takagi Shuzo · [Juyondai Honmaru (十四代 本丸)](https://iyasake.com/brewery/070012/) and Mie · Kiyasho Shuzo · [Jikon Tokubetsu Junmai (而今 特別純米)](https://gi-mie.jp/?p=101)**: Two pivotal names in modern aromatic sake. Juyondai is noted for lush fruit aromatics and a smooth, lingering finish, whereas Jikon pairs vibrant fruit with crisp palate-cleansing poise.
+- **Akita · Aramasa Shuzo · [Aramasa No.6 R-type](https://www.aramasa.jp/collection/no.6.html) and Saiya Shuzoten · [Yuki no Bosha Yamahai Junmai (雪の茅舎 山廃純米)](https://www.yukinobousha.jp/products/)**: Within the same prefecture, starter and pasteurization choices produce contrasting acid profiles. Aramasa No.6 showcases crisp, lively acidity in an unpasteurized kimoto style, while Yuki no Bosha Yamahai emphasizes rounded, savory depth.
+- **Nagano · Okazaki Shuzo · [Shinshu Kirei Inagura no Tanada Hitogokochi](https://shinshu-kirei.com/sake/) and Yamaguchi · Horie Sakaba · [Kinsuzume Hisho (金雀 飛翔)](https://www.horiesakaba.com/products/detail/7)**: Instructive examples for parsing long labels into rice-terrace origin (稲倉の棚田), rice cultivar (ひとごこち), and proprietary product title (飛翔).
+
+## Processing and Bottling Label Matrix
+
+Once fermented mash (*moromi*) is pressed into clear liquid, breweries decide on four post-pressing variables: **filtration (roka)**, **pre-aging pasteurization**, **post-aging pasteurization**, and **water dilution (kasui)**.
+
+Combinations of these four choices yield the processing terms printed on sake labels.
+
+| Bottling Term | Filtration | Pre-Aging Hiire | Post-Aging Hiire | Dilution | Character and Storage |
+| --- | --- | --- | --- | --- | --- |
+| Standard (no extra term) | Yes | Yes | Yes | Yes | Stable shelf life, smooth and balanced profile |
+| Genshu (原酒) | Yes | Yes | Yes | No | Undiluted, fuller body and higher alcohol strength |
+| Namachozo (生貯蔵) | Yes | No | Yes | Yes | Aged unpasteurized, heated once before bottling; fresh yet stable |
+| Namazume (生詰) | Yes | Yes | No | Yes | Heated once before aging, bottled raw; crisp and finely focused aroma |
+| Namazake (生酒) | Yes | No | No | Yes | Unpasteurized and diluted; lively enzymes, strict refrigeration required |
+| Namagenshu (生原酒) | Yes | No | No | No | Unpasteurized and undiluted; vibrant freshness and dense volume |
+| Muroka Namagenshu (無濾過生原酒) | No | No | No | No | No charcoal filtration, heat, or dilution; rawest, richest expression |
+
+**Hiire (火入れ)** is gentle heat pasteurization around 60 to 65°C to halt residual yeast and enzyme activity. Standard sake undergoes hiire twice—once before storage and once before bottling—for ambient shelf stability.
+
+Skipping the first heating produces **namachozo**, balancing fresh character with distribution resilience. Skipping the second heating produces **namazume**, avoiding the aroma softening caused by double pasteurization and therefore favored across modern jizake releases.
+
+Omitting both heatings yields **namazake**, prized for bright, living freshness but highly sensitive to heat and light, requiring cold-chain shipping and refrigerated storage.
+
+**Genshu (原酒)** omits post-pressing water addition. While traditionally 17 to 19 percent ABV with concentrated weight, modern low-alcohol genshu brewed directly to a lighter strength also exist.
+
+**Muroka (無濾過)** skips activated-carbon or fine polishing filtration to retain natural color and flavor compounds. Because rice solids are already removed at pressing, muroka sake often appears completely clear.
+
+### Additional Terms and Decoding Compound Labels
+
+Several supplementary terms clarify how a bottle was filled, filtered, or aged.
+
+- **Jikagumi (直汲み)**: Bottled directly from the press rather than transferred to a storage tank, minimizing oxygen exposure and capturing delicate dissolved fermentation gas.
+- **Nigorizake (にごり酒)**: Coarsely filtered through wide mesh to leave pale rice sediment suspended in the liquid. Unpasteurized bottles whose yeast remains active are called **kasseishu (活性酒)** and build internal pressure.
+- **Taruzake (樽酒)**: Aged briefly in wooden casks—most classically Yoshino Japanese cedar (*sugi*)—to impart crisp resinous wood aromatics.
+- **Koshu (古酒)**: Long-aged sake. Unlike Awamori, Nihonshu has no single statutory aging threshold for koshu, though vintage bottlings aged five to thirty years develop dried-fruit, nut, and caramel complexity.
+
+Applying these rules turns even the longest compound label into a clear specification. Take **"一路 純米大吟醸 直汲み 無濾過生原酒"**:
+
+1. **一路 (Ichiro)**: Brand name.
+2. **純米大吟醸**: Junmai Daiginjo (no added alcohol, polished to 50 percent or less).
+3. **直汲み (Jikagumi)**: Filled straight from the press to lock in freshness and subtle spritz.
+4. **無濾過生原酒 (Muroka Namagenshu)**: Unfiltered (no charcoal treatment), unpasteurized, and undiluted.
 
 <Nihonshu lab="label" locale="en" client:visible />
 
-Photograph the front name and the producer, address and special terms on the back. It makes a seasonal edition much easier to find again.
+Reading front-label brand, designation, and processing terms together with back-label ingredients, polishing ratio, and brewery location allows accurate prediction of style and storage needs before pulling the cap. Part 3 moves deeper into starter chemistry, kijoshu, serving temperatures, and Japan's authentic distilled counterpart, Honkaku Shochu.
 
 ---
 
-[1. Basics](/en/blog/tasting/nihonshu-guide) · **2. Regions and bottles** · [3. Beyond the basics](/en/blog/tasting/nihonshu-guide-3)
+**Nihonshu Series**
+
+[1. Basics](/en/blog/tasting/nihonshu-guide) · **2. Sake Rice and Label Reading** · [3. Starters, Temperature, and Shochu](/en/blog/tasting/nihonshu-guide-3)
 
 ### Sources
 
-- [Japan Sake and Shochu Makers Association](https://japansake.or.jp/sake/en/wp-content/uploads/2022/07/Japanese-Sake_Service-and-Knowledge_The-Sake-Manual.pdf)
+- [Japan Sake and Shochu Makers Association · The Sake Manual](https://japansake.or.jp/sake/en/wp-content/uploads/2022/07/Japanese-Sake_Service-and-Knowledge_The-Sake-Manual.pdf)
+- [National Tax Agency Japan · Sake Manufacturing and Quality Labeling Standards](https://www.nta.go.jp/taxes/sake/shiori-gaikyo/shiori/2025/pdf/0017-2.pdf)
