@@ -10,6 +10,7 @@ description: "특정명칭주 8종을 한 표로 비교하고 닷사이와 쿠�
 ---
 
 import Nihonshu from '@/components/Blog/DrinkGuide/Nihonshu';
+import GuideFigure from '@/components/Blog/DrinkGuide/GuideFigure.astro';
 import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
@@ -33,8 +34,6 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 <strong>나마자케(生酒)</strong>는 가열 살균을 한 번도 하지 않은 술이고, <strong>겐슈(原酒)</strong>는 원칙적으로 짜낸 뒤 물을 더해 도수를 조절하지 않은 술이다. 이 말들은 표에 있는 명칭과 함께 쓸 수 있다.
 
 그럼 정작 병에 적힌 ‘청주’와 ‘니혼슈’는 어떻게 다를까?
-
-<img src="/images/blog/tasting/nihonshu-1.webp" alt="파란 줄무늬의 도쿠리와 작은 잔" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
 - 준마이와 긴죠를 한 번에 읽는 법
@@ -233,8 +232,6 @@ $$
 
 ---
 
-<img src="/images/blog/tasting/nihonshu-2.webp" alt="처마에 삼나무 공을 단 일본의 흰 벽 양조장" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ## 주조호적미 심층 분석과 교배 계보
 
 <strong>주조호적미(<ruby>酒造好適米<rt>しゅぞうこうてきまい</rt></ruby>)</strong>는 양조용 현미로서 일반 밥쌀과 품종 등록부터 재배 관리까지 완전히 분리된다.  
@@ -271,6 +268,8 @@ $$
 | 하쿠츠루니시키 (<ruby>白鶴錦<rt>はくつるにしき</rt></ruby>) | 효고 | 야마다호 × 와타리부네(야마다니시키 형제 계통) | 야마다니시키보다 키가 작아 재배가 안정적이며 대립·고도정미 적성 우수 |
 
 ## 지자케와 내셔널브랜드, 주요 산지와 양조장
+
+<GuideFigure src="/images/blog/tasting/nihonshu-2.webp" alt="처마에 삼나무 공을 단 일본의 흰 벽 양조장">양조장 처마에 매달린 둥근 공은 삼나무 잎을 묶은 스기다마(杉玉)다. 새 술이 나오면 초록빛 스기다마를 걸고, 계절이 지나면 잎이 갈색으로 변한다.</GuideFigure>
 
 일본 청주 시장은 양조장의 규모와 유통 방식에 따라 <strong>내셔널브랜드(National Brand)</strong>와 <strong>지자케(<ruby>地酒<rt>じざけ</rt></ruby>)</strong>로 크게 나뉜다.
 
@@ -357,6 +356,8 @@ $$
 
 ### 추가 표기와 복합 라벨 실전 해독
 
+<GuideFigure src="/images/blog/tasting/nihonshu-3.webp" alt="연한 푸른색 니혼슈 병과 꽃무늬 잔">병에 ‘준마이긴죠 나마겐슈’라고 적혀 있다면 어디서 끊어 읽을까? 준마이긴죠는 술의 분류, 나마는 가열 살균 여부, 겐슈는 물로 도수를 조절했는지를 알려 준다.</GuideFigure>
+
 가공 매트릭스 외에도 병 라벨에는 양조장 특유의 마감 방식을 알려 주는 용어가 덧붙는다.
 
 - <strong>지카구미(<ruby>直汲み<rt>じかぐみ</rt></ruby>)</strong>: 압착기에서 흘러나오는 술을 저장 탱크에 옮기지 않고 곧바로 시판용 병에 채워 넣는 방식이다.  
@@ -380,8 +381,6 @@ $$
 병 앞면의 브랜드·특정명칭·가공 용어와 뒷면의 원재료·정미보합·제조자 소재지를 함께 확인하면, 처음 보는 병이라도 개봉 전에 대략적인 향미와 보관 조건을 정확히 예측할 수 있다.
 
 ---
-
-<img src="/images/blog/tasting/nihonshu-3.webp" alt="연한 푸른색 니혼슈 병과 꽃무늬 잔" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 ## 주모와 향미 공학
 
@@ -487,6 +486,8 @@ $$
 <Nihonshu lab="taste" client:visible />
 
 ### 음용 온도 명칭과 중탕의 원칙
+
+<GuideFigure src="/images/blog/tasting/nihonshu-1.webp" alt="파란 줄무늬의 도쿠리와 작은 잔">도쿠리에 담은 술을 중탕하기 전에 한 잔만 따로 덜어 두자. 데운 술과 번갈아 마시면 온도에 따라 단맛과 산미의 균형이 어떻게 달라지는지 알기 쉽다.</GuideFigure>
 
 니혼슈는 5℃ 차가운 온도부터 55℃ 이상 뜨거운 온도까지 폭넓은 구간에서 표정이 달라지는 드문 주종이다.
 

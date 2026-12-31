@@ -10,6 +10,7 @@ description: "스카치위스키 다섯 종류를 실제 병으로 비교하고 
 ---
 
 import Whisky from '@/components/Blog/DrinkGuide/Whisky';
+import GuideFigure from '@/components/Blog/DrinkGuide/GuideFigure.astro';
 import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
@@ -29,8 +30,6 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 <StyleGuide drink="whisky" locale="ko" />
 
 그럼 같은 증류소의 12년 몰트와 18년 몰트를 섞으면? 여전히 싱글 몰트이고, 숙성 연수를 적는다면 가장 어린 원액을 따라 12년이다. 이렇게 서로 다른 원액을 섞는 기술이 스카치의 역사를 어떻게 바꿨는지 살펴보자.
-
-<img src="/images/blog/tasting/whisky-1.webp" alt="호박빛 위스키를 담은 튤립 모양 시음잔" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
 - 싱글 몰트와 블렌디드 구별하기
@@ -116,6 +115,8 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 유산균이 생성한 젖산과 유기산은 증류 중 알코올과 결합해 파인애플, 망고, 복숭아 같은 화사한 열대과실 계열 에스테르를 풍부하게 만든다.
 
 ## 증류기 물리학과 구리 촉매
+
+<GuideFigure src="/images/blog/tasting/whisky-2.webp" alt="구리 단식 증류기와 참나무 숙성통">구리 증류기를 떠난 원액은 무색투명하다. 잔에 담긴 호박빛은 주로 오크통에서 숙성하며 생긴다. 그렇다면 증류기의 모양은 향에 어떤 흔적을 남길까?</GuideFigure>
 
 발효액인 워시를 가열하면 물(끓는점 100 °C)보다 끓는점이 낮은 에탄올(78.3 °C)과 휘발성 향미 성분이 먼저 증발해 상승한다.
 
@@ -224,8 +225,6 @@ SWR 2009는 스카치위스키를 원료와 증류소 수에 따라 정확히 �
 | 출처와 증류 방식 | Single / Blended · Malt / Grain | Single은 증류소 수이며 오크통 개수가 아님 |
 | 숙성 연수 기준 | 숫자 표기 또는 NAS | 평균이 아닌 최소 연수 · 병입 후 추가 숙성 없음 |
 | 병입 도수와 여과 | 40% · 46% NCF · Cask Strength | 색상은 E150a 영향 가능 · 도수와 NCF가 질감 단서 |
-
-<img src="/images/blog/tasting/whisky-2.webp" alt="구리 단식 증류기와 참나무 숙성통" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 ## 스코틀랜드 5+1 지역과 지리적 편견의 한계
 
@@ -380,8 +379,6 @@ JSLMA 기준을 충족하려면 (1) 맥아 곡물을 반드시 사용하고 일�
 서늘하고 습한 스코틀랜드 창고에서는 주변 습도가 높아 수분 증발이 억제되고 에탄올이 먼저 빠져나간다.  
 반대로 건조하고 더운 켄터키 릭하우스 상층부에서는 수분이 더 빠르게 증발하면서 원액이 농축돼 도수가 오히려 올라간다.
 
-<img src="/images/blog/tasting/whisky-3.webp" alt="위스키 잔으로 한 방울씩 떨어지는 물" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ## 피트 지질학과 페놀 화학
 
 64.1% ABV의 고도수 오크니 싱글 몰트인 [하이랜드 파크 캐스크 스트렝스 3번](https://whiskymag.com/articles/highland-park-launches-cask-strength-release-no-3/)을 마주하면 코와 입을 자극하는 요소가 세 갈래로 겹친다.  
@@ -429,6 +426,8 @@ JSLMA 기준을 충족하려면 (1) 맥아 곡물을 반드시 사용하고 일�
 단순한 ppm 숫자보다 피트 식생, 증류 컷, 셰리 오크 배합이 체감 스모크를 훨씬 입체적으로 바꾸므로 40ppm이 20ppm보다 정확히 두 배 스모키할 이유는 없다.
 
 ## 캐스크 스트렝스 희석의 물리화학
+
+<GuideFigure src="/images/blog/tasting/whisky-3.webp" alt="위스키 잔으로 한 방울씩 떨어지는 물">두 잔에 같은 양을 따르고 한쪽에만 물을 몇 방울 더해 보자. 두 잔의 향을 번갈아 맡으면 가수한 뒤 더 또렷해진 향과 옅어진 향을 구분하기 쉽다.</GuideFigure>
 
 55~65% ABV에 달하는 캐스크 스트렝스 원액에 소량의 물을 더하면 알코올의 따가움이 줄어드는 동시에, 숨어 있던 스모크와 과실 향이 갑자기 살아나는 현상이 관찰된다.  
 이 경험적 현상은 2017년 분자동역학 시뮬레이션으로 메커니즘이 규명됐다.
@@ -481,6 +480,8 @@ $$
 위스키의 복잡한 향미 성분을 왜곡 없이 포착하려면 잔의 형태와 시음 순서를 체계화하는 것이 유리하다.
 
 ### 잔의 기하학: 글렌캐런, 코피타, 텀블러
+
+<GuideFigure src="/images/blog/tasting/whisky-1.webp" alt="호박빛 위스키를 담은 튤립 모양 시음잔">튤립 모양 잔의 볼록한 부분에 위스키를 조금만 따라 보자. 코를 잔 입구에서 천천히 떼면서 알코올의 자극이 약해질 때 어떤 향이 남는지 살펴보자.</GuideFigure>
 
 잔의 입구 지름과 볼(Bowl) 곡률은 헤드스페이스에 휘발성 분자가 모이는 방식과 에탄올 증기의 집중도를 바꾼다.
 

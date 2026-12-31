@@ -10,6 +10,7 @@ description: "スコッチの五分類を実際の銘柄で比べ、シングル
 ---
 
 import Whisky from '@/components/Blog/DrinkGuide/Whisky';
+import GuideFigure from '@/components/Blog/DrinkGuide/GuideFigure.astro';
 import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
@@ -29,8 +30,6 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 <StyleGuide drink="whisky" locale="jp" />
 
 同じ蒸留所の12年と18年のモルトを合わせてもシングルモルトだ。年数を表示するなら最も若い原酒に合わせて12年になる。原酒を合わせる技術はスコッチの歴史をどう変えたのだろう。
-
-<img src="/images/blog/tasting/whisky-1.webp" alt="琥珀色のウイスキーを注いだチューリップ形のグラス" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
 - シングルモルトとブレンドの読み方
@@ -116,6 +115,8 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 生成された乳酸や有機酸が蒸留時にアルコールと結合し、パイナップルやマンゴー、桃を思わせる華やかなトロピカルフルーツ系エステルを豊かに生み出す。
 
 ## 蒸留器の物理と銅の触媒作用
+
+<GuideFigure src="/images/blog/tasting/whisky-2.webp" alt="銅のポットスチルとオーク樽">銅の蒸留器から出たばかりの原酒は無色透明だ。琥珀色は主にオーク樽での熟成中につく。では、蒸留器の形は香りにどう影響するのだろう。</GuideFigure>
 
 発酵液（ウォッシュ）を加熱すると、水（沸点100 °C）より沸点の低いエタノール（78.3 °C）と揮発性香気成分が先に気化して上昇する。
 
@@ -224,8 +225,6 @@ SWR 2009はスコッチウイスキーを原料と蒸留所数に基づき厳密
 | 出所と蒸留方式 | Single / Blended・Malt / Grain | Singleは蒸留所数であり樽の数ではない |
 | 熟成年数の基準 | 年数表記またはNAS | 平均ではなく最低年数・瓶詰め後は熟成しない |
 | 瓶詰め度数と濾過 | 40％・46％ NCF・Cask Strength | 色はE150aの影響あり・度数とNCFが質感の指標 |
-
-<img src="/images/blog/tasting/whisky-2.webp" alt="銅のポットスチルとオーク樽" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 ## スコットランド5地域＋諸島と産地先入観の限界
 
@@ -380,8 +379,6 @@ JSLMA基準を満たすには、（1）麦芽を必ず使用し日本で採取�
 冷涼で湿潤なスコットランドの貯蔵庫では外気の湿度が高いため水分蒸発が抑えられ、エタノールが先に抜けて度数が落ち着く。  
 対照的に乾燥した高温環境にあるケンタッキー熟成庫の上層では水分が速く抜け、原酒が濃縮して度数が上昇する。
 
-<img src="/images/blog/tasting/whisky-3.webp" alt="ウイスキーのグラスに水を一滴落とすスポイト" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ## ピートの地質学とフェノール化学
 
 64.1％ ABVを誇るオークニー諸島産シングルモルト、[ハイランドパーク カスクストレングス第3弾](https://whiskymag.com/articles/highland-park-launches-cask-strength-release-no-3/)に向き合うと、嗅覚と味覚には三つの要素が重なって届く。  
@@ -429,6 +426,8 @@ JSLMA基準を満たすには、（1）麦芽を必ず使用し日本で採取�
 単純なppmの大小以上に植生・蒸留カット・シェリー樽構成が体感スモークを立体的に左右するため、40ppmが20ppmのちょうど2倍スモーキーになる理由はない。
 
 ## カスクストレングス加水の物理化学
+
+<GuideFigure src="/images/blog/tasting/whisky-3.webp" alt="ウイスキーのグラスに水を一滴落とすスポイト">二つのグラスに同じ量を注ぎ、片方にだけ水を数滴加える。交互に香りを嗅ぐと、加水で際立つ香りと薄れる香りを比べやすい。</GuideFigure>
 
 55〜65％ ABVに及ぶカスクストレングス原酒へ少量の水を加えると、アルコールの刺激が和らぐと同時に、潜んでいた煙や果実の香りが急に立ち上がる現象が起きる。  
 この経験則は2017年の分子動力学シミュレーションによって物理的に説明された。
@@ -480,6 +479,8 @@ $$
 ウイスキーの複雑な香気成分を歪めずに捉えるには、グラス形状の物理特性と一定のテイスティング手順を揃えることが有効である。
 
 ### グラスの形状：グレンケアン・コピタ・タンブラー
+
+<GuideFigure src="/images/blog/tasting/whisky-1.webp" alt="琥珀色のウイスキーを注いだチューリップ形のグラス">チューリップ形のグラスの膨らんだ部分にウイスキーを少し注ぐ。縁からゆっくり鼻を離し、アルコールの刺激が和らいだときに残る香りを探してみよう。</GuideFigure>
 
 飲み口の口径とボウルの曲線は、ヘッドスペースにおける香気成分の滞留とアルコール蒸気の集中度を左右する。
 

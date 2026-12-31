@@ -207,3 +207,8 @@
     --color-hover-shadow: rgba(0, 0, 0, 0.2);
 
 }
+
+/* Retain the browser's keyboard and text-entry focus cues. */
+:focus:not(:focus-visible) {
+    outline: none;
+}

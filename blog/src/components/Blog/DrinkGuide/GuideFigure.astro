@@ -1,0 +1,48 @@
+---
+interface Props {
+  src: string;
+  alt: string;
+}
+
+const { src, alt } = Astro.props;
+---
+
+<figure class="guide-figure not-prose">
+  <img src={src} alt={alt} width="412" height="412" loading="lazy" decoding="async" />
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  .guide-figure {
+    display: grid;
+    grid-template-columns: min(32%, 12rem) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1rem, 4vw, 2rem);
+    margin: 1.5rem auto;
+    max-width: 44rem;
+  }
+
+  .guide-figure img {
+    margin: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  figcaption {
+    font-size: 0.95rem;
+    line-height: 1.75;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 30rem) {
+    .guide-figure {
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    .guide-figure img {
+      width: 9rem;
+      justify-self: center;
+    }
+  }
+</style>

@@ -10,6 +10,7 @@ description: "IPAや小麦ビール、黒ビールの関係を四つの銘柄か
 ---
 
 import Beer from '@/components/Blog/DrinkGuide/Beer';
+import GuideFigure from '@/components/Blog/DrinkGuide/GuideFigure.astro';
 import StyleGuide from '@/components/Blog/DrinkGuide/StyleGuide.astro';
 import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
@@ -28,8 +29,6 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 <StyleGuide drink="beer" locale="jp" />
 
 ピルスナーもIPAも苦いと感じたら、どこで違いを見分ければいいだろう。スタイルの歴史をたどりながら、麦芽と酵母とホップの役割を見ていこう。
-
-<img src="/images/blog/tasting/beer-1.webp" alt="背の高いグラスの黄金色のビールと丸いグラスの琥珀色のビール" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
 
 <TableOfContents>
 - エールとラガーとIPAの関係
@@ -214,9 +213,9 @@ $$
 
 世界のビール文化を形作った四大醸造圏を軸に、代表スタイルと基準銘柄、香味を引き出すグラス形状とサービング温度の基準を整理する。
 
-<img src="/images/blog/tasting/beer-2.webp" alt="赤い瓦屋根と煙突のある醸造所" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ### ドイツとチェコの醸造圏
+
+<GuideFigure src="/images/blog/tasting/beer-2.webp" alt="赤い瓦屋根と煙突のある醸造所">チェコのピルスナーもミュンヘンのヘレスも淡い金色のラガーだ。飲み込んだ後、ホップの苦味と麦芽の香ばしさのどちらが長く残るだろう。</GuideFigure>
 
 中欧醸造圏の歴史的起点は、1516年にバイエルン公ヴィルヘルム4世とルートヴィヒ10世がインゴルシュタットで発布した<strong>ビール純粋令（Reinheitsgebot）</strong>にある。
 
@@ -328,6 +327,8 @@ $$
 
 ### グラス形状と推奨サービング温度マトリクス
 
+<GuideFigure src="/images/blog/tasting/beer-1.webp" alt="背の高いグラスの黄金色のビールと丸いグラスの琥珀色のビール">同じビールを背の高いグラスと口がすぼまったグラスに注いでみよう。ひと口飲む前に、香りの立ち方を比べてみたい。</GuideFigure>
+
 同一のビールであっても、グラスの形状と液温が変われば鼻へ届く揮発性芳香の強度や舌が感じる苦み・炭酸の鋭さは大きく変化する。
 
 温度が低すぎる（0〜2℃）と揮発性エステルやホップ精油が閉じ込められて味覚も鈍る一方、適温帯へ上がるにつれて麦芽の香ばしさや酵母・樽の複層香が開く。
@@ -364,8 +365,6 @@ $$
 
 その差異は、ホップの熱化学反応、酵母による生体変換、醸造水のイオン比、そして酸化・劣化管理という醸造工学の変数が重なり合って生まれる。
 
-<img src="/images/blog/tasting/beer-3.webp" alt="緑のホップと大麦の穂" width="412" height="412" style={{ display: 'block', margin: '1.5rem auto', width: 'min(100%, 412px)', height: 'auto', borderRadius: '14px' }} />
-
 ### IPAの歴史検証と現代の細分スタイル
 
 インドへ向かう船の赤道付近の高温下で偶然発酵・熟成してIPAが誕生したという逸話は有名だが、当時の史料に照らすと裏付けの乏しい神話に近い。
@@ -388,6 +387,8 @@ $$
 | コールドIPA | 6.0〜7.5% | 45〜70 | 極度に澄んだ淡色、シャープなキレ | 米・トウモロコシ副原料と高温帯ラガー酵母でホップを強調 |
 
 ### ホップ化学と投入タイミングの工学
+
+<GuideFigure src="/images/blog/tasting/beer-3.webp" alt="緑のホップと大麦の穂">大麦から造った麦汁に同じホップを加えても、タイミングで風味が変わる。煮沸の初めなら苦味が強くなり、終わり際なら香りが残りやすい。</GuideFigure>
 
 生ホップに含まれるα酸（フムロン・コフムロン・アドフムロン）は低温の麦汁にはほとんど溶けず、煮沸温度の熱によって水溶性の<strong>イソα酸（Iso-alpha acids）</strong>へ熱異性化することで初めて明確な苦みを生む。
 
