@@ -42,17 +42,22 @@ import WebGpuComputeLab from '@/components/Blog/WebGpuComputePost/WebGpuComputeL
 
 前回の[Three.js 3Dシェーダー実験](/jp/blog/web/graphics/3d-shaders-interactive)では、画面のピクセル色を計算するグラフィックスパイプライン（Vertex → Rasterizer → Fragment）に焦点を当てた。
 
-WebGL 2でもオフスクリーンテクスチャ（FBO）に浮動小数点の状態を詰め込んで物理シミュレーションやGPGPU計算を模倣できる。しかしOpenGL ES 3.0をベースとしているため、汎用並列演算には構造的な制約がある。
+WebGL 2でもオフスクリーンテクスチャ（FBO）に浮動小数点の状態を詰め込んで物理シミュレーションやGPGPU計算を模倣できる。  
+しかしOpenGL ES 3.0をベースとしているため、汎用並列演算には構造的な制約がある。
 
-- **Compute Shaderの欠如**: 任意の1次元配列や2次元グリッドにスレッドを配置する `@compute` ステージが存在しない。画面全体を覆う矩形（fullscreen quad）を描画してフラグメントシェーダーを強制実行する必要がある。
-- **任意メモリ書き込み（Scatter）不可**: フラグメントシェーダーは担当ピクセルにしか出力できない。粒子が任意のグリッドセルへフェロモンを加算したり、スレッド同士が共有メモリで部分和を集約したりする処理は素直に記述できない。
+- **Compute Shaderの欠如**: 任意の1次元配列や2次元グリッドにスレッドを配置する `@compute` ステージが存在しない。  
+  画面全体を覆う矩形（fullscreen quad）を描画してフラグメントシェーダーを強制実行する必要がある。
+- **任意メモリ書き込み（Scatter）不可**: フラグメントシェーダーは担当ピクセルにしか出力できない。  
+  粒子が任意のグリッドセルへフェロモンを加算したり、スレッド同士が共有メモリで部分和を集約したりする処理は素直に記述できない。
 - **グローバルステートマシンと検証コスト**: `gl.bindBuffer` や `gl.useProgram` のようなグローバル状態をドローコールごとに書き換える必要があり、ドライバが実行時に状態整合性を検証するオーバーヘッドが生じる。
 
 **WebGPU**は、Vulkan・Metal・Direct3D 12といった現代的なローレベルGPU APIの設計をWebのセキュリティモデル上に実装した標準である。
 
-パイプライン（`GPUComputePipeline`）とリソースバインディング（`GPUBindGroup`）を事前に不変オブジェクトとして構築し、`GPUCommandEncoder` へ計算パスを記録して `device.queue.submit()` で一括送信する。シェーダー言語もGLSL文字列ではなく、型とメモリレイアウト規則が明示的な<strong>WGSL（WebGPU Shading Language）</strong>を採用している。
+パイプライン（`GPUComputePipeline`）とリソースバインディング（`GPUBindGroup`）を事前に不変オブジェクトとして構築し、`GPUCommandEncoder` へ計算パスを記録して `device.queue.submit()` で一括送信する。  
+シェーダー言語もGLSL文字列ではなく、型とメモリレイアウト規則が明示的な<strong>WGSL（WebGPU Shading Language）</strong>を採用している。
 
-本記事の4つのラボはすべて、実際に動作する **WebGPU `@compute` + WGSLパイプライン**を優先して起動する。`navigator.gpu` が未提供、またはアダプタ取得に失敗する環境（一部のLinux構成、旧端末、ヘッドレステスト環境など）では、**同じ数式とパラメータで動く `Float32Array` + Canvas 2D フォールバックエンジン**へ自動で切り替わる。
+本記事の4つのラボはすべて、実際に動作する **WebGPU `@compute` + WGSLパイプライン**を優先して起動する。  
+`navigator.gpu` が未提供、またはアダプタ取得に失敗する環境（一部のLinux構成、旧端末、ヘッドレステスト環境など）では、**同じ数式とパラメータで動く `Float32Array` + Canvas 2D フォールバックエンジン**へ自動で切り替わる。
 
 WebGPU対応ブラウザでは、各ラボ右上のバックエンドバッジを押して `WebGPU Compute` と `CPU Fallback` を切り替え、フレーム時間（ms）とFPSの差を実測できる。
 
@@ -64,7 +69,8 @@ WebGPU対応ブラウザでは、各ラボ右上のバックエンドバッジ�
 
 コンピュートシェーダーは頂点やピクセルの代わりに、<strong>スレッド（Invocation）</strong>の3次元グリッドを実行する。
 
-CPUから `pass.dispatchWorkgroups(wx, wy, wz)` を呼ぶと、GPUは各ワークグループを演算ユニット（CU/SM）へ割り当て、`@workgroup_size(x, y, z)` で指定された数のスレッドを同時実行する。各スレッドは3つの組み込み座標から自身の位置を特定する。
+CPUから `pass.dispatchWorkgroups(wx, wy, wz)` を呼ぶと、GPUは各ワークグループを演算ユニット（CU/SM）へ割り当て、`@workgroup_size(x, y, z)` で指定された数のスレッドを同時実行する。  
+各スレッドは3つの組み込み座標から自身の位置を特定する。
 
 $$
 \text{global\_invocation\_id} = \text{workgroup\_id} \times \text{workgroup\_size} + \text{local\_invocation\_id}
@@ -84,7 +90,8 @@ flowchart TB
 
 同一ワークグループ内のスレッドは、オンチップ高速メモリである `var<workgroup>` 領域を共有できる。
 
-毎ステップでグローバルな `storage` バッファを読み書きする代わりに、最初に `shared` 配列へデータを読み込む。その上で `workgroupBarrier()` で全スレッドの書き込み完了を同期しながら半分ずつ畳み込めば、総和計算のステップ数を $O(N)$ から $O(\log_2 N)$ へ短縮できる。
+毎ステップでグローバルな `storage` バッファを読み書きする代わりに、最初に `shared` 配列へデータを読み込む。  
+その上で `workgroupBarrier()` で全スレッドの書き込み完了を同期しながら半分ずつ畳み込めば、総和計算のステップ数を $O(N)$ から $O(\log_2 N)$ へ短縮できる。
 
 $$
 T_{\text{seq}}(N) = N - 1, \qquad T_{\text{parallel}}(N) = \lceil \log_2 W \rceil + \lceil \log_2 (N / W) \rceil = \lceil \log_2 N \rceil
@@ -92,14 +99,18 @@ $$
 
 このときスレッドのペアリング順序によって実際のGPU効率が大きく変わる。
 
-- **交差アドレス方式（Interleaved Addressing）**: `stride = 1, 2, 4` と広げながら `lid % (2 * stride) == 0` のスレッドだけを動かす。活性スレッドが偶数レーンに散らばるため、ワープ／サブグループ内の分岐発散（divergence）が最後まで残る。
-- **連続アドレス方式（Sequential Addressing）**: `stride = W/2, W/4, ..., 1` と縮めながら `lid < stride` のスレッドだけを動かす。活性スレッドが先頭レーン `[0 .. stride - 1]` に連続して集まり、分岐ロスと共有メモリバンク衝突（bank conflict）を同時に抑えられる。
+- **交差アドレス方式（Interleaved Addressing）**: `stride = 1, 2, 4` と広げながら `lid % (2 * stride) == 0` のスレッドだけを動かす。  
+  活性スレッドが偶数レーンに散らばるため、ワープ／サブグループ内の分岐発散（divergence）が最後まで残る。
+- **連続アドレス方式（Sequential Addressing）**: `stride = W/2, W/4, ..., 1` と縮めながら `lid < stride` のスレッドだけを動かす。  
+  活性スレッドが先頭レーン `[0 .. stride - 1]` に連続して集まり、分岐ロスと共有メモリバンク衝突（bank conflict）を同時に抑えられる。
 
 ### リアルタイム・ワークグループリダクションラボ
 
-**前へ／次へ**または**再生**ボタンで、共有メモリの読み込み → ワークグループ内リダクション → 部分和統合の各段階を確認してみよう。<strong>連続（Sequential）</strong>と<strong>交差（Interleaved）</strong>を切り替えると、活性レーンの配置と演算アークが即座に変化する。
+**前へ／次へ**または**再生**ボタンで、共有メモリの読み込み → ワークグループ内リダクション → 部分和統合の各段階を確認してみよう。  
+<strong>連続（Sequential）</strong>と<strong>交差（Interleaved）</strong>を切り替えると、活性レーンの配置と演算アークが即座に変化する。
 
-任意のセルをクリックすると、`workgroup_id`、`local_invocation_id`、`global_invocation_id` と加算ペアを確認できる。WebGPU対応環境では実際の `@compute` シェーダーと `MAP_READ` ステージングバッファでGPU計算結果との一致も検証する。
+任意のセルをクリックすると、`workgroup_id`、`local_invocation_id`、`global_invocation_id` と加算ペアを確認できる。  
+WebGPU対応環境では実際の `@compute` シェーダーと `MAP_READ` ステージングバッファでGPU計算結果との一致も検証する。
 
 <WebGpuComputeLab lab="workgroup" />
 
@@ -139,8 +150,10 @@ fn main(
 }
 ```
 
-- **均一制御フロー（Uniform Control Flow）の遵守**: WGSL仕様上、`workgroupBarrier()` はワークグループ内の全スレッドが必ず到達する均一制御フローでのみ呼び出せる。`if (lid < stride)` の内側へバリアを置くとシェーダーコンパイルでエラーになる。
-- **範囲外レーンのパディング**: 配列長 $N$ が `workgroup_size` の倍数でない場合に `if (gid >= len) { return; }` で早期終了すると、`workgroupBarrier()` 前の均一性が崩れる。`select(0.0, inputData[gid], gid < arrayLength(&inputData))` で単位元（`0.0`）を詰めて全スレッドがバリアを通過するように書くのが安全である。
+- **均一制御フロー（Uniform Control Flow）の遵守**: WGSL仕様上、`workgroupBarrier()` はワークグループ内の全スレッドが必ず到達する均一制御フローでのみ呼び出せる。  
+  `if (lid < stride)` の内側へバリアを置くとシェーダーコンパイルでエラーになる。
+- **範囲外レーンのパディング**: 配列長 $N$ が `workgroup_size` の倍数でない場合に `if (gid >= len) { return; }` で早期終了すると、`workgroupBarrier()` 前の均一性が崩れる。  
+  `select(0.0, inputData[gid], gid < arrayLength(&inputData))` で単位元（`0.0`）を詰めて全スレッドがバリアを通過するように書くのが安全である。
 - **実運用でのワークグループサイズ**: 可視化ラボでは見やすさのため `@workgroup_size(8)` を用いているが、実運用ではGPUワープ／ウェーブフロント幅（32または64）の倍数となる `64`、`128`、`256` を選ぶことで演算ユニット占有率（occupancy）を高められる。
 
 ---
@@ -149,9 +162,11 @@ fn main(
 
 ### 反応拡散方程式と9点ラプラシアン
 
-グリッド型の物理シミュレーションでは、あるセルの次ステップ状態が隣接セルの現在値に依存する。同一バッファをその場で読み書きする（in-place更新）と、スレッド実行順によって隣接値が壊れるデータ競合が起きる。
+グリッド型の物理シミュレーションでは、あるセルの次ステップ状態が隣接セルの現在値に依存する。  
+同一バッファをその場で読み書きする（in-place更新）と、スレッド実行順によって隣接値が壊れるデータ競合が起きる。
 
-これを防ぐのが **Ping-Pong Storage Buffer** パターンである。読み取り専用バッファAと書き込みバッファBをバインドして1ステップ計算し、次のステップでAとBの役割を入れ替える。
+これを防ぐのが **Ping-Pong Storage Buffer** パターンである。  
+読み取り専用バッファAと書き込みバッファBをバインドして1ステップ計算し、次のステップでAとBの役割を入れ替える。
 
 ```mermaid
 flowchart LR
@@ -181,7 +196,8 @@ $$
 
 ### リアルタイム反応拡散ラボ
 
-キャンバス上をポインタまたは指でドラッグすると化学物質 $V$ を直接注入し、新しい珊瑚状の枝分かれや細胞分裂を育てられる。`Coral`、`Mitosis`、`Labyrinth`、`Spots` の4プリセットでは、$F$ と $k$ の小数第3位の差だけでパターンの相が大きく変化する様子を確認できる。
+キャンバス上をポインタまたは指でドラッグすると化学物質 $V$ を直接注入し、新しい珊瑚状の枝分かれや細胞分裂を育てられる。  
+`Coral`、`Mitosis`、`Labyrinth`、`Spots` の4プリセットでは、$F$ と $k$ の小数第3位の差だけでパターンの相が大きく変化する様子を確認できる。
 
 <WebGpuComputeLab lab="rd" />
 
@@ -249,11 +265,13 @@ $$
 
 各個体 $i \in [0, N)$ の次フレーム位置と速度は互いに独立して計算できるため、`@compute @workgroup_size(64)` にそのまま対応づけられる。
 
-WGSLの構造体は厳格なアライメント規則に従う。`pos: vec2<f32>`（8バイト）と `vel: vec2<f32>`（8バイト）を並べて16バイト境界に揃えると、JavaScript側の `Float32Array(count * 4)` とパディングなしで1対1に対応する。
+WGSLの構造体は厳格なアライメント規則に従う。  
+`pos: vec2<f32>`（8バイト）と `vel: vec2<f32>`（8バイト）を並べて16バイト境界に揃えると、JavaScript側の `Float32Array(count * 4)` とパディングなしで1対1に対応する。
 
 ### リアルタイムBoidsラボ
 
-個体数（256 / 512 / 1024）を切り替え、キャンバス上をドラッグして回避（捕食者）モードと誘導（餌）モードを試してみよう。分離・整列・結合スライダーのいずれかを `0` にすると、各ルールが群衆ダイナミクスで担う役割が明確に分かる。
+個体数（256 / 512 / 1024）を切り替え、キャンバス上をドラッグして回避（捕食者）モードと誘導（餌）モードを試してみよう。  
+分離・整列・結合スライダーのいずれかを `0` にすると、各ルールが群衆ダイナミクスで担う役割が明確に分かる。
 
 WebGPU対応環境では1024個体で `WebGPU Compute` と `CPU Fallback` のフレーム時間差を比較できる。
 
@@ -335,7 +353,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 ### 3センサー操舵とアトミックなフェロモン蓄積
 
-ここまでの2例はグリッドのみ（Gray-Scott）、または粒子のみ（Boids）を更新する単一パス構成だった。Jeff Jones（2010）の **粘菌（*Physarum polycephalum*）輸送ネットワークモデル** は、数千のエージェントと2次元フェロモントレイル場が毎フレーム相互作用する **2パス・コンピュートパイプライン** の代表例である。
+ここまでの2例はグリッドのみ（Gray-Scott）、または粒子のみ（Boids）を更新する単一パス構成だった。  
+Jeff Jones（2010）の **粘菌（*Physarum polycephalum*）輸送ネットワークモデル** は、数千のエージェントと2次元フェロモントレイル場が毎フレーム相互作用する **2パス・コンピュートパイプライン** の代表例である。
 
 ```mermaid
 flowchart LR
@@ -360,11 +379,13 @@ $$
 
 複数エージェントが同じセルへ同時にフェロモンを書き込む際、通常の `f32` 加算（`trail[idx] += amount`）では同時書き込みの消失（lost update）が起こる。
 
-コアWGSLには浮動小数点アトミック加算がないため、固定小数点倍率（`1024`）を掛けた `array<atomic<u32>>` に `atomicAdd` で蓄積する。第2の拡散パスでは `atomicExchange(&deposit[idx], 0u)` により読み出しとゼロクリアを同時に行う。
+コアWGSLには浮動小数点アトミック加算がないため、固定小数点倍率（`1024`）を掛けた `array<atomic<u32>>` に `atomicAdd` で蓄積する。  
+第2の拡散パスでは `atomicExchange(&deposit[idx], 0u)` により読み出しとゼロクリアを同時に行う。
 
 ### リアルタイム粘菌ネットワークラボ
 
-キャンバス上の任意の場所をクリックまたはタップすると餌（強いフェロモンスポット）が投下され、周囲のエージェントが血管状の輸送管を自律的に形成する。`Veins`、`Rings`、`Web`、`Pulse` プリセットと **センサー角**・**センサー距離**・**減衰率** スライダーを動かすと、多様な自己組織化パターンが現れる。
+キャンバス上の任意の場所をクリックまたはタップすると餌（強いフェロモンスポット）が投下され、周囲のエージェントが血管状の輸送管を自律的に形成する。  
+`Veins`、`Rings`、`Web`、`Pulse` プリセットと **センサー角**・**センサー距離**・**減衰率** スライダーを動かすと、多様な自己組織化パターンが現れる。
 
 <WebGpuComputeLab lab="slime" />
 
@@ -448,16 +469,22 @@ fn diffuseMain(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 ### ブラウザ対応状況（2026年12月時点）
 
-2026年12月時点、W3C GPU for the Web Working GroupによるWebGPU APIおよびWGSL仕様は **Candidate Recommendation Draft** としてConformance Test Suite（CTS）検証とともに継続更新されている。主要3大ブラウザエンジン（Chromium、WebKit、Gecko）もすべて主要プラットフォームでの標準有効化を達成した。
+2026年12月時点、W3C GPU for the Web Working GroupによるWebGPU APIおよびWGSL仕様は **Candidate Recommendation Draft** としてConformance Test Suite（CTS）検証とともに継続更新されている。  
+主要3大ブラウザエンジン（Chromium、WebKit、Gecko）もすべて主要プラットフォームで標準有効化に対応した。
 
-- **Chrome / Edge（Chromium）**: Windows・macOS・ChromeOSはChrome 113（2023年5月）から、Android 12+ のQualcomm／ARM GPU端末はChrome 121（2024年1月）から標準対応している。LinuxでもChrome 144（2026年1月）からIntel Gen12+ GPUを中心に初期展開が始まった。
-- **Safari（WebKit）**: Safari 26（2025年9月）よりmacOS 26（Tahoe）・iOS 26・iPadOS 26・visionOSでデフォルト有効化された。デスクトップではmacOS 26以降が必要である。
-- **Firefox（Gecko / `wgpu`）**: Rust製 `wgpu` 実装をプラットフォーム単位で段階導入し、WindowsはFirefox 141（2025年7月）で標準有効化、macOS Apple SiliconはFirefox 145で初期対応したのちFirefox 147（2026年1月）で全macOSバージョンのApple Siliconへ拡大した。LinuxとAndroidは引き続きNightlyまたは実験フラグ段階にある。
-- **MDN / Baseline状況**: Linuxや旧モバイルGPU・旧OSでの制約が残るため、MDNでは **Limited availability** と分類され、Baseline（Newly Available）には未到達である。また `navigator.gpu` はHTTPSセキュアコンテキスト（`window.isSecureContext`）でのみ公開される。
+- **Chrome / Edge（Chromium）**: Windows・macOS・ChromeOSはChrome 113（2023年5月）から、Android 12+ のQualcomm／ARM GPU端末はChrome 121（2024年1月）から標準対応している。  
+  LinuxでもChrome 144（2026年1月）からIntel Gen12+ GPUを中心に初期展開が始まった。
+- **Safari（WebKit）**: Safari 26（2025年9月）よりmacOS 26（Tahoe）・iOS 26・iPadOS 26・visionOSでデフォルト有効化された。  
+  デスクトップではmacOS 26以降が必要である。
+- **Firefox（Gecko / `wgpu`）**: Rust製 `wgpu` 実装をプラットフォーム単位で段階導入し、WindowsはFirefox 141（2025年7月）で標準有効化、macOS Apple SiliconはFirefox 145で初期対応したのちFirefox 147（2026年1月）で全macOSバージョンのApple Siliconへ拡大した。  
+  LinuxとAndroidは引き続きNightlyまたは実験フラグ段階にある。
+- **MDN / Baseline状況**: Linuxや旧モバイルGPU・旧OSでの制約が残るため、MDNでは **Limited availability** と分類され、Baseline（Newly Available）には未到達である。  
+  また `navigator.gpu` はHTTPSセキュアコンテキスト（`window.isSecureContext`）でのみ公開される。
 
 ### 機能検出とフォールバック設計
 
-実務でWebGPUを導入する際は、`'gpu' in navigator` の有無だけで判断してはならない。ドライバのブロックリスト、仮想環境、ヘッドレスブラウザ、あるいはスリープ復帰時などに `requestAdapter()` が `null` を返したり、実行中に `device.lost` が発火したりするためである。
+実務でWebGPUを導入する際は、`'gpu' in navigator` の有無だけで判断してはならない。  
+ドライバのブロックリスト、仮想環境、ヘッドレスブラウザ、あるいはスリープ復帰時などに `requestAdapter()` が `null` を返したり、実行中に `device.lost` が発火したりするためである。
 
 ```ts title="webgpu-detect.ts"
 export async function acquireComputeDevice(): Promise<GPUDevice | null> {
@@ -481,7 +508,7 @@ export async function acquireComputeDevice(): Promise<GPUDevice | null> {
 
 本記事の4つのラボでは次の4原則を実装している。
 
-1. **アダプタ・デバイス喪失時の無停止フォールバック**: `acquireComputeDevice()` が `null` を返すか `device.lost` が解決された場合、エラー表示ではなく同一数式のCPU（`Float32Array` + Canvas 2D）経路へ即座に切り替える。
+1. **アダプタ・デバイス喪失時の自動フォールバック**: `acquireComputeDevice()` が `null` を返すか `device.lost` が解決された場合、エラー表示ではなく同一数式のCPU（`Float32Array` + Canvas 2D）経路へ即座に切り替える。
 2. **キャンバスコンテキストの分離**: 1つの `<canvas>` 要素に `'webgpu'` と `'2d'` コンテキストを混在させることはできないため、バックエンド切り替え時はキャンバス要素を新しくマウントし直す。
 3. **ライフサイクルと省電力制御**: `IntersectionObserver` と `document.visibilityState` によって画面外またはバックグラウンドタブにあるラボの `requestAnimationFrame` と `queue.submit()` を停止し、アンマウント時に `GPUBuffer.destroy()` と `GPUDevice.destroy()` でGPUリソースを解放する。
 4. **モーション設定への配慮**: `prefers-reduced-motion: reduce` 環境では連続ループを停止しつつ、初期状態を事前ウォームアップしておくことで静止画でも意味のあるパターンを表示する。

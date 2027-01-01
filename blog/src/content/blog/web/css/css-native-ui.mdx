@@ -48,7 +48,8 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
 이런 문제를 해결하려고 버튼의 위치와 패널의 높이를 재고, 아래 공간이 부족하면 위로 열리도록 코드를 짠 적이 있다면 CSS 앵커 포지셔닝이 반가울 것이다.
 
-비슷한 일이 아코디언과 캐러셀에서도 생긴다. 아코디언을 부드럽게 열려면 내용의 높이를 알아야 하고, 캐러셀에 페이지 표시를 붙이려면 어느 슬라이드에서 스크롤이 멈췄는지 알아야 한다.
+비슷한 일이 아코디언과 캐러셀에서도 생긴다.  
+아코디언을 부드럽게 열려면 내용의 높이를 알아야 하고, 캐러셀에 페이지 표시를 붙이려면 어느 슬라이드에서 스크롤이 멈췄는지 알아야 한다.
 
 2026년 12월 현재 CSS와 HTML만으로 처리할 수 있는 일이 늘었다.
 
@@ -56,11 +57,14 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
 Interop 2026의 20개 중점 영역에는 앵커 포지셔닝, 컨테이너 스타일 쿼리, 타입을 지정하는 `attr()`, CSS `shape()`, `<dialog closedby>`, `popover="hint"`, 스크롤 스냅과 스크롤 기반 애니메이션 등이 포함됐다.
 
-이 글에서는 배치와 상태, 전환 효과와 도형을 다룬다. 스크롤 위치에 맞춰 애니메이션을 재생하는 방법은 [UI 모션 물리 실험](/blog/web/motion-physics-craft)에서 따로 살펴봤다.
+이 글에서는 배치와 상태, 전환 효과와 도형을 다룬다.  
+스크롤 위치에 맞춰 애니메이션을 재생하는 방법은 [UI 모션 물리 실험](/blog/web/motion-physics-craft)에서 따로 살펴봤다.
 
-다섯 예제 아래에 있는 **적용 중인 CSS** 패널을 열어 보자. 슬라이더를 움직이면 실제로 적용되는 선언이 바뀐다.
+다섯 예제 아래에 있는 **적용 중인 CSS** 패널을 열어 보자.  
+슬라이더를 움직이면 실제로 적용되는 선언이 바뀐다.
 
-**편집** 모드에서는 별도 `<style>` 요소에 들어갈 코드를 직접 수정할 수 있다. 브라우저가 해당 문법을 지원하지 않으면 감지 결과를 표시하고 대체 구현을 실행한다.
+**편집** 모드에서는 별도 `<style>` 요소에 들어갈 코드를 직접 수정할 수 있다.  
+브라우저가 해당 문법을 지원하지 않으면 감지 결과를 표시하고 대체 구현을 실행한다.
 
 ---
 
@@ -90,13 +94,15 @@ flowchart LR
   F -- "No" --> D
 ```
 
-명세상 어느 후보도 경계 안에 들어오지 않으면 마지막 후보가 아니라 **기본 배치**를 유지한다. 이 규칙은 랩의 JS 폴백 함수 `computeFlipPlacement()`에도 동일하게 구현돼 있다.
+명세상 어느 후보도 경계 안에 들어오지 않으면 마지막 후보가 아니라 **기본 배치**를 유지한다.  
+이 규칙은 랩의 JS 폴백 함수 `computeFlipPlacement()`에도 동일하게 구현돼 있다.
 
 앵커 폭에 패널 폭을 맞추려면 `width: anchor-size(width)` 한 줄이면 되고, 호버나 포커스로 보조 툴팁을 띄우는 `popover="hint"`와 `interestfor` 속성까지 결합하면 클릭 핸들러나 타이머 없이 힌트를 묶을 수 있다.
 
 ### 버튼을 옮겨 팝오버 위치 확인하기
 
-앵커를 드래그하거나 포커스 후 방향키로 스테이지 가장자리와 네 모서리로 옮겨 보자. 대체 배치 칩을 하나씩 끄고 켜면 어떤 축의 뒤집기가 막히는지 바로 드러난다.
+앵커를 드래그하거나 포커스 후 방향키로 스테이지 가장자리와 네 모서리로 옮겨 보자.  
+대체 배치 칩을 하나씩 끄고 켜면 어떤 축의 뒤집기가 막히는지 바로 드러난다.
 
 **표시**를 `popover`로 바꾸면 경계가 스테이지에서 뷰포트(최상위 레이어)로 넓어지고, **엔진**을 `JS 폴백`으로 전환하면 순수 함수가 계산한 좌표와 네이티브 엔진의 결과가 일치하는지 비교할 수 있다.
 
@@ -121,10 +127,14 @@ flowchart LR
 }
 ```
 
-- **미지원 브라우저에서의 `inset: auto` 함정**: `[popover]`의 사용자 에이전트 기본 스타일은 `inset: 0; margin: auto;`로 화면 중앙에 배치된다. `@supports (position-area: block-end)`로 감싸지 않고 `inset: auto`를 무조건 선언하면, 앵커 포지셔닝이 없는 브라우저에서 `position-area`만 무시되고 팝오버가 화면 좌상단 `(0, 0)`에 고립된다.
-- **물리 키워드와 논리 키워드 혼용 금지**: `position-area: top span-inline-end`처럼 물리 축과 논리 축을 섞으면 선언 전체가 무효 처리된다. 다국어(RTL 포함) 대응을 위해 `block-start` / `block-end` / `span-inline-end`로 통일하는 편이 안전하다.
-- **암묵적 앵커와 폴리필의 차이**: `popovertarget`이나 `interestfor`로 연결된 요소는 네이티브 엔진에서 암묵적 앵커가 자동 연결되지만, JS 폴리필(`@oddbird/css-anchor-positioning`)은 명시적 `anchor-name`과 `position-anchor` 쌍을 요구하며 `position-area` + `position-try-fallbacks` 조합을 지원하지 않는다. 폴리필을 쓴다면 `top: anchor(bottom)` 같은 `anchor()` 함수 형태로 작성해야 한다.
-- **ARIA 역할 구분**: 팝오버 안에 버튼 묶음을 띄우는 패턴에 `role="menu"`나 `aria-haspopup`을 관성적으로 붙이면 스크린 리더가 방향키 메뉴 계약을 기대한다. 실제 메뉴 키보드 탐색을 구현하지 않았다면 일반 버튼과 `region` 또는 기본 팝오버 의미를 유지한다.
+- **미지원 브라우저에서의 `inset: auto` 함정**: `[popover]`의 사용자 에이전트 기본 스타일은 `inset: 0; margin: auto;`로 화면 중앙에 배치된다.  
+  `@supports (position-area: block-end)`로 감싸지 않고 `inset: auto`를 무조건 선언하면, 앵커 포지셔닝이 없는 브라우저에서 `position-area`만 무시되고 팝오버가 화면 좌상단 `(0, 0)`에 고립된다.
+- **물리 키워드와 논리 키워드 혼용 금지**: `position-area: top span-inline-end`처럼 물리 축과 논리 축을 섞으면 선언 전체가 무효 처리된다.  
+  다국어(RTL 포함) 대응을 위해 `block-start` / `block-end` / `span-inline-end`로 통일하는 편이 안전하다.
+- **암묵적 앵커와 폴리필의 차이**: `popovertarget`이나 `interestfor`로 연결된 요소는 네이티브 엔진에서 암묵적 앵커가 자동 연결되지만, JS 폴리필(`@oddbird/css-anchor-positioning`)은 명시적 `anchor-name`과 `position-anchor` 쌍을 요구하며 `position-area` + `position-try-fallbacks` 조합을 지원하지 않는다.  
+  폴리필을 쓴다면 `top: anchor(bottom)` 같은 `anchor()` 함수 형태로 작성해야 한다.
+- **ARIA 역할 구분**: 팝오버 안에 버튼 묶음을 띄우는 패턴에 `role="menu"`나 `aria-haspopup`을 관성적으로 붙이면 스크린 리더가 방향키 메뉴 계약을 기대한다.  
+  실제 메뉴 키보드 탐색을 구현하지 않았다면 일반 버튼과 `region` 또는 기본 팝오버 의미를 유지한다.
 
 ---
 
@@ -132,18 +142,23 @@ flowchart LR
 
 ### 처음 표시되는 요소의 시작 스타일
 
-팝오버를 열 때와 닫을 때는 서로 다른 문제가 생긴다. `display: none`이던 요소를 처음 표시하면 전환의 출발점으로 삼을 이전 스타일이 없다.
+팝오버를 열 때와 닫을 때는 서로 다른 문제가 생긴다.  
+`display: none`이던 요소를 처음 표시하면 전환의 출발점으로 삼을 이전 스타일이 없다.
 
 닫을 때는 반대로 `display: none`이 바로 적용돼 사라지는 애니메이션이 잘린다.
 
-아코디언에는 높이 문제도 있다. `block-size: 0`에서 `auto`까지 중간값을 계산하기 어려워서, 예전에는 `max-height`에 큰 값을 주거나 자바스크립트로 `scrollHeight`를 재곤 했다.
+아코디언에는 높이 문제도 있다.  
+`block-size: 0`에서 `auto`까지 중간값을 계산하기 어려워서, 예전에는 `max-height`에 큰 값을 주거나 자바스크립트로 `scrollHeight`를 재곤 했다.
 
 두 문제를 해결하는 데 쓰이는 CSS 기능을 하나씩 살펴보자.
 
 - **`@starting-style`**: 요소가 처음 렌더 트리에 진입하는 프레임의 초기 스타일을 지정해 진입 전환의 출발점을 제공한다.
-- **`transition-behavior: allow-discrete`**: `display`나 `content-visibility` 같은 이산(discrete) 속성을 전환 타임라인에 편입시킨다. 열린 상태에서 닫힐 때는 전환이 끝나는 시점($t = 1$)까지 표시 상태를 유지한다.
-- **`overlay`**: `<dialog>`나 `[popover]`가 최상위 레이어에서 빠지는 시점을 전환 종료 뒤로 미룬다. `overlay`를 전환 목록에서 빼면 퇴장 도중 요소가 최상위 레이어에서 내려와 다른 레이어 뒤로 숨어 버린다.
-- **`interpolate-size: allow-keywords`와 `calc-size()`**: 고정 길이(`0`)와 고유 크기 키워드(`auto`, `min-content`, `max-content`, `fit-content`) 사이의 보간을 허용한다. `<details>`에서는 `::details-content` 의사 요소와 결합해 래퍼 마크업 없이 아코디언을 전환한다.
+- **`transition-behavior: allow-discrete`**: `display`나 `content-visibility` 같은 이산(discrete) 속성을 전환 타임라인에 편입시킨다.  
+  열린 상태에서 닫힐 때는 전환이 끝나는 시점($t = 1$)까지 표시 상태를 유지한다.
+- **`overlay`**: `<dialog>`나 `[popover]`가 최상위 레이어에서 빠지는 시점을 전환 종료 뒤로 미룬다.  
+  `overlay`를 전환 목록에서 빼면 퇴장 도중 요소가 최상위 레이어에서 내려와 다른 레이어 뒤로 숨어 버린다.
+- **`interpolate-size: allow-keywords`와 `calc-size()`**: 고정 길이(`0`)와 고유 크기 키워드(`auto`, `min-content`, `max-content`, `fit-content`) 사이의 보간을 허용한다.  
+  `<details>`에서는 `::details-content` 의사 요소와 결합해 래퍼 마크업 없이 아코디언을 전환한다.
 
 ```mermaid
 flowchart LR
@@ -211,10 +226,14 @@ details[open]::details-content {
 }
 ```
 
-- **단축 `transition`에 `allow-discrete`를 섞지 말 것**: `transition: display 0.3s allow-discrete`처럼 단축 구문에 키워드를 넣으면 이를 모르는 구형 브라우저가 `transition` 선언 전체를 버린다. 반드시 `transition-property` / `transition-duration` 뒤에 별도 줄로 `transition-behavior: allow-discrete`를 선언한다.
-- **캐스케이드 순서**: `@starting-style` 블록은 반드시 열린 상태 선택자(`.demo-popover:popover-open`)와 같거나 그 뒤에 와야 한다. 앞에 두면 같은 명시도의 열린 상태 규칙에 덮여 진입 전환이 사라진다.
-- **엔진별 퇴장 전환 격차**: 2026년 12월 기준 `overlay`는 Chromium 계열만 지원하고, Firefox는 `CSS.supports('transition-behavior', 'allow-discrete')`가 참이더라도 `display` 자체의 이산 전환에 제약이 있다. 퇴장 애니메이션이 꼭 필요하다면 랩의 `data-closing` 폴백처럼 닫힘 속성을 먼저 붙이고 `element.getAnimations({ subtree: true })`의 `finished` 프로미스를 기다린 뒤 `hidePopover()` / `close()`를 호출한다.
-- **`interpolate-size`와 `calc-size()`의 제약**: 키워드에서 다른 키워드로(`min-content` → `max-content`)는 직접 보간할 수 없고, 한쪽 끝은 고정 길이 또는 백분율이어야 한다. `calc-size(auto, size)`를 쓸 때는 미지원 브라우저를 위해 바로 윗줄에 `block-size: auto;`를 먼저 두어 선언이 통째로 날아가지 않게 보호한다.
+- **단축 `transition`에 `allow-discrete`를 섞지 말 것**: `transition: display 0.3s allow-discrete`처럼 단축 구문에 키워드를 넣으면 이를 모르는 구형 브라우저가 `transition` 선언 전체를 버린다.  
+  반드시 `transition-property` / `transition-duration` 뒤에 별도 줄로 `transition-behavior: allow-discrete`를 선언한다.
+- **캐스케이드 순서**: `@starting-style` 블록은 반드시 열린 상태 선택자(`.demo-popover:popover-open`)와 같거나 그 뒤에 와야 한다.  
+  앞에 두면 같은 명시도의 열린 상태 규칙에 덮여 진입 전환이 사라진다.
+- **엔진별 퇴장 전환 격차**: 2026년 12월 기준 `overlay`는 Chromium 계열만 지원하고, Firefox는 `CSS.supports('transition-behavior', 'allow-discrete')`가 참이더라도 `display` 자체의 이산 전환에 제약이 있다.  
+  퇴장 애니메이션이 꼭 필요하다면 랩의 `data-closing` 폴백처럼 닫힘 속성을 먼저 붙이고 `element.getAnimations({ subtree: true })`의 `finished` 프로미스를 기다린 뒤 `hidePopover()` / `close()`를 호출한다.
+- **`interpolate-size`와 `calc-size()`의 제약**: 키워드에서 다른 키워드로(`min-content` → `max-content`)는 직접 보간할 수 없고, 한쪽 끝은 고정 길이 또는 백분율이어야 한다.  
+  `calc-size(auto, size)`를 쓸 때는 미지원 브라우저를 위해 바로 윗줄에 `block-size: auto;`를 먼저 두어 선언이 통째로 날아가지 않게 보호한다.
 - **모션 줄이기 대응**: `prefers-reduced-motion: reduce`에서는 `translate`와 `scale` 이동을 제거하고 짧은 불투명도 페이드나 즉시 전환만 남긴다.
 
 ---
@@ -250,7 +269,8 @@ $$
 
 ### 항목 수와 속성값 바꿔 보기
 
-**예제**를 `방사형 메뉴`, `variant`, `attr()` 사이로 전환해 보자. 방사형 메뉴에서 항목을 추가하거나 원을 클릭해 삭제하면 `sibling-index()` / `sibling-count()`가 즉시 각도를 재배치하고, 중앙 버튼을 누르면 열림·닫힘 역순 스태거가 작동한다.
+**예제**를 `방사형 메뉴`, `variant`, `attr()` 사이로 전환해 보자.  
+방사형 메뉴에서 항목을 추가하거나 원을 클릭해 삭제하면 `sibling-index()` / `sibling-count()`가 즉시 각도를 재배치하고, 중앙 버튼을 누르면 열림·닫힘 역순 스태거가 작동한다.
 
 `JS 폴백` 엔진으로 전환하면 동일한 수식이 인라인 `--i`/`--n` 변수나 `data-*` 속성 셀렉터로 어떻게 대체되는지 코드 패널에서 대조할 수 있다.
 
@@ -291,10 +311,13 @@ $$
 }
 ```
 
-- **`@container style()`은 자기 자신을 쿼리할 수 없다**: 스타일 쿼리는 순환 의존을 막기 위해 항상 조상 컨테이너의 계산 값을 평가한다. `--variant`를 선언한 요소 자신에 `@container style(--variant: ...)` 규칙을 적용하면 일치하지 않으므로, 래퍼(`.variant-host`)에 커스텀 프로퍼티를 두고 자손(`.variant-container`)을 스타일링해야 한다.
+- **`@container style()`은 자기 자신을 쿼리할 수 없다**: 스타일 쿼리는 순환 의존을 막기 위해 항상 조상 컨테이너의 계산 값을 평가한다.  
+  `--variant`를 선언한 요소 자신에 `@container style(--variant: ...)` 규칙을 적용하면 일치하지 않으므로, 래퍼(`.variant-host`)에 커스텀 프로퍼티를 두고 자손(`.variant-container`)을 스타일링해야 한다.
 - **인라인 변수 폴백과 `@supports` 조합**: `sibling-index()`를 지원하지 않는 구형 엔진을 함께 지원하려면 `--idx: var(--i); --cnt: var(--n);`을 기본값으로 두고 `@supports (top: calc(sibling-index() * 1px))` 안에서 네이티브 함수로 덮어쓰는 방식이 깔끔하다.
-- **CSS `if()`와 `@container style()`의 역할 구분**: 2026년 12월 기준 `@container style()`과 `sibling-index()`, 타입 지정 `attr()`은 모두 Baseline 2026에 도달했지만, CSS `if()`는 아직 Firefox에서 안정 지원되지 않는다. 프로덕션에서 여러 속성을 동시에 바꾸는 변형(variant) 로직은 `@container style()`이나 `data-variant` 선택자가 더 안전하다.
-- **타입 지정 `attr()`의 보안 제약**: `attr()`로 `url()` 같은 외부 리소스 문자열을 임의 주입하는 패턴은 명세에서 제한된다. 숫자·백분율·각도·색상 같은 안전한 원시 타입에 기본 폴백 값(`attr(data-value type(<number>), 0)`)을 함께 지정해 쓰는 것이 정석이다.
+- **CSS `if()`와 `@container style()`의 역할 구분**: 2026년 12월 기준 `@container style()`과 `sibling-index()`, 타입 지정 `attr()`은 모두 Baseline 2026에 도달했지만, CSS `if()`는 아직 Firefox에서 안정 지원되지 않는다.  
+  프로덕션에서 여러 속성을 동시에 바꾸는 변형(variant) 로직은 `@container style()`이나 `data-variant` 선택자가 더 안전하다.
+- **타입 지정 `attr()`의 보안 제약**: `attr()`로 `url()` 같은 외부 리소스 문자열을 임의 주입하는 패턴은 명세에서 제한된다.  
+  숫자·백분율·각도·색상 같은 안전한 원시 타입에 기본 폴백 값(`attr(data-value type(<number>), 0)`)을 함께 지정해 쓰는 것이 정석이다.
 
 ---
 
@@ -302,13 +325,17 @@ $$
 
 ### 스크롤 상태와 의사 요소
 
-캐러셀에서 마지막 슬라이드에 도착하면 다음 버튼을 비활성화하고, 아래쪽 표시도 마지막 칸으로 옮겨야 한다. 이런 동작을 구현하려면 보통 `IntersectionObserver`나 `scroll` 이벤트로 현재 슬라이드를 추적한다.
+캐러셀에서 마지막 슬라이드에 도착하면 다음 버튼을 비활성화하고, 아래쪽 표시도 마지막 칸으로 옮겨야 한다.  
+이런 동작을 구현하려면 보통 `IntersectionObserver`나 `scroll` 이벤트로 현재 슬라이드를 추적한다.
 
 CSS Overflow Level 5와 Conditional Rules Level 5에는 브라우저가 파악한 스크롤 상태를 CSS에서 활용하는 방법이 담겨 있다.
 
-- **`::scroll-marker-group` & `::scroll-marker`**: 스크롤 컨테이너에 `scroll-marker-group: after`를 선언하고 각 슬라이드에 `::scroll-marker { content: ''; }`를 부여하면 브라우저가 포커스·키보드 이동 가능한 페이지네이션 마커 그룹을 자동 생성한다. 활성 마커는 `:target-current`로 스타일링한다.
-- **`::scroll-button(inline-start | inline-end)`**: 스크롤 가능한 방향 버튼을 생성하며, 양 끝에 닿으면 브라우저가 `:disabled` 상태를 자동으로 토글한다. `content: '←' / '이전'` 슬래시 구문으로 대체 접근성 텍스트를 함께 지정한다.
-- **`container-type: scroll-state` & `@container scroll-state(...)`**: 레이아웃 크기 격리(`inline-size`) 없이 스크롤 상태만 쿼리 컨테이너로 노출한다. `snapped: x`로 현재 스냅된 슬라이드를 강조하고, `stuck: top`으로 스티키 헤더가 천장에 붙은 순간 그림자를 켜며, `scrollable: left | right | bottom`으로 스크롤 가능 힌트 그라데이션을 제어한다.
+- **`::scroll-marker-group` & `::scroll-marker`**: 스크롤 컨테이너에 `scroll-marker-group: after`를 선언하고 각 슬라이드에 `::scroll-marker { content: ''; }`를 부여하면 브라우저가 포커스·키보드 이동 가능한 페이지네이션 마커 그룹을 자동 생성한다.  
+  활성 마커는 `:target-current`로 스타일링한다.
+- **`::scroll-button(inline-start | inline-end)`**: 스크롤 가능한 방향 버튼을 생성하며, 양 끝에 닿으면 브라우저가 `:disabled` 상태를 자동으로 토글한다.  
+  `content: '←' / '이전'` 슬래시 구문으로 대체 접근성 텍스트를 함께 지정한다.
+- **`container-type: scroll-state` & `@container scroll-state(...)`**: 레이아웃 크기 격리(`inline-size`) 없이 스크롤 상태만 쿼리 컨테이너로 노출한다.  
+  `snapped: x`로 현재 스냅된 슬라이드를 강조하고, `stuck: top`으로 스티키 헤더가 천장에 붙은 순간 그림자를 켜며, `scrollable: left | right | bottom`으로 스크롤 가능 힌트 그라데이션을 제어한다.
 
 ```mermaid
 flowchart LR
@@ -321,7 +348,8 @@ flowchart LR
 
 ### 슬라이드를 넘기며 상태 확인하기
 
-**캐러셀** 예제에서 트랙을 좌우로 스와이프하거나 화살표·마커를 눌러 보자. 스냅된 슬라이드만 선명하게 커지고, 양쪽 끝 여백에 더 스크롤할 콘텐츠가 있을 때만 가장자리 페이드가 나타난다.
+**캐러셀** 예제에서 트랙을 좌우로 스와이프하거나 화살표·마커를 눌러 보자.  
+스냅된 슬라이드만 선명하게 커지고, 양쪽 끝 여백에 더 스크롤할 콘텐츠가 있을 때만 가장자리 페이드가 나타난다.
 
 **스티키 헤더** 예제로 바꾸고 목록을 아래로 스크롤하면, `scroll-state(stuck: top)`이 헤더 그림자를 켜고 `scroll-state(scrollable: bottom)`이 하단 안내를 제어한다.
 
@@ -375,10 +403,14 @@ flowchart LR
 }
 ```
 
-- **현재는 Chromium 선행 기능**: 2026년 12월 기준 `::scroll-marker`, `::scroll-button()`, `@container scroll-state()`는 모두 Chrome·Edge에서만 안정 지원되며 Firefox와 Safari에서는 아직 미지원이다. 실무 캐러셀에서는 네이티브 `scroll-snap`을 공통 기반으로 두고, 미지원 브라우저(또는 전 브라우저 일관 접근성이 필요한 경우)에는 실제 HTML `<button>` 마커·버튼과 `scroll` / `scrollend` 기반 폴백을 제공해야 한다.
-- **`overscroll-behavior` 축 지정**: 단축 속성 `overscroll-behavior: contain`을 쓰면 세로 페이지 스크롤까지 가로막아 마우스가 캐러셀 위에 있을 때 문서 스크롤이 멈춘다. 가로 캐러셀에서는 반드시 `overscroll-behavior-x: contain`으로 축을 한정한다.
-- **JS 폴백에서 `scrollIntoView()` 주의**: 마커 클릭 시 `slide.scrollIntoView()`를 호출하면 브라우저가 트랙뿐 아니라 바깥 페이지까지 세로로 점프시킬 수 있다. 랩의 폴백처럼 `track.scrollTo({ left: ... })`로 트랙 축만 이동시키는 편이 안전하다.
-- **컨테이너와 타깃 분리**: `scroll-state(stuck: top)`는 `position: sticky`가 걸린 요소 자체를 컨테이너(`.st-head`)로 두고, 그림자 스타일은 그 자식(`.st-head-inner`)에 적용해야 한다. 자기 자신을 쿼리할 수 없다는 컨테이너 쿼리 규칙은 `scroll-state`에도 동일하게 적용된다.
+- **현재는 Chromium 선행 기능**: 2026년 12월 기준 `::scroll-marker`, `::scroll-button()`, `@container scroll-state()`는 모두 Chrome·Edge에서만 안정 지원되며 Firefox와 Safari에서는 아직 미지원이다.  
+  실무 캐러셀에서는 네이티브 `scroll-snap`을 공통 기반으로 두고, 미지원 브라우저(또는 전 브라우저 일관 접근성이 필요한 경우)에는 실제 HTML `<button>` 마커·버튼과 `scroll` / `scrollend` 기반 폴백을 제공해야 한다.
+- **`overscroll-behavior` 축 지정**: 단축 속성 `overscroll-behavior: contain`을 쓰면 세로 페이지 스크롤까지 가로막아 마우스가 캐러셀 위에 있을 때 문서 스크롤이 멈춘다.  
+  가로 캐러셀에서는 반드시 `overscroll-behavior-x: contain`으로 축을 한정한다.
+- **JS 폴백에서 `scrollIntoView()` 주의**: 마커 클릭 시 `slide.scrollIntoView()`를 호출하면 브라우저가 트랙뿐 아니라 바깥 페이지까지 세로로 점프시킬 수 있다.  
+  랩의 폴백처럼 `track.scrollTo({ left: ... })`로 트랙 축만 이동시키는 편이 안전하다.
+- **컨테이너와 타깃 분리**: `scroll-state(stuck: top)`는 `position: sticky`가 걸린 요소 자체를 컨테이너(`.st-head`)로 두고, 그림자 스타일은 그 자식(`.st-head-inner`)에 적용해야 한다.  
+  자기 자신을 쿼리할 수 없다는 컨테이너 쿼리 규칙은 `scroll-state`에도 동일하게 적용된다.
 
 ---
 
@@ -390,7 +422,8 @@ CSS `border-radius`는 모서리를 항상 $1/4$ 원호(또는 타원호)로 깎
 
 직선 변과 원호가 만나는 지점에서 위치와 1차 접선($G^1$)은 연속이지만 곡률($G^2$)이 $0$에서 $1/r$로 갑자기 뛰기 때문에, 큰 반지름의 카드나 앱 아이콘에서는 이음새가 눈에 걸린다.
 
-CSS Borders and Box Decorations Level 4에 정의된 `corner-shape`를 쓰면 같은 반지름 $(a, b)$ 안에서도 모서리 모양을 바꿀 수 있다. 이때 사용하는 곡선이 프랑스 수학자 가브리엘 라메(Gabriel Lamé)가 정리한 **슈퍼엘립스**다.
+CSS Borders and Box Decorations Level 4에 정의된 `corner-shape`를 쓰면 같은 반지름 $(a, b)$ 안에서도 모서리 모양을 바꿀 수 있다.  
+이때 사용하는 곡선이 프랑스 수학자 가브리엘 라메(Gabriel Lamé)가 정리한 **슈퍼엘립스**다.
 
 $$
 \left|\frac{x}{a}\right|^{n} + \left|\frac{y}{b}\right|^{n} = 1, \qquad n = 2^{k}
@@ -398,7 +431,8 @@ $$
 
 CSS의 `superellipse(k)` 함수는 지수 $n$ 대신 로그 스케일 매개변수 $k \in [-\infty, \infty]$를 받는다.
 
-$k > 0$이면 바깥으로 볼록한 곡선이고, $k = 0$이면 대각선 직선, $k < 0$이면 역대각선에 대해 대칭 반전된 오목 곡선이다. 자주 쓰는 다섯 형태는 키워드로 바로 지정할 수 있다.
+$k > 0$이면 바깥으로 볼록한 곡선이고, $k = 0$이면 대각선 직선, $k < 0$이면 역대각선에 대해 대칭 반전된 오목 곡선이다.  
+자주 쓰는 다섯 형태는 키워드로 바로 지정할 수 있다.
 
 | 키워드 | `superellipse(k)` | 라메 지수 $n = 2^{\|k\|}$ | 기하학적 형태 |
 | :--- | :--- | :--- | :--- |
@@ -416,7 +450,9 @@ $k > 0$이면 바깥으로 볼록한 곡선이고, $k = 0$이면 대각선 직�
 
 위쪽에서 키워드 여섯 개 중 하나를 고르거나 **k**와 **반지름** 슬라이더를 움직여 보자.
 
-아래에는 같은 값을 적용한 네 가지 결과가 나온다. `corner-shape`와 `clip-path: shape()`로 그린 모서리를 먼저 비교해 보자. 이어서 `superellipsePath()`가 만든 SVG `<path>`와 단위 라메 곡선을 보면 지수 $n = 2^k$에 따라 곡선이 어떻게 달라지는지 알 수 있다.
+아래에는 같은 값을 적용한 네 가지 결과가 나온다.  
+`corner-shape`와 `clip-path: shape()`로 그린 모서리를 먼저 비교해 보자.  
+이어서 `superellipsePath()`가 만든 SVG `<path>`와 단위 라메 곡선을 보면 지수 $n = 2^k$에 따라 곡선이 어떻게 달라지는지 알 수 있다.
 
 **윤곽 겹치기**를 켜면 네이티브 렌더링과 수학적 SVG 윤곽이 픽셀 단위로 겹치는지 확인할 수 있다.
 
@@ -453,9 +489,13 @@ $k > 0$이면 바깥으로 볼록한 곡선이고, $k = 0$이면 대각선 직�
 }
 ```
 
-- **`border`와 `box-shadow` 보존의 차이**: `corner-shape`는 실제 테두리 박스 형상을 바꾸므로 `border`, `outline`, `box-shadow`가 스쿼클이나 노치 윤곽을 그대로 따라간다. 반면 `clip-path: shape()`는 렌더링된 요소를 잘라내는 마스크이므로 `border`나 바깥 `box-shadow`가 함께 잘릴 수 있다. 외곽선이 필요하면 `filter: drop-shadow()`나 별도 SVG 스트로크를 조합해야 한다.
-- **무료 우아한 저하**: `corner-shape`는 반드시 `border-radius`와 함께 동작한다. 2026년 12월 기준 `corner-shape`는 Chrome·Edge 139+ 에서만 안정 지원되지만, 미지원 브라우저에서는 `corner-shape` 선언만 조용히 무시되고 `border-radius`가 그대로 살아남아 레이아웃 손상 없이 둥근 모서리로 렌더링된다.
-- **반지름 클램핑**: `border-radius`가 요소 짧은 변의 절반을 넘기면 CSS 명세에 따라 자동으로 축소된다. 특히 `notch`나 `scoop`은 반지름이 크면 중앙 면적이 급격히 좁아지므로, 작은 버튼이나 타일에서는 반지름 상한을 보수적으로 잡아야 한다.
+- **`border`와 `box-shadow` 보존의 차이**: `corner-shape`는 실제 테두리 박스 형상을 바꾸므로 `border`, `outline`, `box-shadow`가 스쿼클이나 노치 윤곽을 그대로 따라간다.  
+  반면 `clip-path: shape()`는 렌더링된 요소를 잘라내는 마스크이므로 `border`나 바깥 `box-shadow`가 함께 잘릴 수 있다.  
+  외곽선이 필요하면 `filter: drop-shadow()`나 별도 SVG 스트로크를 조합해야 한다.
+- **무료 우아한 저하**: `corner-shape`는 반드시 `border-radius`와 함께 동작한다.  
+  2026년 12월 기준 `corner-shape`는 Chrome·Edge 139+ 에서만 안정 지원되지만, 미지원 브라우저에서는 `corner-shape` 선언만 조용히 무시되고 `border-radius`가 그대로 살아남아 레이아웃 손상 없이 둥근 모서리로 렌더링된다.
+- **반지름 클램핑**: `border-radius`가 요소 짧은 변의 절반을 넘기면 CSS 명세에 따라 자동으로 축소된다.  
+  특히 `notch`나 `scoop`은 반지름이 크면 중앙 면적이 급격히 좁아지므로, 작은 버튼이나 타일에서는 반지름 상한을 보수적으로 잡아야 한다.
 
 ---
 
@@ -463,7 +503,8 @@ $k > 0$이면 바깥으로 볼록한 곡선이고, $k = 0$이면 대각선 직�
 
 ### 기능 지원 여부에 따른 세 단계 적용법
 
-새 CSS 기능을 적용할 때는 브라우저가 그 기능을 지원하지 않아도 어디까지 쓸 수 있어야 하는지부터 정한다. 여기서는 세 단계로 나눴다.
+새 CSS 기능을 적용할 때는 브라우저가 그 기능을 지원하지 않아도 어디까지 쓸 수 있어야 하는지부터 정한다.  
+여기서는 세 단계로 나눴다.
 
 ```mermaid
 flowchart TD
@@ -535,9 +576,11 @@ flowchart TD
 | `clip-path: shape()` | 135+ | 148+ | 18.4+ | Baseline 2026 (Newly available) |
 | `corner-shape` / `superellipse()` | 139+ | 미지원 | 미지원 | 제한적 지원 |
 
-팝오버가 잘리던 첫 예제에서는 버튼을 아래로 옮기기만 해도 브라우저가 패널을 위로 띄웠다. 스크롤할 때마다 좌표를 다시 재는 코드를 덜어 낼 수 있는 이유다.
+팝오버가 잘리던 첫 예제에서는 버튼을 아래로 옮기기만 해도 브라우저가 패널을 위로 띄웠다.  
+스크롤할 때마다 좌표를 다시 재는 코드를 덜어 낼 수 있는 이유다.
 
-실무에서는 팝오버를 닫은 뒤 어디로 포커스를 돌릴지, 여러 패널이 겹쳤을 때 단축키를 어느 쪽에서 처리할지도 정해야 한다. 배치를 브라우저에 맡기면 이런 동작을 구현하고 테스트하는 데 더 집중할 수 있다.
+실무에서는 팝오버를 닫은 뒤 어디로 포커스를 돌릴지, 여러 패널이 겹쳤을 때 단축키를 어느 쪽에서 처리할지도 정해야 한다.  
+배치를 브라우저에 맡기면 이런 동작을 구현하고 테스트하는 데 더 집중할 수 있다.
 
 ---
 
