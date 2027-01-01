@@ -3,7 +3,7 @@ title: jun's Sake Brewery
 duration: 2027-01-01 ~ 2027-01-01
 techStacks: ['typescript', 'viteplus', 'docker', 'cloudflare']
 thumbnail: /images/playground/juns-brewery/01-bottle.webp
-description: A pixel art game where you brew 14 kinds of sake.<br/>Fill 15 orders from your guests.
+description: A pixel art game where you brew 14 kinds of sake.<br/>Fill 15 orders, or 19 in Detailed mode.
 ---
 
 import ProjectInfo from '@/components/Project/ProjectInfo.astro';
@@ -17,6 +17,7 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 
 A pixel art game where you brew sake yourself, from milling the rice to finishing the bottle.  
 There are 14 kinds of sake, and each goes through milling, koji, yeast, starter, mashing, fermentation, pressing, and finishing.  
+You can choose from 11 kinds of rice.  
 The rice, yeast, and water you choose, and how you handle each step, change the sake’s components and the name on its label.  
 It runs in the browser with no installation or login.
 
@@ -28,14 +29,30 @@ The game plays sound, and the speaker button at the top right turns it off.
 
 ## How to Play
 
+### Simple and Detailed Modes
+
+Choose “Simple” or “Detailed” on the first screen or from the language button at the top right.  
+The game starts in Simple mode.  
+If you switch while brewing, the change applies from the next sake.
+
+In Detailed mode, you also decide the following.
+
+- Milling: round or flat
+- Rice washing and soaking time
+- Koji mold: yellow or white
+- Starter: Sokujomoto or Bodaimoto
+- Vat: tank or wooden vat
+- Low-alcohol genshu: add more water late in fermentation to lower the alcohol
+
 ### Take an Order
 
-Press “Take an order” on the first screen to see orders from 15 guests.  
+Press “Take an order” on the first screen to see orders from guests.  
+There are 15 guests in Simple mode and 19 in Detailed mode.  
 Pick an order, choose a sake that suits it, and press “Brew this”.  
 When the sake is done, you get up to three stars depending on how many of the conditions it meets.  
 You can also brew any sake you like without an order.
 
-<ImageLoader src="/images/playground/juns-brewery/en/02-orders.webp" alt="Order cards from guests such as a sushi shop owner and a galbi house auntie, each with its conditions" width={1152} height={720} />
+<ImageLoader src="/images/playground/juns-brewery/en/02-orders-v2.webp" alt="Order cards from guests such as a sushi shop owner and a galbi house auntie, each with its conditions" width={1152} height={720} />
 
 ### Rub and Hold
 
@@ -44,7 +61,7 @@ To mill the rice, press the grain and rub it.
 If you rub too fast, the grain cracks.  
 To pour water, cool the mash, or press the sake, press and hold the screen.
 
-<ImageLoader src="/images/playground/juns-brewery/en/03-milling.webp" alt="Milling screen where a whetstone rubs a rice grain, with a bar showing how much of the rice is left" width={1152} height={720} />
+<ImageLoader src="/images/playground/juns-brewery/en/03-milling-v2.webp" alt="Milling screen where a whetstone rubs a rice grain, with a bar showing how much of the rice is left" width={1152} height={720} />
 
 ### Do It for Me
 
@@ -57,7 +74,7 @@ Press the screen at any time to take over again.
 A finished sake has a back label, an analysis, and a brewing record.  
 The analysis compares values such as the sake meter value (SMV), acidity, and amino acidity with averages for sake on the market.
 
-<ImageLoader src="/images/playground/juns-brewery/en/04-chart.webp" alt="A finished bottle of Junmai Daiginjo beside an analysis comparing it with the market average for Ginjo" width={1152} height={720} />
+<ImageLoader src="/images/playground/juns-brewery/en/04-chart-v2.webp" alt="A finished bottle of Junmai Daiginjo beside an analysis comparing it with the market average for Ginjo" width={1152} height={720} />
 
 - The averages come from the FY2024 survey of liquor on the market by Japan’s National Tax Agency.
 - Values the survey does not cover are estimates, marked with * in the analysis.
