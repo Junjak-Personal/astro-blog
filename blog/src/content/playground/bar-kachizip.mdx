@@ -18,7 +18,8 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 까치산의 작은 바에서 칵테일을 직접 만드는 픽셀 아트 게임입니다.  
 재료, 계량, 기법, 섞기, 따르기, 마무리 순서로 한 잔을 완성합니다.  
 메뉴는 시그니처 20잔, 사케 칵테일 15잔, 클래식 21잔으로 모두 56잔입니다.  
-재료를 바꾸거나 양을 다르게 하면 맛과 이름이 달라집니다.  
+재료를 바꾸거나 양을 다르게 하면 맛이 달라집니다.  
+자유롭게 섞은 잔은 비율에 따라 이름이 붙고, 직접 지을 수도 있습니다.  
 설치나 로그인 없이 브라우저에서 바로 할 수 있습니다.
 
 - [바 까치집 열기](https://bar-kachizip.jun-devlog.win/)
@@ -33,16 +34,18 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 ### 메뉴 고르기
 
 메뉴판에서 한 잔을 고르고 「만들기」를 누릅니다.  
-「자유롭게 섞기」를 누르면 술장의 80가지 재료에서 일곱 가지까지 골라 섞을 수 있습니다.
+「자유롭게 섞기」를 누르면 술장의 112가지 재료에서 일곱 가지까지 골라 섞을 수 있습니다.  
+사케는 18종이고, 한국에서 만든 위스키와 진, 소주, 리큐르도 있습니다.
 
 ### 길게 눌러 붓기
 
 계량할 때는 화면을 길게 눌러 붓고, 분홍 선에서 손을 뗍니다.  
+손님이 있으면 오늘의 취향에 맞춰 선보다 조금 더 붓거나 덜 붓습니다.  
 비터스나 에센스처럼 방울로 세는 재료는 한 번씩 누릅니다.  
 섞은 술을 잔에 따를 때도 길게 누릅니다.  
 탄산은 짧게 끊어 부어야 거품이 오래갑니다.
 
-<ImageLoader src="/images/playground/bar-kachizip/03-measure.webp" alt="메저에 사케를 붓는 계량 화면과 45ml에 그어진 분홍 선" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/03-measure-v2.webp" alt="「더 새콤하게」라는 주문에 맞춰, 30ml에 그어진 분홍 선보다 레몬즙을 조금 더 붓는 계량 화면" width={1280} height={800} />
 
 ### 흔들기, 젓기, 데우기
 
@@ -55,7 +58,7 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 흔들거나 저을 때는 눈금이 초록 구간에 들면 멈춥니다.  
 더 섞으면 물이 늘어 묽어집니다.
 
-<ImageLoader src="/images/playground/bar-kachizip/04-shake.webp" alt="서리가 낀 셰이커를 흔드는 화면과 초록 구간에 막 들어선 눈금" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/04-shake-v2.webp" alt="서리가 낀 셰이커를 흔드는 화면과, 초록 구간에 들어선 눈금 옆에 적힌 온도, 희석, 도수" width={1280} height={800} />
 
 ### 대신 해 주기
 
@@ -64,11 +67,14 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 
 ### 손님 받기
 
-「손님 받기」를 누르면 손님 14명의 사연과 원하는 조건이 나옵니다.  
+「손님 받기」를 누르면 손님 14명 중 세 명이 와 있습니다.  
+사연과 원하는 조건, 「더 새콤하게」 같은 오늘의 취향을 보고 한 명을 고릅니다.  
+「다른 손님 기다리기」를 누르면 세 명이 모두 바뀝니다.  
 조건을 모두 맞추고 80점 이상을 받으면 별 세 개를 받습니다.  
-떠오르는 메뉴를 하나 알려 주지만, 다른 잔을 만들어도 됩니다.
+조건에 맞는 메뉴를 하나 권하지만, 다른 잔을 만들어도 됩니다.  
+권하는 메뉴의 양을 오늘의 취향에 맞게 조절하면 정량대로 만들 때보다 5~9점을 더 받습니다.
 
-<ImageLoader src="/images/playground/bar-kachizip/02-guests.webp" alt="배포하고 온 개발자, 석 달 된 신입사원 등 손님의 사연과 조건이 카드로 나온 화면" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/02-guests-v2.webp" alt="회의만 아홉 번 한 팀장, 종일 웃은 매장 직원, 석 달 된 신입사원의 사연과 조건, 오늘의 취향이 카드로 나오고 그 아래에 손님 14명의 별이 적힌 화면" width={1280} height={800} />
 
 ### 에센스 담그기
 
@@ -77,7 +83,7 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 향은 금방 오르지만 오래 두면 떫어지므로, 알맞은 때에 병에 담습니다.  
 와사비, 깻잎, 볶은 메밀 등 16가지가 있고, 두 가지를 섞어 이름을 붙일 수도 있습니다.
 
-<ImageLoader src="/images/playground/bar-kachizip/05-essence.webp" alt="볶은 메밀을 보드카에 담근 병과 향 86%, 떫은맛 0%를 나타내는 눈금" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/05-essence-v2.webp" alt="볶은 메밀을 보드카에 담근 병과 향 84%, 떫은맛 0%를 나타내는 눈금" width={1280} height={800} />
 
 ## 맛과 점수
 
@@ -85,15 +91,15 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 점수는 균형 30점, 솜씨 25점, 향 20점, 궁합 15점, 마무리 10점입니다.  
 에센스를 직접 담가 쓰면 5점까지 더 받고, 모두 합해 100점을 넘지 않습니다.
 
-<ImageLoader src="/images/playground/bar-kachizip/06-card.webp" alt="완성한 「배 다음 와사비」 잔과 손님의 별 세 개, 96점의 내역이 적힌 카드" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/06-card-v2.webp" alt="완성한 「진 피즈」 잔과, 손님의 별 세 개, 오늘의 취향을 맞췄다는 표시, 90점의 내역이 적힌 카드" width={1280} height={800} />
 
 - 맛과 점수는 게임이 계산한 값이며, 실제 칵테일을 측정하거나 평가한 값이 아닙니다.
 - 희석은 데이브 아널드의 책 『Liquid Intelligence』에 나온 식으로 계산합니다.
-- 재료의 당과 산은 [Cocktail Chemistry Lab](https://www.cocktailchemistrylab.com/home/cocktailcalculator)의 재료표를 바탕으로 했습니다.
-- 쓴맛, 감칠맛, 향과 재료표에 없는 값은 게임에 맞춰 추정했습니다.
+- 재료의 당과 산은 [Cocktail Chemistry Lab](https://www.cocktailchemistrylab.com/home/cocktailcalculator)의 재료표를 바탕으로 했고, 일부 리큐르의 당은 판매처의 표시를 따랐습니다.
+- 쓴맛, 감칠맛, 향과 자료에 없는 값은 게임에 맞춰 추정했습니다.
 - 클래식 21잔 가운데 19잔은 국제바텐더협회(IBA) 공식 레시피를, 2잔은 널리 쓰는 비율을 따랐습니다.
 - 사케 칵테일의 배합은 일본 매체에 실린 것을 바탕으로 했고, 시그니처는 게임에서 만들었습니다.
-- 사케 8종의 수치는 대부분 나가노현 원산지 호칭관리 제36회 인정주 목록(2014년 양조)에서 가져와, 지금 파는 술과 다를 수 있습니다.
+- 사케 18종의 수치는 대부분 나가노현 원산지 호칭관리 인정주 목록(2014년, 2018~2020년 양조)에서 가져와, 지금 파는 술과 다를 수 있습니다.
 - 가게와 「나가노 직송」은 가상의 설정이며, 실제 양조장과 제휴하지 않았습니다.
 
 ## 저장
@@ -101,4 +107,5 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 - 만든 잔, 손님의 별, 담근 에센스는 지금 쓰는 브라우저에만 저장됩니다.
 - 브라우저 데이터를 지우면 기록도 사라지고, 다른 기기에서는 보이지 않습니다.
 - 계량을 시작한 뒤에는 도중에 나가도 「이어 만들기」로 하던 공정부터 다시 할 수 있습니다.
+- 기다리는 손님과 받은 손님도 다시 열었을 때 그대로 있습니다.
 - 잔은 200잔까지 저장되며, 넘으면 오래된 잔부터 빠집니다.
