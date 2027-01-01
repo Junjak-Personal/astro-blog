@@ -3,7 +3,7 @@ title: jun's 양조장
 duration: 2027-01-01 ~ 2027-01-01
 techStacks: ['typescript', 'viteplus', 'docker', 'cloudflare']
 thumbnail: /images/playground/juns-brewery/01-bottle.webp
-description: 사케 14종을 직접 빚는 도트 게임입니다.<br/>손님 주문 15건에 맞춰 빚습니다.
+description: 사케 14종을 직접 빚는 도트 게임입니다.<br/>손님 주문은 간단 모드 15건, 상세 모드 19건입니다.
 ---
 
 import ProjectInfo from '@/components/Project/ProjectInfo.astro';
@@ -17,6 +17,7 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 
 사케를 정미부터 마무리까지 직접 빚는 픽셀 아트 게임입니다.  
 술은 모두 14종이고, 정미, 누룩, 효모, 주모, 담금, 발효, 압착, 마무리 순서로 빚습니다.  
+쌀은 11종 가운데 고릅니다.  
 쌀, 효모, 물을 고르고 공정을 조작하는 데 따라 술의 성분과 라벨에 적히는 이름이 달라집니다.  
 설치나 로그인 없이 브라우저에서 바로 할 수 있습니다.
 
@@ -28,14 +29,30 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 
 ## 하는 방법
 
+### 간단 모드와 상세 모드
+
+첫 화면이나 오른쪽 위 언어 버튼에서 「간단」과 「상세」 중 하나를 고릅니다.  
+처음에는 간단 모드입니다.  
+빚는 중에 바꾸면 다음 술부터 적용됩니다.
+
+상세 모드에서는 다음도 직접 정합니다.
+
+- 정미 방식: 둥글게 깎기, 납작하게 깎기
+- 쌀 씻기와 불리는 시간
+- 누룩균: 황국균, 백국균
+- 주모: 소쿠죠모토, 보다이모토
+- 담금통: 탱크, 나무통
+- 낮은 도수의 원주: 발효 후반에 물을 더 넣어 도수를 낮추기
+
 ### 주문 받기
 
-첫 화면에서 「주문 받기」를 누르면 손님 15명의 주문이 나옵니다.  
+첫 화면에서 「주문 받기」를 누르면 손님의 주문이 나옵니다.  
+손님은 간단 모드에서 15명, 상세 모드에서 19명입니다.  
 주문을 하나 고르고, 어울리는 술을 골라 「이 술 빚기」를 누릅니다.  
 술을 완성하면 조건을 얼마나 맞췄는지에 따라 별을 최대 세 개 받습니다.  
 주문을 받지 않고 원하는 술을 빚어도 됩니다.
 
-<ImageLoader src="/images/playground/juns-brewery/ko/02-orders.webp" alt="초밥집 사장님, 갈빗집 이모님 등 손님의 주문과 조건이 카드로 나온 화면" width={1152} height={720} />
+<ImageLoader src="/images/playground/juns-brewery/ko/02-orders-v2.webp" alt="초밥집 사장님, 갈빗집 이모님 등 손님의 주문과 조건이 카드로 나온 화면" width={1152} height={720} />
 
 ### 문지르기와 길게 누르기
 
@@ -44,7 +61,7 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 너무 빨리 문지르면 쌀에 금이 갑니다.  
 물을 붓거나 술덧을 식히거나 술을 짤 때는 화면을 길게 누릅니다.
 
-<ImageLoader src="/images/playground/juns-brewery/ko/03-milling.webp" alt="숫돌로 쌀알을 문질러 깎는 정미 화면과 정미보합 막대" width={1152} height={720} />
+<ImageLoader src="/images/playground/juns-brewery/ko/03-milling-v2.webp" alt="숫돌로 쌀알을 문질러 깎는 정미 화면과 정미보합 막대" width={1152} height={720} />
 
 ### 대신 해 주기
 
@@ -57,7 +74,7 @@ import ImageLoader from '@/components/Blog/ImageLoader.astro';
 완성한 술은 뒷라벨, 성분표, 양조 기록으로 볼 수 있습니다.  
 성분표에서는 일본주도, 산도, 아미노산도 등을 시판주 평균과 비교합니다.
 
-<ImageLoader src="/images/playground/juns-brewery/ko/04-chart.webp" alt="완성한 준마이다이긴죠 병과, 성분을 시판 긴죠주 평균과 비교한 성분표" width={1152} height={720} />
+<ImageLoader src="/images/playground/juns-brewery/ko/04-chart-v2.webp" alt="완성한 준마이다이긴죠 병과, 성분을 시판 긴죠주 평균과 비교한 성분표" width={1152} height={720} />
 
 - 평균은 일본 국세청 시판주류조사 2024년도에서 가져왔습니다.
 - 조사에 없는 값은 추정했고, 성분표에 * 표시를 붙였습니다.
