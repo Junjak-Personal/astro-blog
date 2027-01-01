@@ -43,7 +43,8 @@ import {
 
 ## はじめに
 
-Web ブラウザ上で 3D 表現を構築するとき、外部の GLB モデルと HDRI 環境マップを読み込んで PBR マテリアルを割り当てる手法が一般的だ。一方、頂点シェーダー・フラグメントシェーダー・オフスクリーン FBO を直接制御すれば、外部アセットを一つも持たずに屈折光学・陰関数サーフェス・流体粒子・ポストプロセスを数キロバイトの数式で生成できる。
+Web ブラウザ上で 3D 表現を構築するとき、外部の GLB モデルと HDRI 環境マップを読み込んで PBR マテリアルを割り当てる手法が一般的だ。  
+一方、頂点シェーダー・フラグメントシェーダー・オフスクリーン FBO を直接制御すれば、外部アセットを一つも持たずに屈折光学・陰関数サーフェス・流体粒子・ポストプロセスを数キロバイトの数式で生成できる。
 
 本記事では 4 つの代表的なリアルタイム 3D シェーダー技法を、物理・数学的原理、KaTeX 数式とパイプライン図解、操作可能なライブ 3D ラボ、最適化ポイントの順で解説する。
 
@@ -79,7 +80,8 @@ flowchart LR
 
 ### リアルタイムプリズムラボ
 
-ドラッグでジオメトリを回転し、屈折率（IOR）・色分散・Fresnel 強度を調整できる。**Normals** と **Fresnel** デバッグ表示に切り替えると、曲率に応じた法線分布とリム反射強度を直接確認できる。
+ドラッグでジオメトリを回転し、屈折率（IOR）・色分散・Fresnel 強度を調整できる。  
+**Normals** と **Fresnel** デバッグ表示に切り替えると、曲率に応じた法線分布とリム反射強度を直接確認できる。
 
 <PrismDispersionLab locale="jp" client:visible />
 
@@ -105,7 +107,8 @@ vec3 rB = refract(-VV, VN, 1.0 / max(1.01, uIor + uDispersion * 1.05));
 
 ### 距離場と Smooth-Min
 
-画面全体を覆う 1 枚のクワッド上で、各ピクセルからレイ $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ を進め、符号付き距離関数（SDF）の値だけステップを進めるのが **スフィアトレーシング（Raymarching）** だ。多項式ベースの **Smooth Minimum (`smin`)** を用いると、複数の球体が液体金属のように滑らかに融合する。
+画面全体を覆う 1 枚のクワッド上で、各ピクセルからレイ $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ を進め、符号付き距離関数（SDF）の値だけステップを進めるのが **スフィアトレーシング（Raymarching）** だ。  
+多項式ベースの **Smooth Minimum (`smin`)** を用いると、複数の球体が液体金属のように滑らかに融合する。
 
 $$
 h = \operatorname{clamp}\!\left(\frac{1}{2} + \frac{b - a}{2k},\; 0,\; 1\right), \qquad \operatorname{smin}(a, b, k) = \operatorname{mix}(b, a, h) - k\,h(1 - h)
@@ -131,7 +134,8 @@ flowchart LR
 
 ### リアルタイムレイマーチングラボ
 
-ポインターを動かすと追加のメタボールがカーソルへ引き寄せられる。**Step Heatmap** モードにして **Max March Steps** を 12〜20 付近へ下げると、輪郭をかすめるレイほどステップ数が急増し、上限到達時にシルエットが欠ける様子を観察できる。
+ポインターを動かすと追加のメタボールがカーソルへ引き寄せられる。  
+**Step Heatmap** モードにして **Max March Steps** を 12〜20 付近へ下げると、輪郭をかすめるレイほどステップ数が急増し、上限到達時にシルエットが欠ける様子を観察できる。
 
 <RaymarchingMetaballsLab locale="jp" client:visible />
 
@@ -145,7 +149,8 @@ flowchart LR
 
 ### 発散ゼロの非圧縮性流体場
 
-通常の 3D ノイズをそのまま速度場に使うと粒子が一点に偏りやすい。滑らかな 3D ベクトルポテンシャル $\boldsymbol{\Psi}$ の回転（Curl）をとることで、数学的に発散が常にゼロの非圧縮性流体場が得られる。
+通常の 3D ノイズをそのまま速度場に使うと粒子が一点に偏りやすい。  
+滑らかな 3D ベクトルポテンシャル $\boldsymbol{\Psi}$ の回転（Curl）をとることで、数学的に発散が常にゼロの非圧縮性流体場が得られる。
 
 $$
 \mathbf{v} = \nabla \times \boldsymbol{\Psi}, \qquad \nabla \cdot (\nabla \times \boldsymbol{\Psi}) \equiv 0
@@ -168,7 +173,8 @@ $$
 
 ### fBM 頂点変位とスクリーンスペースパス
 
-頂点シェーダーで 3 オクターブ 3D Simplex fBM とクリック由来の減衰波紋を加え、接平面上の有限差分で法線を再構成した球体を FBO へ描画する。続くポストプロセスパスで **Rim Gloss** / **4×4 Ordered Bayer Dither** / **Chromatic Halftone**（$15^\circ / 75^\circ / 45^\circ$）/ **Scanline CRT + CA** を即座に切り替える。
+頂点シェーダーで 3 オクターブ 3D Simplex fBM とクリック由来の減衰波紋を加え、接平面上の有限差分で法線を再構成した球体を FBO へ描画する。  
+続くポストプロセスパスで **Rim Gloss** / **4×4 Ordered Bayer Dither** / **Chromatic Halftone**（$15^\circ / 75^\circ / 45^\circ$）/ **Scanline CRT + CA** を即座に切り替える。
 
 ```mermaid
 flowchart LR
@@ -194,4 +200,5 @@ flowchart LR
 
 1. **遅延マウントと画面外停止**: `IntersectionObserver` でビューポート接近時に初期化し、画面外や非表示タブでは描画ループを即座にスキップする。
 2. **厳格なリソース解放**: アンマウント時に `geometry` / `material` / `renderTarget` / `renderer.dispose()` をすべて実行し、GPU メモリリークを防ぐ。
-3. **モーション軽減とフォールバック**: `prefers-reduced-motion: reduce` では自動回転のみ停止し手動操作を維持する。WebGL 初期化失敗時もエラーで崩れず案内表示へフォールバックする。
+3. **モーション軽減とフォールバック**: `prefers-reduced-motion: reduce` では自動回転のみ停止し手動操作を維持する。  
+   WebGL 初期化失敗時もエラーで崩れず案内表示へフォールバックする。

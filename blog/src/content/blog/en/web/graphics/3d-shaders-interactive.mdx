@@ -43,9 +43,11 @@ import {
 
 ## Overview
 
-Most web 3D workflows start by loading multi-megabyte GLB models and HDRI environment maps into standard PBR materials. While effective for product showcases, external assets add network overhead and limit frame-level control over optical and surface behavior.
+Most web 3D workflows start by loading multi-megabyte GLB models and HDRI environment maps into standard PBR materials.  
+While effective for product showcases, external assets add network overhead and limit frame-level control over optical and surface behavior.
 
-By authoring vertex shaders, fragment shaders, and offscreen framebuffer passes directly, you can synthesize refractive optics, implicit liquid surfaces, incompressible particle fields, and screen-space stylization from a few kilobytes of math. Each section below follows a consistent flow: physical intuition, equations and pipeline diagrams, a live embedded 3D lab, and practical GLSL/WebGL optimization notes.
+By authoring vertex shaders, fragment shaders, and offscreen framebuffer passes directly, you can synthesize refractive optics, implicit liquid surfaces, incompressible particle fields, and screen-space stylization from a few kilobytes of math.  
+Each section below follows a consistent flow: physical intuition, equations and pipeline diagrams, a live embedded 3D lab, and practical GLSL/WebGL optimization notes.
 
 ---
 
@@ -53,7 +55,9 @@ By authoring vertex shaders, fragment shaders, and offscreen framebuffer passes 
 
 ### Optical Model and Equations
 
-Real glass separates itself from plain alpha transparency in two ways. First, light bends across the air–glass boundary according to **Snell's Law**. Second, shorter blue wavelengths refract more strongly than longer red wavelengths, producing **chromatic dispersion** fringes along curved edges.
+Real glass separates itself from plain alpha transparency in two ways.  
+First, light bends across the air–glass boundary according to **Snell's Law**.  
+Second, shorter blue wavelengths refract more strongly than longer red wavelengths, producing **chromatic dispersion** fringes along curved edges.
 
 $$
 n_1 \sin\theta_1 = n_2 \sin\theta_2, \qquad \eta = \frac{n_1}{n_2}
@@ -81,13 +85,15 @@ flowchart LR
 
 ### Interactive Prism Lab
 
-Drag to orbit the procedural geometry and adjust IOR, Dispersion, and Fresnel strength. Switch to **Normals** or **Fresnel** debug views to inspect how surface curvature drives both refraction vectors and rim reflectance.
+Drag to orbit the procedural geometry and adjust IOR, Dispersion, and Fresnel strength.  
+Switch to **Normals** or **Fresnel** debug views to inspect how surface curvature drives both refraction vectors and rim reflectance.
 
 <PrismDispersionLab locale="en" client:visible />
 
 ### Key GLSL and Optimization Notes
 
-Sampling only three RGB taps produces visible color banding at high dispersion. Sampling six spectral bands (R, Y, G, C, B, V) and recombining them with normalized weights preserves neutral white balance at zero dispersion while yielding smooth rainbow caustics as dispersion increases.
+Sampling only three RGB taps produces visible color banding at high dispersion.  
+Sampling six spectral bands (R, Y, G, C, B, V) and recombining them with normalized weights preserves neutral white balance at zero dispersion while yielding smooth rainbow caustics as dispersion increases.
 
 ```glsl title="prismFragment.glsl"
 vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
@@ -110,7 +116,9 @@ vec3 rV = refract(-VV, VN, 1.0 / max(1.01, uIor + uDispersion * 1.55));
 
 ### Distance Fields and Smooth-Min
 
-A full-screen quad of two triangles is enough to render arbitrary 3D forms. For each pixel, we cast a ray $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ and advance safely by the signed distance to the nearest surface. Combining primitive spheres via polynomial **Smooth Minimum (`smin`)** produces organic liquid-metal blending:
+A full-screen quad of two triangles is enough to render arbitrary 3D forms.  
+For each pixel, we cast a ray $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ and advance safely by the signed distance to the nearest surface.  
+Combining primitive spheres via polynomial **Smooth Minimum (`smin`)** produces organic liquid-metal blending:
 
 $$
 h = \operatorname{clamp}\!\left(\frac{1}{2} + \frac{b - a}{2k},\; 0,\; 1\right), \qquad \operatorname{smin}(a, b, k) = \operatorname{mix}(b, a, h) - k\,h(1 - h)
@@ -136,7 +144,8 @@ flowchart LR
 
 ### Interactive Raymarching Lab
 
-Move your pointer across the viewport to attract a live metaball into the cluster. Switch to **Step Heatmap** and drop **Max March Steps** toward 12–20 to see grazing silhouette rays consume the step budget and clip the contour.
+Move your pointer across the viewport to attract a live metaball into the cluster.  
+Switch to **Step Heatmap** and drop **Max March Steps** toward 12–20 to see grazing silhouette rays consume the step budget and clip the contour.
 
 <RaymarchingMetaballsLab locale="en" client:visible />
 
@@ -150,7 +159,8 @@ float smin(float a, float b, float k) {
 }
 ```
 
-- **DPR capping**: Raymarching cost scales directly with fragment count times max steps. Capping DPR at `1.5` cuts fragment workload nearly in half on high-DPI displays with negligible visual loss.
+- **DPR capping**: Raymarching cost scales directly with fragment count times max steps.  
+  Capping DPR at `1.5` cuts fragment workload nearly in half on high-DPI displays with negligible visual loss.
 
 ---
 
@@ -158,7 +168,8 @@ float smin(float a, float b, float k) {
 
 ### Divergence-Free Incompressible Flow
 
-Advecting particles with raw 3D noise creates unnatural sinks where particles clump together. Taking the **curl** of a smooth 3D vector potential $\boldsymbol{\Psi}$ guarantees zero divergence everywhere:
+Advecting particles with raw 3D noise creates unnatural sinks where particles clump together.  
+Taking the **curl** of a smooth 3D vector potential $\boldsymbol{\Psi}$ guarantees zero divergence everywhere:
 
 $$
 \mathbf{v} = \nabla \times \boldsymbol{\Psi}, \qquad \nabla \cdot (\nabla \times \boldsymbol{\Psi}) \equiv 0
@@ -168,13 +179,15 @@ Evaluating analytical partial derivatives of rotated multi-octave harmonic poten
 
 ### Interactive Forcefield Lab
 
-Sweep the pointer across the stage and switch between **Attract**, **Repel**, and **Vortex** fields. Velocity maps across an OKLCH-inspired ramp from deep cobalt to emerald and warm amber filaments.
+Sweep the pointer across the stage and switch between **Attract**, **Repel**, and **Vortex** fields.  
+Velocity maps across an OKLCH-inspired ramp from deep cobalt to emerald and warm amber filaments.
 
 <CurlNoiseFieldLab locale="en" client:visible />
 
 ### Implementation and Performance Notes
 
-- **Zero-allocation loop**: The particle buffers are allocated once at maximum capacity (14,000). Changing density (`3K / 8K / 14K`) updates `geometry.setDrawRange(0, activeCount)` without reallocating GPU buffers.
+- **Zero-allocation loop**: The particle buffers are allocated once at maximum capacity (14,000).  
+  Changing density (`3K / 8K / 14K`) updates `geometry.setDrawRange(0, activeCount)` without reallocating GPU buffers.
 - **Soft radial sprites**: Additive blending with `depthWrite: false` and dual-Gaussian falloff (`exp(-r2 * 18.0)` core + `exp(-r2 * 5.6)` halo) turns point primitives into luminous fluid trails.
 
 ---
@@ -183,7 +196,8 @@ Sweep the pointer across the stage and switch between **Attract**, **Repel**, an
 
 ### fBM Vertex Displacement and Screen-Space Passes
 
-An icosphere is deformed in the vertex shader using 3-octave 3D Simplex fBM plus damped concentric ripples triggered on pointer click. Normals are reconstructed analytically in the tangent plane, rendered to an offscreen FBO, and styled in a single screen-space pass supporting **Rim Gloss**, **4×4 Ordered Bayer Dither**, **Rotated Chromatic Halftone** ($15^\circ / 75^\circ / 45^\circ$), and **Scanline CRT + Chromatic Aberration**.
+An icosphere is deformed in the vertex shader using 3-octave 3D Simplex fBM plus damped concentric ripples triggered on pointer click.  
+Normals are reconstructed analytically in the tangent plane, rendered to an offscreen FBO, and styled in a single screen-space pass supporting **Rim Gloss**, **4×4 Ordered Bayer Dither**, **Rotated Chromatic Halftone** ($15^\circ / 75^\circ / 45^\circ$), and **Scanline CRT + Chromatic Aberration**.
 
 ```mermaid
 flowchart LR
@@ -210,4 +224,5 @@ Click anywhere on the sphere to send ripples across the displaced surface, and d
 
 1. **Lazy mount and off-screen pause**: Each lab initializes WebGL via `IntersectionObserver` as it approaches the viewport and pauses rendering whenever scrolled out of view or when the tab is hidden.
 2. **Explicit disposal**: Every geometry, material, render target, and `WebGLRenderer` is disposed on unmount to prevent GPU memory leaks across view transitions.
-3. **Reduced motion and graceful fallback**: Under `prefers-reduced-motion: reduce`, automatic rotation halts while manual drag and slider interaction remain responsive. If WebGL context creation fails, a clean fallback message is displayed without crashing the page.
+3. **Reduced motion and graceful fallback**: Under `prefers-reduced-motion: reduce`, automatic rotation halts while manual drag and slider interaction remain responsive.  
+   If WebGL context creation fails, a clean fallback message is displayed without crashing the page.

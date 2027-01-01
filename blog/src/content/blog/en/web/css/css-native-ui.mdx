@@ -46,9 +46,13 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
 For years, building common web UI patterns meant reaching for JavaScript libraries by default: collision-aware floating panels (Floating UI), measurement scripts to animate `display: none` and `height: auto`, carousel engines that track the active slide and pagination dots, index loops that inject per-item stagger variables, and SVG masks to draw squircle corners beyond circular arcs.
 
-As of December 2026, a large share of those five responsibilities now lives directly inside CSS and HTML standards. Alignment between **Baseline** compatibility tracking and **Interop 2026** accelerated cross-engine adoption. The 20 focus areas of Interop 2026 include Anchor Positioning (carryover), Container Style Queries, typed `attr()`, CSS `shape()`, `<dialog closedby>` and `popover="hint"`, Scroll Snap, and Scroll-Driven Animations. Because scroll-linked timeline animations are already covered in [UI Motion Physics Lab](/en/blog/web/motion-physics-craft), this post focuses on five layout, state, transition, and geometry patterns.
+As of December 2026, a large share of those five responsibilities now lives directly inside CSS and HTML standards.  
+Alignment between **Baseline** compatibility tracking and **Interop 2026** accelerated cross-engine adoption.  
+The 20 focus areas of Interop 2026 include Anchor Positioning (carryover), Container Style Queries, typed `attr()`, CSS `shape()`, `<dialog closedby>` and `popover="hint"`, Scroll Snap, and Scroll-Driven Animations.  
+Because scroll-linked timeline animations are already covered in [UI Motion Physics Lab](/en/blog/web/motion-physics-craft), this post focuses on five layout, state, transition, and geometry patterns.
 
-Every lab below injects its experimental CSS straight into a scoped `<style>` element at runtime, and the **Applied CSS** panel underneath displays that exact string verbatim. Adjusting controls or adding declarations in **Edit** mode updates the live styles immediately, and when the running browser lacks a feature, the support strip flags it and switches to a working fallback path.
+Every lab below injects its experimental CSS straight into a scoped `<style>` element at runtime, and the **Applied CSS** panel underneath displays that exact string verbatim.  
+Adjusting controls or adding declarations in **Edit** mode updates the live styles immediately, and when the running browser lacks a feature, the support strip flags it and switches to a working fallback path.
 
 ---
 
@@ -76,11 +80,15 @@ flowchart LR
   F -- "No" --> D
 ```
 
-Per the specification, if no fallback candidate fits, the browser keeps the **base placement** rather than leaving the last failed candidate active. The lab's pure JS fallback `computeFlipPlacement()` mirrors that exact rule. Matching the panel width to its anchor takes a single declaration (`width: anchor-size(width)`), and combining `popover="hint"` with `interestfor` binds hover or focus tooltips without manual event listeners or timers.
+Per the specification, if no fallback candidate fits, the browser keeps the **base placement** rather than leaving the last failed candidate active.  
+The lab's pure JS fallback `computeFlipPlacement()` mirrors that exact rule.  
+Matching the panel width to its anchor takes a single declaration (`width: anchor-size(width)`), and combining `popover="hint"` with `interestfor` binds hover or focus tooltips without manual event listeners or timers.
 
 ### Interactive Anchor Tether Lab
 
-Drag the anchor—or focus it and move it with the arrow keys—toward the stage edges and corners. Toggle individual fallback chips to see which flip axis gets blocked. Switching **Render** to `popover` changes the clipping boundary from the stage box to the viewport top layer, and switching **Engine** to `JS fallback` lets you compare native engine placement directly against the pure coordinate function.
+Drag the anchor—or focus it and move it with the arrow keys—toward the stage edges and corners.  
+Toggle individual fallback chips to see which flip axis gets blocked.  
+Switching **Render** to `popover` changes the clipping boundary from the stage box to the viewport top layer, and switching **Engine** to `JS fallback` lets you compare native engine placement directly against the pure coordinate function.
 
 <CssNativeLab lab="anchor" />
 
@@ -103,10 +111,14 @@ Drag the anchor—or focus it and move it with the arrow keys—toward the stage
 }
 ```
 
-- **Guarding `inset: auto` in unsupported browsers**: The default user-agent stylesheet centers `[popover]` elements with `inset: 0; margin: auto;`. Setting `inset: auto` outside `@supports (position-area: block-end)` overrides that centering even when `position-area` is ignored, stranding the popover at the top-left corner `(0, 0)`.
-- **Never mix physical and logical keywords**: Combining physical and logical axes such as `position-area: top span-inline-end` invalidates the declaration. Sticking to logical values (`block-start`, `block-end`, `span-inline-end`) keeps RTL layouts consistent.
-- **Implicit anchors vs. the polyfill**: Native browsers create implicit anchor associations for `popovertarget` and `interestfor`, whereas `@oddbird/css-anchor-positioning` requires explicit `anchor-name` / `position-anchor` pairs and does not support `position-area` combined with `position-try-fallbacks`. When targeting the polyfill, express positions with `anchor()` functions on inset properties instead.
-- **ARIA role discipline**: Avoid adding `role="menu"` or `aria-haspopup` to a generic button-triggered popover unless you also implement full ARIA menu keyboard navigation. A plain disclosure panel should keep standard button and `region` semantics.
+- **Guarding `inset: auto` in unsupported browsers**: The default user-agent stylesheet centers `[popover]` elements with `inset: 0; margin: auto;`.  
+  Setting `inset: auto` outside `@supports (position-area: block-end)` overrides that centering even when `position-area` is ignored, stranding the popover at the top-left corner `(0, 0)`.
+- **Never mix physical and logical keywords**: Combining physical and logical axes such as `position-area: top span-inline-end` invalidates the declaration.  
+  Sticking to logical values (`block-start`, `block-end`, `span-inline-end`) keeps RTL layouts consistent.
+- **Implicit anchors vs. the polyfill**: Native browsers create implicit anchor associations for `popovertarget` and `interestfor`, whereas `@oddbird/css-anchor-positioning` requires explicit `anchor-name` / `position-anchor` pairs and does not support `position-area` combined with `position-try-fallbacks`.  
+  When targeting the polyfill, express positions with `anchor()` functions on inset properties instead.
+- **ARIA role discipline**: Avoid adding `role="menu"` or `aria-haspopup` to a generic button-triggered popover unless you also implement full ARIA menu keyboard navigation.  
+  A plain disclosure panel should keep standard button and `region` semantics.
 
 ---
 
@@ -114,14 +126,17 @@ Drag the anchor—or focus it and move it with the arrow keys—toward the stage
 
 ### Transitions Across Display and @starting-style
 
-Classic CSS transitions broke down at two boundaries. First, transitioning from `display: none` to a visible state had no prior computed style to interpolate from, and closing applied `display: none` on the very first frame, cutting off exit animations. Second, transitioning an accordion between `block-size: 0` and `block-size: auto` could not interpolate between a length and an intrinsic keyword, pushing developers toward `max-height` workarounds or `scrollHeight` scripts.
+Classic CSS transitions broke down at two boundaries.  
+First, transitioning from `display: none` to a visible state had no prior computed style to interpolate from, and closing applied `display: none` on the very first frame, cutting off exit animations.  
+Second, transitioning an accordion between `block-size: 0` and `block-size: auto` could not interpolate between a length and an intrinsic keyword, pushing developers toward `max-height` workarounds or `scrollHeight` scripts.
 
 Modern CSS addresses both boundaries with four primitives:
 
 - **`@starting-style`**: Defines the initial styles for the first frame an element enters rendering, giving entry transitions a concrete starting point.
 - **`transition-behavior: allow-discrete`**: Allows discrete properties such as `display` and `content-visibility` to stay in the visible state until the end of the exit transition ($t = 1$).
 - **`overlay`**: Defers removing a `<dialog>` or `[popover]` from the top layer until its exit transition completes, preventing the closing surface from dropping behind page content mid-fade.
-- **`interpolate-size: allow-keywords` and `calc-size()`**: Opts into smooth interpolation between fixed lengths (`0`) and intrinsic keywords (`auto`, `min-content`, `max-content`, `fit-content`). Paired with `::details-content`, a native `<details>` element animates without wrapper markup.
+- **`interpolate-size: allow-keywords` and `calc-size()`**: Opts into smooth interpolation between fixed lengths (`0`) and intrinsic keywords (`auto`, `min-content`, `max-content`, `fit-content`).  
+  Paired with `::details-content`, a native `<details>` element animates without wrapper markup.
 
 ```mermaid
 flowchart LR
@@ -135,7 +150,9 @@ flowchart LR
 
 ### Interactive Discrete Transition Lab
 
-The **Before** pane switches immediately without discrete transition rules, while the **After** pane applies `@starting-style`, `allow-discrete`, and intrinsic size interpolation. Drag **Duration scale** above `×2.00` to slow the transition down and watch the `Running` readout in each pane report the live properties (`opacity`, `scale`, `display`, `overlay`, `block-size`, `content-visibility`). Switch between `popover`, `dialog`, and `details` to compare all three targets.
+The **Before** pane switches immediately without discrete transition rules, while the **After** pane applies `@starting-style`, `allow-discrete`, and intrinsic size interpolation.  
+Drag **Duration scale** above `×2.00` to slow the transition down and watch the `Running` readout in each pane report the live properties (`opacity`, `scale`, `display`, `overlay`, `block-size`, `content-visibility`).  
+Switch between `popover`, `dialog`, and `details` to compare all three targets.
 
 <CssNativeLab lab="discrete" />
 
@@ -185,10 +202,14 @@ details[open]::details-content {
 }
 ```
 
-- **Keep `allow-discrete` out of the `transition` shorthand**: Writing `transition: display 0.3s allow-discrete` causes older parsers to drop the entire `transition` declaration. Declare `transition-behavior: allow-discrete` on its own line after `transition-property` and `transition-duration`.
-- **Cascade order matters**: Place `@starting-style` after (or nested inside) the open-state selector. Placing it earlier allows the open-state rule of equal specificity to override the starting values.
-- **Cross-engine exit gap**: As of December 2026, `overlay` is Chromium-only, and Firefox parses `transition-behavior: allow-discrete` without reliably animating `display` away from visible. When exit transitions are essential across engines, use the lab's `data-closing` pattern: apply a closing attribute, await `element.getAnimations({ subtree: true })`, and then call `hidePopover()` or `close()`.
-- **Keyword-to-keyword constraint**: `interpolate-size` and `calc-size()` require at least one end of the transition to be a concrete length or percentage; transitioning directly from `min-content` to `max-content` is not supported. When using `calc-size(auto, size)`, place a standard `block-size: auto;` declaration on the line above as a fallback.
+- **Keep `allow-discrete` out of the `transition` shorthand**: Writing `transition: display 0.3s allow-discrete` causes older parsers to drop the entire `transition` declaration.  
+  Declare `transition-behavior: allow-discrete` on its own line after `transition-property` and `transition-duration`.
+- **Cascade order matters**: Place `@starting-style` after (or nested inside) the open-state selector.  
+  Placing it earlier allows the open-state rule of equal specificity to override the starting values.
+- **Cross-engine exit gap**: As of December 2026, `overlay` is Chromium-only, and Firefox parses `transition-behavior: allow-discrete` without reliably animating `display` away from visible.  
+  When exit transitions are essential across engines, use the lab's `data-closing` pattern: apply a closing attribute, await `element.getAnimations({ subtree: true })`, and then call `hidePopover()` or `close()`.
+- **Keyword-to-keyword constraint**: `interpolate-size` and `calc-size()` require at least one end of the transition to be a concrete length or percentage; transitioning directly from `min-content` to `max-content` is not supported.  
+  When using `calc-size(auto, size)`, place a standard `block-size: auto;` declaration on the line above as a fallback.
 - **Reduced motion**: Under `prefers-reduced-motion: reduce`, remove spatial transforms (`translate`, `scale`) and keep either a short opacity fade or an instant state change.
 
 ---
@@ -197,7 +218,8 @@ details[open]::details-content {
 
 ### Radial Geometry and Conditional Style Model
 
-A common pattern in component libraries is passing list indices and visual variants down as inline CSS custom properties. Arranging $n$ items evenly on a circle of radius $R$ requires computing each item's azimuth angle $\theta_i$ and translation vector $(\Delta x_i, \Delta y_i)$ from its 1-based index $i \in \{1, \dots, n\}$:
+A common pattern in component libraries is passing list indices and visual variants down as inline CSS custom properties.  
+Arranging $n$ items evenly on a circle of radius $R$ requires computing each item's azimuth angle $\theta_i$ and translation vector $(\Delta x_i, \Delta y_i)$ from its 1-based index $i \in \{1, \dots, n\}$:
 
 $$
 \theta_i = \frac{360^\circ}{n}(i - 1) - 90^\circ, \qquad
@@ -219,7 +241,9 @@ Conditional styling has also gained three declarative tools:
 
 ### Interactive Component Logic Lab
 
-Switch **Demo** across `Radial menu`, `variant`, and `attr()`. In the radial menu, add items or click any numbered node to remove it and watch `sibling-index()` and `sibling-count()` redistribute the ring immediately; click the center badge to trigger the reversible open/close stagger. Toggle **Engine** to `JS fallback` to inspect how the same layout falls back to inline `--i` / `--n` variables or `data-*` attribute selectors.
+Switch **Demo** across `Radial menu`, `variant`, and `attr()`.  
+In the radial menu, add items or click any numbered node to remove it and watch `sibling-index()` and `sibling-count()` redistribute the ring immediately; click the center badge to trigger the reversible open/close stagger.  
+Toggle **Engine** to `JS fallback` to inspect how the same layout falls back to inline `--i` / `--n` variables or `data-*` attribute selectors.
 
 <CssNativeLab lab="logic" />
 
@@ -258,10 +282,13 @@ Switch **Demo** across `Radial menu`, `variant`, and `attr()`. In the radial men
 }
 ```
 
-- **A container cannot query its own style**: To prevent circular dependencies, `@container style(--variant: ...)` always evaluates an ancestor container. Set `--variant` on a host wrapper (`.variant-host`) and match descendants (`.variant-container`).
+- **A container cannot query its own style**: To prevent circular dependencies, `@container style(--variant: ...)` always evaluates an ancestor container.  
+  Set `--variant` on a host wrapper (`.variant-host`) and match descendants (`.variant-container`).
 - **Clean `@supports` fallback for `sibling-index()`**: Default to `--idx: var(--i); --cnt: var(--n);` and override both inside `@supports (top: calc(sibling-index() * 1px))` so older engines keep working when inline variables are supplied.
-- **Choosing between `@container style()` and `if()`**: As of December 2026, `sibling-index()`, `@container style()`, and typed `attr()` have all reached Baseline 2026, whereas CSS `if()` still lacks stable Firefox support. For multi-property variants in production, `@container style()` or attribute selectors remain the safer cross-browser choice.
-- **Type safety and fallback values in `attr()`**: The specification restricts untrusted URL injection through `attr()`. Always pair typed `attr()` with a concrete fallback value (such as `, 0`) so missing or malformed attributes cannot produce invalid calculations.
+- **Choosing between `@container style()` and `if()`**: As of December 2026, `sibling-index()`, `@container style()`, and typed `attr()` have all reached Baseline 2026, whereas CSS `if()` still lacks stable Firefox support.  
+  For multi-property variants in production, `@container style()` or attribute selectors remain the safer cross-browser choice.
+- **Type safety and fallback values in `attr()`**: The specification restricts untrusted URL injection through `attr()`.  
+  Always pair typed `attr()` with a concrete fallback value (such as `, 0`) so missing or malformed attributes cannot produce invalid calculations.
 
 ---
 
@@ -273,9 +300,12 @@ Much of a typical carousel library either re-implements browser scrolling physic
 
 CSS Overflow Level 5 and Conditional Rules Level 5 promote those states to declarative CSS:
 
-- **`::scroll-marker-group` and `::scroll-marker`**: Setting `scroll-marker-group: after` on a scroll container and giving each slide a `::scroll-marker { content: ''; }` generates focusable pagination markers with built-in keyboard navigation. The active marker matches `:target-current`.
-- **`::scroll-button(inline-start | inline-end)`**: Generates directional scroll controls whose `:disabled` state toggles automatically at the track boundaries. Accessible labels are supplied inline via the `content: '←' / 'Previous'` slash syntax.
-- **`container-type: scroll-state` and `@container scroll-state(...)`**: Exposes scroll state to descendant queries without imposing size containment. `snapped: x` highlights the centered slide, `stuck: top` adds elevation when a sticky header pins, and `scrollable: left | right | bottom` controls scroll-affordance fades.
+- **`::scroll-marker-group` and `::scroll-marker`**: Setting `scroll-marker-group: after` on a scroll container and giving each slide a `::scroll-marker { content: ''; }` generates focusable pagination markers with built-in keyboard navigation.  
+  The active marker matches `:target-current`.
+- **`::scroll-button(inline-start | inline-end)`**: Generates directional scroll controls whose `:disabled` state toggles automatically at the track boundaries.  
+  Accessible labels are supplied inline via the `content: '←' / 'Previous'` slash syntax.
+- **`container-type: scroll-state` and `@container scroll-state(...)`**: Exposes scroll state to descendant queries without imposing size containment.  
+  `snapped: x` highlights the centered slide, `stuck: top` adds elevation when a sticky header pins, and `scrollable: left | right | bottom` controls scroll-affordance fades.
 
 ```mermaid
 flowchart LR
@@ -288,7 +318,9 @@ flowchart LR
 
 ### Interactive Scroll UI Lab
 
-In the **Carousel** demo, swipe horizontally or activate the arrows and markers. Only the snapped slide scales up to full sharpness, and edge fade hints appear strictly when more slides remain in that direction. Switch **Demo** to `Sticky header` and scroll the list downward to observe `scroll-state(stuck: top)` adding the header shadow and `scroll-state(scrollable: bottom)` toggling the bottom indicator.
+In the **Carousel** demo, swipe horizontally or activate the arrows and markers.  
+Only the snapped slide scales up to full sharpness, and edge fade hints appear strictly when more slides remain in that direction.  
+Switch **Demo** to `Sticky header` and scroll the list downward to observe `scroll-state(stuck: top)` adding the header shadow and `scroll-state(scrollable: bottom)` toggling the bottom indicator.
 
 <CssNativeLab lab="carousel" />
 
@@ -340,10 +372,14 @@ In the **Carousel** demo, swipe horizontally or activate the arrows and markers.
 }
 ```
 
-- **Chromium-only as of December 2026**: `::scroll-marker`, `::scroll-button()`, and `@container scroll-state()` are currently supported only in Chrome and Edge (no stable Firefox or Safari support yet). Production carousels should keep native `scroll-snap` as the universal foundation and provide real HTML `<button>` controls plus `scroll` / `scrollend` state tracking for unsupported engines—or across all engines when uniform assistive-technology behavior is required.
-- **Scope `overscroll-behavior` to the scrolling axis**: Using the shorthand `overscroll-behavior: contain` also traps vertical scrolling when a pointer rests over a horizontal carousel. Always specify `overscroll-behavior-x: contain` for horizontal tracks.
-- **Avoid `scrollIntoView()` in JS fallbacks**: Calling `slide.scrollIntoView()` from a marker button can scroll the outer page vertically. Computing the slide offset and calling `track.scrollTo({ left })` keeps navigation strictly within the carousel track.
-- **Separate container and styled child**: For `scroll-state(stuck: top)`, assign `position: sticky` and `container-type: scroll-state` to the wrapper (`.st-head`), and apply the shadow to its child (`.st-head-inner`). Just like size and style queries, a scroll-state container cannot style itself directly.
+- **Chromium-only as of December 2026**: `::scroll-marker`, `::scroll-button()`, and `@container scroll-state()` are currently supported only in Chrome and Edge (no stable Firefox or Safari support yet).  
+  Production carousels should keep native `scroll-snap` as the universal foundation and provide real HTML `<button>` controls plus `scroll` / `scrollend` state tracking for unsupported engines—or across all engines when uniform assistive-technology behavior is required.
+- **Scope `overscroll-behavior` to the scrolling axis**: Using the shorthand `overscroll-behavior: contain` also traps vertical scrolling when a pointer rests over a horizontal carousel.  
+  Always specify `overscroll-behavior-x: contain` for horizontal tracks.
+- **Avoid `scrollIntoView()` in JS fallbacks**: Calling `slide.scrollIntoView()` from a marker button can scroll the outer page vertically.  
+  Computing the slide offset and calling `track.scrollTo({ left })` keeps navigation strictly within the carousel track.
+- **Separate container and styled child**: For `scroll-state(stuck: top)`, assign `position: sticky` and `container-type: scroll-state` to the wrapper (`.st-head`), and apply the shadow to its child (`.st-head-inner`).  
+  Just like size and style queries, a scroll-state container cannot style itself directly.
 
 ---
 
@@ -351,7 +387,8 @@ In the **Carousel** demo, swipe horizontally or activate the arrows and markers.
 
 ### Lamé Curve Equation and corner-shape Mapping
 
-Standard CSS `border-radius` always carves each corner with a quarter circle or ellipse. Where a straight edge meets a circular arc, position and tangent ($G^1$) are continuous, but curvature ($G^2$) jumps abruptly from $0$ to $1/r$—a seam that becomes noticeable on large cards and app icons.
+Standard CSS `border-radius` always carves each corner with a quarter circle or ellipse.  
+Where a straight edge meets a circular arc, position and tangent ($G^1$) are continuous, but curvature ($G^2$) jumps abruptly from $0$ to $1/r$—a seam that becomes noticeable on large cards and app icons.
 
 **`corner-shape`** from CSS Borders and Box Decorations Level 4 generalizes the corner box $(a, b)$ using the **superellipse (Lamé curve)**:
 
@@ -359,7 +396,9 @@ $$
 \left|\frac{x}{a}\right|^{n} + \left|\frac{y}{b}\right|^{n} = 1, \qquad n = 2^{k}
 $$
 
-The CSS `superellipse(k)` function takes a logarithmic parameter $k \in [-\infty, \infty]$ instead of $n$ directly. Positive $k$ yields convex corners, $k = 0$ produces a straight chamfer, and negative $k$ mirrors the curve across the anti-diagonal into concave scoops. Five common shapes are exposed as keywords:
+The CSS `superellipse(k)` function takes a logarithmic parameter $k \in [-\infty, \infty]$ instead of $n$ directly.  
+Positive $k$ yields convex corners, $k = 0$ produces a straight chamfer, and negative $k$ mirrors the curve across the anti-diagonal into concave scoops.  
+Five common shapes are exposed as keywords:
 
 | Keyword | `superellipse(k)` | Lamé exponent $n = 2^{\|k\|}$ | Geometric form |
 | :--- | :--- | :--- | :--- |
@@ -369,11 +408,14 @@ The CSS `superellipse(k)` function takes a logarithmic parameter $k \in [-\infty
 | `round` | `superellipse(1)` | $2$ | Standard `border-radius` arc |
 | `squircle` | `superellipse(2)` | $4$ | Continuous squircle transition |
 
-When you need arbitrary responsive polygons or curves beyond the four corners, **`clip-path: shape()`** replaces the older `clip-path: path("M ...")`. Unlike `path()`, which was locked to fixed pixel coordinates, `shape()` accepts `%`, `px`, `calc()`, and `var()` directly inside curve and line commands.
+When you need arbitrary responsive polygons or curves beyond the four corners, **`clip-path: shape()`** replaces the older `clip-path: path("M ...")`.  
+Unlike `path()`, which was locked to fixed pixel coordinates, `shape()` accepts `%`, `px`, `calc()`, and `var()` directly inside curve and line commands.
 
 ### Interactive Corner Shape Lab
 
-Pick any of the six corner tiles at the top or scrub the **k** and **Radius** sliders. Four synchronized previews render the same parameters in parallel: native `corner-shape`, responsive `clip-path: shape()`, an SVG `<path>` generated by the pure function `superellipsePath()`, and the unit Lamé curve with its live $n = 2^k$ exponent. Keep **Overlay outline** enabled to verify pixel-level agreement between the native renderer and the analytical SVG path.
+Pick any of the six corner tiles at the top or scrub the **k** and **Radius** sliders.  
+Four synchronized previews render the same parameters in parallel: native `corner-shape`, responsive `clip-path: shape()`, an SVG `<path>` generated by the pure function `superellipsePath()`, and the unit Lamé curve with its live $n = 2^k$ exponent.  
+Keep **Overlay outline** enabled to verify pixel-level agreement between the native renderer and the analytical SVG path.
 
 <CssNativeLab lab="shape" />
 
@@ -408,9 +450,12 @@ Pick any of the six corner tiles at the top or scrub the **k** and **Radius** sl
 }
 ```
 
-- **Borders and shadows differ between `corner-shape` and `clip-path`**: Because `corner-shape` reshapes the border box itself, `border`, `outline`, and `box-shadow` automatically follow the squircle or notch contour. By contrast, `clip-path: shape()` masks the painted result and clips away outer borders and `box-shadow`; when an outline is needed, combine it with `filter: drop-shadow()` or an SVG stroke.
-- **Zero-cost graceful degradation**: `corner-shape` always pairs with `border-radius`. As of December 2026, `corner-shape` ships in Chrome and Edge 139+, while unsupported browsers silently ignore the property and render ordinary rounded corners with no broken layout.
-- **Radius clamping on small boxes**: When `border-radius` exceeds half the shorter box dimension, CSS scales it down proportionally. With concave shapes like `notch` or `scoop`, an oversized radius eats deeply into the box interior, so keep corner radii conservative on compact tiles and buttons.
+- **Borders and shadows differ between `corner-shape` and `clip-path`**: Because `corner-shape` reshapes the border box itself, `border`, `outline`, and `box-shadow` automatically follow the squircle or notch contour.  
+  By contrast, `clip-path: shape()` masks the painted result and clips away outer borders and `box-shadow`; when an outline is needed, combine it with `filter: drop-shadow()` or an SVG stroke.
+- **Zero-cost graceful degradation**: `corner-shape` always pairs with `border-radius`.  
+  As of December 2026, `corner-shape` ships in Chrome and Edge 139+, while unsupported browsers silently ignore the property and render ordinary rounded corners with no broken layout.
+- **Radius clamping on small boxes**: When `border-radius` exceeds half the shorter box dimension, CSS scales it down proportionally.  
+  With concave shapes like `notch` or `scoop`, an oversized radius eats deeply into the box interior, so keep corner radii conservative on compact tiles and buttons.
 
 ---
 
@@ -464,7 +509,8 @@ flowchart TD
 
 ### Browser Support Status (December 2026)
 
-The table below reflects stable-channel support verified as of December 2026 against MDN, Can I use, Web Platform Status, and browser release notes. The checkmarks beneath each lab above probe your current browser live via `CSS.supports()` and runtime checks so you can compare the table against your own environment.
+The table below reflects stable-channel support verified as of December 2026 against MDN, Can I use, Web Platform Status, and browser release notes.  
+The checkmarks beneath each lab above probe your current browser live via `CSS.supports()` and runtime checks so you can compare the table against your own environment.
 
 | Feature | Chrome / Edge | Firefox | Safari | Baseline Status (December 2026) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -488,7 +534,9 @@ The table below reflects stable-channel support verified as of December 2026 aga
 | `clip-path: shape()` | 135+ | 148+ | 18.4+ | Baseline 2026 (Newly available) |
 | `corner-shape` / `superellipse()` | 139+ | Unsupported | Unsupported | Limited availability |
 
-JavaScript libraries are not disappearing overnight. Virtualized lists, nested focus management, and domain-specific keyboard workflows still belong in script. Handing layout-derived concerns—collision flipping, discrete enter/exit timelines, index math, scroll-state tracking, and corner geometry—back to the browser engine lets application code stay focused on state and accessibility contracts.
+JavaScript libraries are not disappearing overnight.  
+Virtualized lists, nested focus management, and domain-specific keyboard workflows still belong in script.  
+Handing layout-derived concerns—collision flipping, discrete enter/exit timelines, index math, scroll-state tracking, and corner geometry—back to the browser engine lets application code stay focused on state and accessibility contracts.
 
 ---
 

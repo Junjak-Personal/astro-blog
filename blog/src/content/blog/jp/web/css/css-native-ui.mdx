@@ -44,11 +44,16 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 
 ## はじめに：UIライブラリの役割がCSSへ降りてくる流れ
 
-Webインターフェースを構築する際、長年にわたりJavaScriptライブラリへ委ねるのが当たり前だった処理がある。ポップオーバーが画面端で見切れないよう反転させる座標計算（Floating UI）、`display: none` や `height: auto` を滑らかに開閉するための計測スクリプト、カルーセルの現在スライド判定とページネーション同期、要素ごとの遅延時間を計算するスタッガーループ、円弧を超えたスクワークル（squircle）を描くためのSVGマスクなどが代表例である。
+Webインターフェースを構築する際、長年にわたりJavaScriptライブラリへ委ねるのが当たり前だった処理がある。  
+ポップオーバーが画面端で見切れないよう反転させる座標計算（Floating UI）、`display: none` や `height: auto` を滑らかに開閉するための計測スクリプト、カルーセルの現在スライド判定とページネーション同期、要素ごとの遅延時間を計算するスタッガーループ、円弧を超えたスクワークル（squircle）を描くためのSVGマスクなどが代表例である。
 
-2026年12月時点で、これら5領域の多くがCSSとHTMLの標準仕様に組み込まれた。互換性の指標である **Baseline** と主要ブラウザエンジン間の共同検証である **Interop 2026** が連動し、実装の歩調が速まっている。Interop 2026の20の重点領域には、Anchor Positioning（継続課題）、Container Style Queries、型付き `attr()`、CSS `shape()`、`<dialog closedby>` と `popover="hint"`、Scroll Snap、Scroll-Driven Animations が含まれる。スクロール連動タイムライン自体は[UIモーション物理実験](/jp/blog/web/motion-physics-craft)で個別に扱っているため、本記事ではレイアウト・状態・遷移・幾何形状の5つのネイティブUIパターンを掘り下げる。
+2026年12月時点で、これら5領域の多くがCSSとHTMLの標準仕様に組み込まれた。  
+互換性の指標である **Baseline** と主要ブラウザエンジン間の共同検証である **Interop 2026** が連動し、実装の歩調が速まっている。  
+Interop 2026の20の重点領域には、Anchor Positioning（継続課題）、Container Style Queries、型付き `attr()`、CSS `shape()`、`<dialog closedby>` と `popover="hint"`、Scroll Snap、Scroll-Driven Animations が含まれる。  
+スクロール連動タイムライン自体は[UIモーション物理実験](/jp/blog/web/motion-physics-craft)で個別に扱っているため、本記事ではレイアウト・状態・遷移・幾何形状の5つのネイティブUIパターンを掘り下げる。
 
-以下の5つのラボはすべて、実験用CSSを独立した `<style>` 要素として直接注入して動作させており、各ラボ下部の **適用中のCSS** パネルに実行中のコードをそのまま表示している。コントロールの操作や **編集** モードからの宣言追加は即座に反映され、ブラウザが未対応の機能は機能検出の結果とともにフォールバック経路へ切り替わる。
+以下の5つのラボはすべて、実験用CSSを独立した `<style>` 要素として直接注入して動作させており、各ラボ下部の **適用中のCSS** パネルに実行中のコードをそのまま表示している。  
+コントロールの操作や **編集** モードからの宣言追加は即座に反映され、ブラウザが未対応の機能は機能検出の結果とともにフォールバック経路へ切り替わる。
 
 ---
 
@@ -56,7 +61,8 @@ Webインターフェースを構築する際、長年にわたりJavaScriptラ�
 
 ### 3×3アンカーグリッドと代替配置モデル
 
-従来のドロップダウンやツールチップ用ライブラリは、`getBoundingClientRect()` でトリガーとパネルの矩形を取得し、スクロールやリサイズのたびに衝突判定を行って `transform: translate(...)` を更新していた。親要素に `overflow: hidden` がある場合はポータルで `document.body` 末尾へ退避し、`z-index` を手動で管理する必要もあった。
+従来のドロップダウンやツールチップ用ライブラリは、`getBoundingClientRect()` でトリガーとパネルの矩形を取得し、スクロールやリサイズのたびに衝突判定を行って `transform: translate(...)` を更新していた。  
+親要素に `overflow: hidden` がある場合はポータルで `document.body` 末尾へ退避し、`z-index` を手動で管理する必要もあった。
 
 **Popover API** と **CSS Anchor Positioning** は、この問題をレイアウトエンジンの段階で切り分けて解決する。
 
@@ -76,11 +82,15 @@ flowchart LR
   F -- "No" --> D
 ```
 
-仕様上、どの代替候補も収まらない場合は最後の候補ではなく **基本配置** が維持される。ラボのJSフォールバック関数 `computeFlipPlacement()` もこの規則をそのまま再現している。パネル幅をアンカーに揃えるには `width: anchor-size(width)` の1行で足り、さらに `popover="hint"` と `interestfor` を組み合わせればホバーやフォーカスによる補助ヒントもイベントリスナーなしで結べる。
+仕様上、どの代替候補も収まらない場合は最後の候補ではなく **基本配置** が維持される。  
+ラボのJSフォールバック関数 `computeFlipPlacement()` もこの規則をそのまま再現している。  
+パネル幅をアンカーに揃えるには `width: anchor-size(width)` の1行で足り、さらに `popover="hint"` と `interestfor` を組み合わせればホバーやフォーカスによる補助ヒントもイベントリスナーなしで結べる。
 
 ### リアルタイム・アンカーテザーラボ
 
-アンカーをドラッグするか、フォーカスして矢印キーでステージの辺や四隅へ動かしてみよう。代替配置のチップを個別に切り替えると、どの軸の反転が抑制されるかが一目でわかる。**表示** を `popover` に切り替えると境界がステージからビューポート（トップレイヤー）へ広がり、**エンジン** を `JSフォールバック` に切り替えれば純粋関数とネイティブエンジンの配置結果を比較できる。
+アンカーをドラッグするか、フォーカスして矢印キーでステージの辺や四隅へ動かしてみよう。  
+代替配置のチップを個別に切り替えると、どの軸の反転が抑制されるかが一目でわかる。  
+**表示** を `popover` に切り替えると境界がステージからビューポート（トップレイヤー）へ広がり、**エンジン** を `JSフォールバック` に切り替えれば純粋関数とネイティブエンジンの配置結果を比較できる。
 
 <CssNativeLab lab="anchor" />
 
@@ -103,10 +113,14 @@ flowchart LR
 }
 ```
 
-- **未対応ブラウザでの `inset: auto` の罠**：`[popover]` のデフォルトスタイルは `inset: 0; margin: auto;` で中央配置される。`@supports (position-area: block-end)` で囲まずに `inset: auto` を直接書くと、未対応ブラウザでは `position-area` だけが無視され、ポップオーバーが画面左上 `(0, 0)` に取り残される。
-- **物理キーワードと論理キーワードの混在禁止**：`position-area: top span-inline-end` のように物理軸と論理軸を混ぜると宣言全体が無効になる。RTL対応も含めて `block-start` / `block-end` / `span-inline-end` に統一するのが安全である。
-- **暗黙アンカーとポリフィルの違い**：ネイティブ実装では `popovertarget` や `interestfor` による暗黙的なアンカー紐付けが働くが、`@oddbird/css-anchor-positioning` は明示的な `anchor-name` と `position-anchor` の組を必要とし、`position-area` と `position-try-fallbacks` の併用にも対応しない。ポリフィル前提なら `top: anchor(bottom)` のような `anchor()` 関数で記述する。
-- **ARIAロールの区別**：ボタン群をポップオーバーで開くだけのUIに慣性で `role="menu"` や `aria-haspopup` を付けると、支援技術は矢印キーによるメニュー操作規約を期待する。メニューのキーボード制御を実装しない場合は通常のボタンと `region` などの基本セマンティクスを保つ。
+- **未対応ブラウザでの `inset: auto` の罠**：`[popover]` のデフォルトスタイルは `inset: 0; margin: auto;` で中央配置される。  
+  `@supports (position-area: block-end)` で囲まずに `inset: auto` を直接書くと、未対応ブラウザでは `position-area` だけが無視され、ポップオーバーが画面左上 `(0, 0)` に取り残される。
+- **物理キーワードと論理キーワードの混在禁止**：`position-area: top span-inline-end` のように物理軸と論理軸を混ぜると宣言全体が無効になる。  
+  RTL対応も含めて `block-start` / `block-end` / `span-inline-end` に統一するのが安全である。
+- **暗黙アンカーとポリフィルの違い**：ネイティブ実装では `popovertarget` や `interestfor` による暗黙的なアンカー紐付けが働くが、`@oddbird/css-anchor-positioning` は明示的な `anchor-name` と `position-anchor` の組を必要とし、`position-area` と `position-try-fallbacks` の併用にも対応しない。  
+  ポリフィル前提なら `top: anchor(bottom)` のような `anchor()` 関数で記述する。
+- **ARIAロールの区別**：ボタン群をポップオーバーで開くだけのUIに慣性で `role="menu"` や `aria-haspopup` を付けると、支援技術は矢印キーによるメニュー操作規約を期待する。  
+  メニューのキーボード制御を実装しない場合は通常のボタンと `region` などの基本セマンティクスを保つ。
 
 ---
 
@@ -114,14 +128,17 @@ flowchart LR
 
 ### レンダーツリー外からの遷移と@starting-style
 
-従来のCSSトランジションには2つの壁があった。1つ目は `display: none` からの表示開始時に補間の起点となる計算済みスタイルが存在せず、閉じる側も最初のフレームで即座に `display: none` になって退場アニメーションが打ち切られる問題である。2つ目は `<details>` のようなアコーディオンで `block-size: 0` と `block-size: auto` の間を直接補間できず、`max-height` の近似や `scrollHeight` 計測に頼らざるを得なかった点である。
+従来のCSSトランジションには2つの壁があった。  
+1つ目は `display: none` からの表示開始時に補間の起点となる計算済みスタイルが存在せず、閉じる側も最初のフレームで即座に `display: none` になって退場アニメーションが打ち切られる問題である。  
+2つ目は `<details>` のようなアコーディオンで `block-size: 0` と `block-size: auto` の間を直接補間できず、`max-height` の近似や `scrollHeight` 計測に頼らざるを得なかった点である。
 
 現代のCSSは4つの仕組みでこれらを解消する。
 
 - **`@starting-style`**：要素が初めてレンダリングされるフレームの初期スタイルを定義し、入場トランジションの開始点を与える。
 - **`transition-behavior: allow-discrete`**：`display` や `content-visibility` などの離散プロパティをトランジション対象に含め、閉じる際は遷移完了（$t = 1$）まで表示状態を保持する。
 - **`overlay`**：`<dialog>` や `[popover]` がトップレイヤーから外れるタイミングを退場トランジション終了後まで遅延させ、フェードアウト途中で背面へ沈む現象を防ぐ。
-- **`interpolate-size: allow-keywords` と `calc-size()`**：固定値（`0`）と固有サイズキーワード（`auto`、`min-content`、`max-content`、`fit-content`）の補間を有効化する。`::details-content` と組み合わせれば、余分なラッパーなしで `<details>` を滑らかに開閉できる。
+- **`interpolate-size: allow-keywords` と `calc-size()`**：固定値（`0`）と固有サイズキーワード（`auto`、`min-content`、`max-content`、`fit-content`）の補間を有効化する。  
+  `::details-content` と組み合わせれば、余分なラッパーなしで `<details>` を滑らかに開閉できる。
 
 ```mermaid
 flowchart LR
@@ -135,7 +152,9 @@ flowchart LR
 
 ### リアルタイム・離散遷移ラボ
 
-**Before** は補間なしで瞬時に切り替わり、**After** は `@starting-style` と離散遷移（またはアコーディオン補間）が有効になっている。**所要時間の倍率** を `×2.00` 以上に伸ばすと、右上の `実行中` 表示に現在走っているプロパティ（`opacity`、`scale`、`display`、`overlay`、`block-size`、`content-visibility`）がリアルタイムに並ぶ。対象を `popover`、`dialog`、`details` に切り替えて挙動を比べてみよう。
+**Before** は補間なしで瞬時に切り替わり、**After** は `@starting-style` と離散遷移（またはアコーディオン補間）が有効になっている。  
+**所要時間の倍率** を `×2.00` 以上に伸ばすと、右上の `実行中` 表示に現在走っているプロパティ（`opacity`、`scale`、`display`、`overlay`、`block-size`、`content-visibility`）がリアルタイムに並ぶ。  
+対象を `popover`、`dialog`、`details` に切り替えて挙動を比べてみよう。
 
 <CssNativeLab lab="discrete" />
 
@@ -185,10 +204,14 @@ details[open]::details-content {
 }
 ```
 
-- **ショートハンド `transition` に `allow-discrete` を含めない**：`transition: display 0.3s allow-discrete` と書くと、未対応の旧ブラウザは `transition` 宣言全体を破棄する。`transition-behavior: allow-discrete` は必ず独立した宣言として後ろに記述する。
-- **カスケード順序**：`@starting-style` は開状態セレクタ（`.demo-popover:popover-open`）と同じ位置かそれより後ろに置く必要がある。前に書くと同じ詳細度の開状態ルールに上書きされ、入場遷移が起きない。
-- **エンジン間の退場遷移差**：2026年12月時点で `overlay` はChromium系のみの対応であり、Firefoxは `transition-behavior: allow-discrete` を解釈しても `display` の退場補間に制約が残る。全エンジンで退場アニメーションが必須なら、ラボの `data-closing` フォールバックのように属性を付与して `element.getAnimations({ subtree: true })` の完了を待ってから `hidePopover()` / `close()` を呼ぶ。
-- **`interpolate-size` と `calc-size()` の制約**：`min-content` から `max-content` のようなキーワード同士の直接補間はできず、片側は固定長またはパーセントである必要がある。`calc-size(auto, size)` を使う際は、直前の行に `block-size: auto;` を置いて未対応ブラウザのフォールバックを保証する。
+- **ショートハンド `transition` に `allow-discrete` を含めない**：`transition: display 0.3s allow-discrete` と書くと、未対応の旧ブラウザは `transition` 宣言全体を破棄する。  
+  `transition-behavior: allow-discrete` は必ず独立した宣言として後ろに記述する。
+- **カスケード順序**：`@starting-style` は開状態セレクタ（`.demo-popover:popover-open`）と同じ位置かそれより後ろに置く必要がある。  
+  前に書くと同じ詳細度の開状態ルールに上書きされ、入場遷移が起きない。
+- **エンジン間の退場遷移差**：2026年12月時点で `overlay` はChromium系のみの対応であり、Firefoxは `transition-behavior: allow-discrete` を解釈しても `display` の退場補間に制約が残る。  
+  全エンジンで退場アニメーションが必須なら、ラボの `data-closing` フォールバックのように属性を付与して `element.getAnimations({ subtree: true })` の完了を待ってから `hidePopover()` / `close()` を呼ぶ。
+- **`interpolate-size` と `calc-size()` の制約**：`min-content` から `max-content` のようなキーワード同士の直接補間はできず、片側は固定長またはパーセントである必要がある。  
+  `calc-size(auto, size)` を使う際は、直前の行に `block-size: auto;` を置いて未対応ブラウザのフォールバックを保証する。
 - **モーション軽減**：`prefers-reduced-motion: reduce` では `translate` や `scale` の空間移動を外し、短いフェードまたは即時切り替えにとどめる。
 
 ---
@@ -197,7 +220,8 @@ details[open]::details-content {
 
 ### 放射状配置の数式と条件付きスタイルモデル
 
-リストの項目数やインデックスに応じてJSからCSS変数を注入する実装はよく見られる。たとえば $n$ 個の項目を半径 $R$ の円周上に等間隔配置するには、1始まりの兄弟インデックス $i \in \{1, \dots, n\}$ から角度 $\theta_i$ と移動量 $(\Delta x_i, \Delta y_i)$ を求める必要がある。
+リストの項目数やインデックスに応じてJSからCSS変数を注入する実装はよく見られる。  
+たとえば $n$ 個の項目を半径 $R$ の円周上に等間隔配置するには、1始まりの兄弟インデックス $i \in \{1, \dots, n\}$ から角度 $\theta_i$ と移動量 $(\Delta x_i, \Delta y_i)$ を求める必要がある。
 
 $$
 \theta_i = \frac{360^\circ}{n}(i - 1) - 90^\circ, \qquad
@@ -219,7 +243,9 @@ $$
 
 ### リアルタイム・コンポーネントロジックラボ
 
-**デモ** を `放射状メニュー`、`variant`、`attr()` で切り替えてみよう。放射状メニューで項目を追加したりノードを押して削除したりすると、`sibling-index()` と `sibling-count()` が即座に角度を再配分し、中央ボタンで逆順スタッガーによる開閉を確認できる。**エンジン** を `JSフォールバック` に切り替えれば、同じ式がインライン変数 `--i` / `--n` や `data-*` 属性セレクタに置き換わる様子をコードパネルで比較できる。
+**デモ** を `放射状メニュー`、`variant`、`attr()` で切り替えてみよう。  
+放射状メニューで項目を追加したりノードを押して削除したりすると、`sibling-index()` と `sibling-count()` が即座に角度を再配分し、中央ボタンで逆順スタッガーによる開閉を確認できる。  
+**エンジン** を `JSフォールバック` に切り替えれば、同じ式がインライン変数 `--i` / `--n` や `data-*` 属性セレクタに置き換わる様子をコードパネルで比較できる。
 
 <CssNativeLab lab="logic" />
 
@@ -258,10 +284,13 @@ $$
 }
 ```
 
-- **`@container style()` は自分自身をクエリできない**：循環依存を防ぐため、スタイルクエリは常に祖先コンテナの計算値を参照する。`--variant` は親ラッパー（`.variant-host`）に設定し、子孫（`.variant-container`）へスタイルを当てる構成にする。
+- **`@container style()` は自分自身をクエリできない**：循環依存を防ぐため、スタイルクエリは常に祖先コンテナの計算値を参照する。  
+  `--variant` は親ラッパー（`.variant-host`）に設定し、子孫（`.variant-container`）へスタイルを当てる構成にする。
 - **インライン変数と `@supports` の併用**：旧ブラウザ向けに `--idx: var(--i); --cnt: var(--n);` を基本値として置き、`@supports (top: calc(sibling-index() * 1px))` の中でネイティブ関数へ上書きすると移行が滑らかになる。
-- **`@container style()` と `if()` の使い分け**：2026年12月時点で `sibling-index()`、`@container style()`、型付き `attr()` はすべてBaseline 2026に到達しているが、CSS `if()` はFirefoxでまだ安定提供されていない。本番で複数プロパティを切り替えるバリアント設計には `@container style()` か属性セレクタが堅実である。
-- **型付き `attr()` の安全性とフォールバック**：仕様上、`attr()` による `url()` などの外部リソース注入は制限されている。数値や色などのプリミティブ型には必ず既定値（`, 0` など）を添えて不正属性値による計算失敗を防ぐ。
+- **`@container style()` と `if()` の使い分け**：2026年12月時点で `sibling-index()`、`@container style()`、型付き `attr()` はすべてBaseline 2026に到達しているが、CSS `if()` はFirefoxでまだ安定提供されていない。  
+  本番で複数プロパティを切り替えるバリアント設計には `@container style()` か属性セレクタが堅実である。
+- **型付き `attr()` の安全性とフォールバック**：仕様上、`attr()` による `url()` などの外部リソース注入は制限されている。  
+  数値や色などのプリミティブ型には必ず既定値（`, 0` など）を添えて不正属性値による計算失敗を防ぐ。
 
 ---
 
@@ -273,9 +302,12 @@ $$
 
 CSS Overflow Level 5 と Conditional Rules Level 5 は、これらの状態を宣言的に扱えるようにした。
 
-- **`::scroll-marker-group` と `::scroll-marker`**：スクロールコンテナに `scroll-marker-group: after` を指定し、各スライドに `::scroll-marker { content: ''; }` を定義すると、フォーカスとキーボード移動に対応したマーカー群が自動生成される。現在位置のマーカーは `:target-current` で装飾する。
-- **`::scroll-button(inline-start | inline-end)`**：方向別のスクロールボタンを生成し、端に到達すると `:disabled` 状態を自動切り替えする。`content: '←' / '前へ'` のスラッシュ構文で代替アクセシビリティ名を併記する。
-- **`container-type: scroll-state` と `@container scroll-state(...)`**：サイズコンテインメント（`inline-size`）を伴わずにスクロール状態だけをクエリ対象として公開する。`snapped: x` で中央スライドを強調し、`stuck: top` でスティッキーヘッダーが吸着した瞬間に影を付け、`scrollable: left | right | bottom` で端のフェード表示を制御する。
+- **`::scroll-marker-group` と `::scroll-marker`**：スクロールコンテナに `scroll-marker-group: after` を指定し、各スライドに `::scroll-marker { content: ''; }` を定義すると、フォーカスとキーボード移動に対応したマーカー群が自動生成される。  
+  現在位置のマーカーは `:target-current` で装飾する。
+- **`::scroll-button(inline-start | inline-end)`**：方向別のスクロールボタンを生成し、端に到達すると `:disabled` 状態を自動切り替えする。  
+  `content: '←' / '前へ'` のスラッシュ構文で代替アクセシビリティ名を併記する。
+- **`container-type: scroll-state` と `@container scroll-state(...)`**：サイズコンテインメント（`inline-size`）を伴わずにスクロール状態だけをクエリ対象として公開する。  
+  `snapped: x` で中央スライドを強調し、`stuck: top` でスティッキーヘッダーが吸着した瞬間に影を付け、`scrollable: left | right | bottom` で端のフェード表示を制御する。
 
 ```mermaid
 flowchart LR
@@ -288,7 +320,9 @@ flowchart LR
 
 ### リアルタイム・スクロールUIラボ
 
-**カルーセル** でトラックを左右にスワイプするか、矢印ボタンやマーカーを押してみよう。スナップされたスライドだけが鮮明に拡大され、先へスクロールできる方向だけに端のフェードが現れる。**デモ** を `スティッキーヘッダー` へ切り替えて一覧を下へスクロールすると、`scroll-state(stuck: top)` がヘッダーの影を切り替え、`scroll-state(scrollable: bottom)` が下部インジケーターを制御する様子を確認できる。
+**カルーセル** でトラックを左右にスワイプするか、矢印ボタンやマーカーを押してみよう。  
+スナップされたスライドだけが鮮明に拡大され、先へスクロールできる方向だけに端のフェードが現れる。  
+**デモ** を `スティッキーヘッダー` へ切り替えて一覧を下へスクロールすると、`scroll-state(stuck: top)` がヘッダーの影を切り替え、`scroll-state(scrollable: bottom)` が下部インジケーターを制御する様子を確認できる。
 
 <CssNativeLab lab="carousel" />
 
@@ -340,10 +374,14 @@ flowchart LR
 }
 ```
 
-- **2026年12月時点ではChromium先行機能**：`::scroll-marker`、`::scroll-button()`、`@container scroll-state()` はいずれもChrome・Edgeのみ安定対応であり、FirefoxとSafariは未対応である。本番のカルーセルではネイティブの `scroll-snap` を共通基盤にしつつ、未対応エンジン（または全ブラウザで一貫した支援技術対応が必要な場合）に向けてHTMLの `<button>` と `scroll` / `scrollend` ベースのフォールバックを用意する必要がある。
-- **`overscroll-behavior` は軸を限定する**：ショートハンドの `overscroll-behavior: contain` を使うと、横カルーセル上にポインタがある状態で縦のページスクロールまで止まってしまう。横トラックでは必ず `overscroll-behavior-x: contain` を指定する。
-- **JSフォールバックでの `scrollIntoView()` に注意**：マーカー押下時に `slide.scrollIntoView()` を呼ぶと、カルーセルだけでなくページ全体が縦方向へジャンプすることがある。ラボの実装のように `track.scrollTo({ left })` でトラック軸だけを動かす方が安全である。
-- **コンテナと装飾対象の分離**：`scroll-state(stuck: top)` では `position: sticky` を持つラッパー要素（`.st-head`）をコンテナにし、影は子要素（`.st-head-inner`）へ当てる。自己クエリ不可というコンテナクエリの原則は `scroll-state` でも変わらない。
+- **2026年12月時点ではChromium先行機能**：`::scroll-marker`、`::scroll-button()`、`@container scroll-state()` はいずれもChrome・Edgeのみ安定対応であり、FirefoxとSafariは未対応である。  
+  本番のカルーセルではネイティブの `scroll-snap` を共通基盤にしつつ、未対応エンジン（または全ブラウザで一貫した支援技術対応が必要な場合）に向けてHTMLの `<button>` と `scroll` / `scrollend` ベースのフォールバックを用意する必要がある。
+- **`overscroll-behavior` は軸を限定する**：ショートハンドの `overscroll-behavior: contain` を使うと、横カルーセル上にポインタがある状態で縦のページスクロールまで止まってしまう。  
+  横トラックでは必ず `overscroll-behavior-x: contain` を指定する。
+- **JSフォールバックでの `scrollIntoView()` に注意**：マーカー押下時に `slide.scrollIntoView()` を呼ぶと、カルーセルだけでなくページ全体が縦方向へジャンプすることがある。  
+  ラボの実装のように `track.scrollTo({ left })` でトラック軸だけを動かす方が安全である。
+- **コンテナと装飾対象の分離**：`scroll-state(stuck: top)` では `position: sticky` を持つラッパー要素（`.st-head`）をコンテナにし、影は子要素（`.st-head-inner`）へ当てる。  
+  自己クエリ不可というコンテナクエリの原則は `scroll-state` でも変わらない。
 
 ---
 
@@ -351,7 +389,8 @@ flowchart LR
 
 ### ラメ曲線の方程式とcorner-shape対応表
 
-従来の `border-radius` は常に四分円（または楕円弧）で角を丸める。直線辺と円弧の接点では位置と接線（$G^1$）は連続でも、曲率（$G^2$）が $0$ から $1/r$ へ不連続に跳ぶため、大きな半径を持つカードやアイコンでは継ぎ目が目につきやすい。
+従来の `border-radius` は常に四分円（または楕円弧）で角を丸める。  
+直線辺と円弧の接点では位置と接線（$G^1$）は連続でも、曲率（$G^2$）が $0$ から $1/r$ へ不連続に跳ぶため、大きな半径を持つカードやアイコンでは継ぎ目が目につきやすい。
 
 CSS Borders and Box Decorations Level 4 の **`corner-shape`** は、角の半径領域 $(a, b)$ を **スーパー楕円（ラメ曲線 / Lamé curve）** へ一般化する。
 
@@ -359,7 +398,9 @@ $$
 \left|\frac{x}{a}\right|^{n} + \left|\frac{y}{b}\right|^{n} = 1, \qquad n = 2^{k}
 $$
 
-CSSの `superellipse(k)` は指数 $n$ の代わりに対数スケールのパラメータ $k \in [-\infty, \infty]$ を取る。$k > 0$ は外向きの凸曲線、$k = 0$ は斜めの直線面取り、$k < 0$ は反対角線で折り返した凹曲線になる。代表的な5形状はキーワードで指定できる。
+CSSの `superellipse(k)` は指数 $n$ の代わりに対数スケールのパラメータ $k \in [-\infty, \infty]$ を取る。  
+$k > 0$ は外向きの凸曲線、$k = 0$ は斜めの直線面取り、$k < 0$ は反対角線で折り返した凹曲線になる。  
+代表的な5形状はキーワードで指定できる。
 
 | キーワード | `superellipse(k)` | ラメ指数 $n = 2^{\|k\|}$ | 幾何学的形状 |
 | :--- | :--- | :--- | :--- |
@@ -369,11 +410,15 @@ CSSの `superellipse(k)` は指数 $n$ の代わりに対数スケールのパ�
 | `round` | `superellipse(1)` | $2$ | 従来の `border-radius` 円弧 |
 | `squircle` | `superellipse(2)` | $4$ | 滑らかにつながるスクワークル |
 
-四隅を超えて任意のレスポンシブな多角形や曲線で切り抜く場合は **`clip-path: shape()`** を用いる。旧来の `clip-path: path("M ...")` は固定ピクセル座標しか受け付けずリサイズに追従できなかったが、`shape()` はコマンド内で `px`、`%`、`calc()`、`var()` をそのまま使える。
+四隅を超えて任意のレスポンシブな多角形や曲線で切り抜く場合は **`clip-path: shape()`** を用いる。  
+旧来の `clip-path: path("M ...")` は固定ピクセル座標しか受け付けずリサイズに追従できなかったが、`shape()` はコマンド内で `px`、`%`、`calc()`、`var()` をそのまま使える。
 
 ### リアルタイム・角形状ラボ
 
-上部の6つのキーワードタイルを選ぶか、**k** と **半径** のスライダーを動かしてみよう。下段の4つのビューが同じパラメータを同時に描画する。ネイティブの `corner-shape`、レスポンシブな `clip-path: shape()`、純粋関数 `superellipsePath()` によるSVG `<path>`、そして単位ラメ曲線と $n = 2^k$ の指数表示である。**輪郭を重ねる** を有効にすると、ネイティブ描画と数式から生成したSVG輪郭がピクセル単位で一致する様子を確かめられる。
+上部の6つのキーワードタイルを選ぶか、**k** と **半径** のスライダーを動かしてみよう。  
+下段の4つのビューが同じパラメータを同時に描画する。  
+ネイティブの `corner-shape`、レスポンシブな `clip-path: shape()`、純粋関数 `superellipsePath()` によるSVG `<path>`、そして単位ラメ曲線と $n = 2^k$ の指数表示である。  
+**輪郭を重ねる** を有効にすると、ネイティブ描画と数式から生成したSVG輪郭がピクセル単位で一致する様子を確かめられる。
 
 <CssNativeLab lab="shape" />
 
@@ -408,9 +453,13 @@ CSSの `superellipse(k)` は指数 $n$ の代わりに対数スケールのパ�
 }
 ```
 
-- **`border` と `box-shadow` の扱いの違い**：`corner-shape` はボーダーボックス自体の形状を変えるため、`border`、`outline`、`box-shadow` がそのままスクワークルやノチの輪郭に沿う。一方 `clip-path: shape()` は描画後の領域を切り抜くため、外側の枠線や `box-shadow` が欠けることがある。外周線が必要なら `filter: drop-shadow()` やSVGストロークを組み合わせる。
-- **コストゼロのグレースフル・デグラデーション**：`corner-shape` は常に `border-radius` と併用する。2026年12月時点で `corner-shape` はChrome・Edge 139+ のみの安定対応だが、未対応ブラウザでは `corner-shape` 宣言だけが静かに無視され、レイアウトを崩さずに通常の角丸として描画される。
-- **小さなボックスでの半径クランプ**：`border-radius` が短辺の半分を超えると仕様に従って自動縮小される。特に `notch` や `scoop` は半径が大きいと内部面積が急激に狭まるため、小さなタイルやボタンでは半径上限を控えめに抑える。
+- **`border` と `box-shadow` の扱いの違い**：`corner-shape` はボーダーボックス自体の形状を変えるため、`border`、`outline`、`box-shadow` がそのままスクワークルやノチの輪郭に沿う。  
+  一方 `clip-path: shape()` は描画後の領域を切り抜くため、外側の枠線や `box-shadow` が欠けることがある。  
+  外周線が必要なら `filter: drop-shadow()` やSVGストロークを組み合わせる。
+- **コストゼロのグレースフル・デグラデーション**：`corner-shape` は常に `border-radius` と併用する。  
+  2026年12月時点で `corner-shape` はChrome・Edge 139+ のみの安定対応だが、未対応ブラウザでは `corner-shape` 宣言だけが静かに無視され、レイアウトを崩さずに通常の角丸として描画される。
+- **小さなボックスでの半径クランプ**：`border-radius` が短辺の半分を超えると仕様に従って自動縮小される。  
+  特に `notch` や `scoop` は半径が大きいと内部面積が急激に狭まるため、小さなタイルやボタンでは半径上限を控えめに抑える。
 
 ---
 
@@ -464,7 +513,8 @@ flowchart TD
 
 ### ブラウザ対応状況（2026年12月時点）
 
-下表は2026年12月時点でMDN、Can I use、Web Platform Status、各ブラウザのリリースノートから確認した安定版サポート状況である。各ラボ下部のチェック表示は閲覧中のブラウザへ `CSS.supports()` とランタイム検証を直接問い合わせた結果なので、表と手元の環境をそのまま照合できる。
+下表は2026年12月時点でMDN、Can I use、Web Platform Status、各ブラウザのリリースノートから確認した安定版サポート状況である。  
+各ラボ下部のチェック表示は閲覧中のブラウザへ `CSS.supports()` とランタイム検証を直接問い合わせた結果なので、表と手元の環境をそのまま照合できる。
 
 | 機能 | Chrome / Edge | Firefox | Safari | Baseline状態（2026年12月時点） |
 | :--- | :--- | :--- | :--- | :--- |
@@ -488,7 +538,9 @@ flowchart TD
 | `clip-path: shape()` | 135+ | 148+ | 18.4+ | Baseline 2026 (Newly available) |
 | `corner-shape` / `superellipse()` | 139+ | 未対応 | 未対応 | 限定的対応 |
 
-JavaScriptライブラリが一夜にして不要になるわけではない。仮想化リスト、多重ネストされたフォーカストラップ、独自のキーボード操作体系といったドメイン固有の振る舞いは引き続きスクリプトが担う。ただし座標反転、離散状態の入退場、連番計算、スクロール状態の監視、角の幾何形状のようにレイアウトエンジン自身が答えを持っている処理をCSS側へ戻すことで、アプリケーションコードは本来の状態管理とアクセシビリティ規約に集中できる。
+JavaScriptライブラリが一夜にして不要になるわけではない。  
+仮想化リスト、多重ネストされたフォーカストラップ、独自のキーボード操作体系といったドメイン固有の振る舞いは引き続きスクリプトが担う。  
+ただし座標反転、離散状態の入退場、連番計算、スクロール状態の監視、角の幾何形状のようにレイアウトエンジン自身が答えを持っている処理をCSS側へ戻すことで、アプリケーションコードは本来の状態管理とアクセシビリティ規約に集中できる。
 
 ---
 
