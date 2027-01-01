@@ -19,7 +19,8 @@ A pixel art game where you make cocktails yourself in a small bar near Kkachisan
 “Kachizip” means “magpie’s nest” in Korean, and Kkachisan means “magpie mountain”.  
 You finish each drink in order: ingredients, measuring, technique, mixing, pouring, and finishing.  
 The menu has 56 drinks: 20 signatures, 15 sake cocktails, and 21 classics.  
-Changing the ingredients or the amounts changes the taste and the name.  
+Changing the ingredients or the amounts changes the taste.  
+A drink you mix freely is named after its proportions, and you can also name it yourself.  
 It runs in the browser with no installation or login.  
 The game is in Korean.
 
@@ -35,16 +36,18 @@ On a phone, play with the screen upright.
 ### Choose a Drink
 
 Pick a drink from the menu and press “만들기” (make).  
-Press “자유롭게 섞기” (mix freely) to combine up to seven of the 80 ingredients on the shelves.
+Press “자유롭게 섞기” (mix freely) to combine up to seven of the 112 ingredients on the shelves.  
+There are 18 sakes, as well as whisky, gin, soju, and liqueurs made in Korea.
 
 ### Hold to Pour
 
 To measure, press and hold the screen to pour, and let go at the pink line.  
+When you have a guest, pour a little more or less than the line to suit their request for the day.  
 For ingredients counted in drops, such as bitters and essences, tap once for each drop.  
 Press and hold again to pour the mixed drink into the glass.  
 Pour soda in short bursts to keep its bubbles.
 
-<ImageLoader src="/images/playground/bar-kachizip/03-measure.webp" alt="Sake pouring into a jigger, with a pink line marking 45 ml" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/03-measure-v2.webp" alt="Lemon juice poured slightly past the pink line at 30 ml for a guest who asked for a more sour drink" width={1280} height={800} />
 
 ### Shake, Stir, and Warm
 
@@ -57,7 +60,7 @@ How you mix depends on the technique you chose.
 When you shake or stir, stop once the gauge reaches the green zone.  
 Mixing longer adds water and thins the drink.
 
-<ImageLoader src="/images/playground/bar-kachizip/04-shake.webp" alt="A frosted shaker being shaken, with the gauge just entering the green zone" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/04-shake-v2.webp" alt="A frosted shaker being shaken, with the gauge in the green zone and the temperature, dilution, and alcohol content beside it" width={1280} height={800} />
 
 ### Let the Game Do It
 
@@ -66,11 +69,14 @@ While measuring, “모두 맡기기” (leave it all to you) pours all the rema
 
 ### Serve a Guest
 
-Press “손님 받기” (take a guest) on the menu to see 14 guests, each with a story and conditions for the drink.  
+Press “손님 받기” (take a guest) on the menu, and three of the 14 guests are waiting.  
+Read their stories, their conditions, and their request for the day, such as “더 새콤하게” (more sour), and choose one.  
+Press “다른 손님 기다리기” (wait for other guests) to replace all three.  
 Meet every condition and score at least 80 to get three stars.  
-The game suggests one drink for each guest, but you can make another.
+The game suggests one drink that fits the conditions, but you can make another.  
+Adjusting the amounts in the suggested drink to suit the request for the day earns 5 to 9 more points than following the recipe exactly.
 
-<ImageLoader src="/images/playground/bar-kachizip/02-guests.webp" alt="Cards in Korean with the stories and conditions of guests, such as a developer after a deployment and a new employee" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/02-guests-v2.webp" alt="Cards in Korean with the stories, conditions, and requests of a team lead, a shop clerk, and a new employee, above a list of the stars from all 14 guests" width={1280} height={800} />
 
 ### Make an Essence
 
@@ -79,7 +85,7 @@ Choose an ingredient and a liquor, then press and hold to let time pass.
 The aroma rises quickly, but steeping too long makes it astringent, so bottle it at the right moment.  
 There are 16 essences, including wasabi, perilla leaf, and roasted buckwheat, and you can blend two and name the result.
 
-<ImageLoader src="/images/playground/bar-kachizip/05-essence.webp" alt="A jar of roasted buckwheat steeping in vodka, with a gauge showing 86% aroma and 0% astringency" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/05-essence-v2.webp" alt="A jar of roasted buckwheat steeping in vodka, with a gauge showing 84% aroma and 0% astringency" width={1280} height={800} />
 
 ## Taste and Score
 
@@ -87,15 +93,15 @@ A finished drink has a score, an analysis, a pairing, and a record.
 The score is made up of balance (30), skill (25), aroma (20), pairing (15), and finish (10).  
 Using an essence you steeped yourself adds up to 5 points, and the total never goes above 100.
 
-<ImageLoader src="/images/playground/bar-kachizip/06-card.webp" alt="A finished pear and wasabi cocktail beside a card in Korean with three stars from the guest and a score of 96" width={1280} height={800} />
+<ImageLoader src="/images/playground/bar-kachizip/06-card-v2.webp" alt="A finished gin fizz beside a card in Korean with three stars from the guest, a mark for meeting the request for the day, and a score of 90" width={1280} height={800} />
 
 - The taste and score are calculated by the game and are not measurements or reviews of real cocktails.
 - Dilution uses the formulas from Dave Arnold’s book *Liquid Intelligence*.
-- Sugar and acid values are based on the ingredient table from [Cocktail Chemistry Lab](https://www.cocktailchemistrylab.com/home/cocktailcalculator).
-- Bitterness, umami, aroma, and values missing from that table are estimates made for the game.
+- Sugar and acid values are based on the ingredient table from [Cocktail Chemistry Lab](https://www.cocktailchemistrylab.com/home/cocktailcalculator), and the sugar in some liqueurs follows retailers’ listings.
+- Bitterness, umami, aroma, and values missing from these sources are estimates made for the game.
 - Of the 21 classics, 19 follow the official recipes of the International Bartenders Association (IBA), and 2 use common ratios.
 - The sake cocktails are based on recipes published in Japanese media, and the signatures were created for the game.
-- Most figures for the 8 sakes come from a list of sakes brewed in 2014 and certified under Nagano Prefecture’s appellation system, so they may differ from what is sold now.
+- Most figures for the 18 sakes come from lists of sakes brewed in 2014 and from 2018 to 2020 and certified under Nagano Prefecture’s appellation system, so they may differ from what is sold now.
 - The bar and its “direct from Nagano” sign are fictional, and the game has no partnership with any real brewery.
 
 ## Saving
@@ -103,4 +109,5 @@ Using an essence you steeped yourself adds up to 5 points, and the total never g
 - Your drinks, guest stars, and essences are saved only in the browser you are using.
 - Clearing your browser data erases them, and they do not appear on other devices.
 - Once you start measuring, you can leave and come back with “이어 만들기” (keep making), which returns you to the step you were on.
+- The guests who are waiting and the guest you chose are also still there when you come back.
 - Up to 200 drinks are saved, and after that the oldest ones are removed first.
