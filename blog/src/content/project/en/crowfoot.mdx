@@ -2,7 +2,7 @@
 title: Crowfoot
 duration: 2026-08-03 ~ Present
 techStacks: ['typescript', 'react', 'nodedotjs', 'postgresql', 'vite', 'esbuild', 'pnpm', 'githubactions']
-thumbnail: /images/project/crowfoot/01-overview.webp
+thumbnail: /images/project/crowfoot/01-overview-v2.webp
 description: Canvas2D CLI for static ERD web apps.<br/>Supports schema diff, live editing, and saved layouts.
 ---
 
@@ -81,14 +81,14 @@ Passing `--baseline` compares the current schema against an earlier dump or migr
 `diffSchemas` in `@crowfoot/schema` computes added (`+`), modified (`~`), and removed (`-`) tables, columns, types, nullability, defaults, constraints, indexes, and foreign keys, writing `diff.json` alongside `schema.json`.  
 In the viewer toolbar, switching between **`Off`**, **`Overlay`**, and **`Changed Only`** lets you inspect schema changes right on the Canvas2D diagram.
 
-<ImageLoader src="/images/project/crowfoot/02-table-detail.webp" alt="Crowfoot v2.7.0 showing the grouped table sidebar, 1-hop foreign-key highlight on orders, and the table detail drawer" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/02-table-detail-v2.webp" alt="Crowfoot v2.7.0 showing the grouped table sidebar, 1-hop foreign-key highlight on orders, and the table detail drawer" width={1512} height={872} />
 
 ### Live Editing and Sidecar Persistence
 
 Shared ERDs open in read-only mode by default, and toggling Edit Mode lets you modify both layout and schema in place.  
 It supports multi-select and marquee box selection, group header dragging and color tinting, inline memo editing and resizing, an in-place `TableEditor` (tables, columns, constraints, and relations), and in-memory Undo/Redo.
 
-<ImageLoader src="/images/project/crowfoot/03-schema-editor.webp" alt="Editing the orders table comment and columns with J-DS form controls in Crowfoot v2.7.0 edit mode" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/03-schema-editor-v2.webp" alt="Editing the orders table comment and columns with J-DS form controls in Crowfoot v2.7.0 edit mode" width={1512} height={872} />
 
 Edits can be shared through URL links and merged back into versioned `layout.json`, `groups.json`, and `memos.json` sidecars via `crowfoot erd from-link`.  
 Because the CLI shares `LAYOUT_METRICS` with the Canvas2D renderer, automated layout checks match the rendered diagram with 0px drift.
@@ -96,7 +96,7 @@ Because the CLI shares `LAYOUT_METRICS` with the Canvas2D renderer, automated la
 - **`crowfoot erd arrange --check`**: Verifies zero table overlaps, zero group box overlaps, zero ungrouped table intrusions, and zero unplaced tables.
 - **`crowfoot erd plan --check` / `--update`**: Compares the schema against sidecars to catch stale, ungrouped, or duplicate group entries and prune removed tables safely.
 
-<ImageLoader src="/images/project/crowfoot/04-export.webp" alt="Native OffscreenCanvas PNG export menu for whole diagram and current viewport in Crowfoot v2.7.0" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/04-export-v2.webp" alt="Native OffscreenCanvas PNG export menu for whole diagram and current viewport in Crowfoot v2.7.0" width={1512} height={872} />
 
 ### Recent Releases (v2.4.0 – v2.7.0)
 

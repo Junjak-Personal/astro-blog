@@ -2,7 +2,7 @@
 title: Crowfoot
 duration: 2026-08-03 ~ 現在
 techStacks: ['typescript', 'react', 'nodedotjs', 'postgresql', 'vite', 'esbuild', 'pnpm', 'githubactions']
-thumbnail: /images/project/crowfoot/01-overview.webp
+thumbnail: /images/project/crowfoot/01-overview-v2.webp
 description: 静的ERD Webアプリを作るCanvas2D製CLIです。<br/>スキーマDiff・ライブ編集・配置保存に対応します。
 ---
 
@@ -81,14 +81,14 @@ npx serve ./dist
 `@crowfoot/schema`の`diffSchemas`がテーブル・カラム・型・NULL許容・デフォルト値・制約・インデックス・外部キーの追加（`+`）・変更（`~`）・削除（`-`）を算出し、`diff.json`を出力します。  
 ビューアー上部で**`Off`** / **`Overlay`** / **`Changed Only`**の3モードを切り替え、変更箇所に絞って確認できます。
 
-<ImageLoader src="/images/project/crowfoot/02-table-detail.webp" alt="Crowfoot v2.7.0の左サイドバーのドメイン別テーブル一覧、ordersテーブルの1-hop関係ハイライト、右側の詳細ドロワー画面" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/02-table-detail-v2.webp" alt="Crowfoot v2.7.0の左サイドバーのドメイン別テーブル一覧、ordersテーブルの1-hop関係ハイライト、右側の詳細ドロワー画面" width={1512} height={872} />
 
 ### ライブ編集とサイドカー永続化
 
 共有されたERDは標準で閲覧モードとして開き、編集モードを有効にするとキャンバス上でそのまま変更できます。  
 複数選択と矩形（Marquee）選択、グループヘッダーのドラッグと色付け、メモのインライン編集・リサイズ、インプレースの`TableEditor`（テーブル・カラム・制約・外部キー編集）、インメモリUndo/Redoを備えています。
 
-<ImageLoader src="/images/project/crowfoot/03-schema-editor.webp" alt="Crowfoot v2.7.0の編集モードでJ-DSフォームコントロールを使ってordersテーブルのコメントとカラムを編集する画面" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/03-schema-editor-v2.webp" alt="Crowfoot v2.7.0の編集モードでJ-DSフォームコントロールを使ってordersテーブルのコメントとカラムを編集する画面" width={1512} height={872} />
 
 編集内容は共有URLとして渡せるほか、`crowfoot erd from-link`でリンクの差分を`layout.json`・`groups.json`・`memos.json`のサイドカーファイルへ統合してバージョン管理できます。  
 自動配置と検証コマンドもエンジンと同じ`LAYOUT_METRICS` SSOTを使うため、実描画と0px誤差で整合性をチェックできます。
@@ -96,7 +96,7 @@ npx serve ./dist
 - **`crowfoot erd arrange --check`**: テーブル同士の重なり、グループ枠の重なり、未グループテーブルの枠内侵入、未配置テーブルが0件であることを検査します。
 - **`crowfoot erd plan --check` / `--update`**: スキーマとサイドカーを比較し、削除済みテーブル（stale）・未グループ・重複グループを検出して安全に整理します。
 
-<ImageLoader src="/images/project/crowfoot/04-export.webp" alt="Crowfoot v2.7.0で全体図と現在表示範囲をネイティブOffscreenCanvas PNGとして書き出すメニュー" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/04-export-v2.webp" alt="Crowfoot v2.7.0で全体図と現在表示範囲をネイティブOffscreenCanvas PNGとして書き出すメニュー" width={1512} height={872} />
 
 ### v2.4.0 〜 v2.7.0 の主な更新
 
