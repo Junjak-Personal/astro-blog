@@ -1,0 +1,93 @@
+---
+title: jun's Beer Brewery
+duration: 2027-01-01 ~ 2027-01-01
+techStacks: ['typescript', 'viteplus', 'docker', 'cloudflare']
+thumbnail: /images/playground/juns-beer/01-glass.webp
+description: Brew 22 kinds of beer in a pixel art game.<br/>Fill 16 orders, or 21 in Detailed mode.
+---
+
+import ProjectInfo from '@/components/Project/ProjectInfo.astro';
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+
+<ProjectInfo frontmatter={frontmatter} />
+
+> This game and its introduction were made with AI.
+
+## Description
+
+A pixel art game where you brew beer yourself, from choosing the malt to pouring the glass.  
+There are 22 kinds of beer, and each goes through malt, water, mashing, lautering, boiling, yeast, fermentation, aging, and serving.  
+The malt, water, hops, and yeast you choose, and how you handle each step, change the beer’s components and the name on its label.  
+It runs in the browser with no installation or login.
+
+- [Open jun's Beer Brewery](https://juns-beer.jun-devlog.win/en/)
+- [Read the Beer Guide](/en/blog/tasting/beer-guide)
+
+The Beer Guide has more about beer styles and how beer is brewed.  
+The game plays sound, and the speaker button at the top right turns it off.  
+You can set the volume of the music and the sound effects separately in the settings.  
+The music is [Crowded Pub](https://opengameart.org/content/crowded-pub) by Bobjt (CC0).  
+On a phone, play with the screen upright.
+
+## How to Play
+
+### Simple and Detailed Modes
+
+Press the gear button at the top right to open the settings, then choose “Simple” or “Detailed”.  
+You can change the language there too.  
+The game starts in Simple mode.  
+If you switch modes while brewing, the change applies from the next beer.
+
+In Detailed mode, you also decide the following.
+
+- Water: gypsum, calcium chloride, and lactic acid
+- Mash: single rest or step mash
+- Hops: pellets or cryo, and the whirlpool temperature
+- Yeast: how much to add, and oxygen
+- When to add dry hops
+- Carbonation: how it is made, and how strong
+
+### Take an Order
+
+Press “Take an order” on the first screen to see orders from guests.  
+There are 16 guests in Simple mode and 21 in Detailed mode.  
+Pick an order, choose a beer that suits it, and press “Brew this”.  
+When the beer is done, you get up to three stars depending on how many of the conditions it meets.  
+You can also brew any beer you like without an order.
+
+<ImageLoader src="/images/playground/juns-beer/en/02-orders.webp" alt="Order cards from guests such as a taco truck owner and an oyster bar tender, each with its conditions" width={1280} height={800} />
+
+### Hold and Stir
+
+Each step has its own controls, and the bottom of the screen tells you what to do.  
+To pour malt, draw off the wort, or fill the glass, press and hold the screen.  
+In the mash, press and hold to raise the temperature, and move while holding to stir the malt.  
+If it gets too hot, let go and wait for it to cool.
+
+<ImageLoader src="/images/playground/juns-beer/en/03-mash.webp" alt="Mash screen where a paddle stirs the malt in the mash tun, with a thermometer at 67°C" width={1280} height={800} />
+
+### Do It for Me
+
+If a step is hard, press “Do it for me”.  
+If you took an order, the game works toward its conditions.  
+Press the screen at any time to take over again.
+
+## Analysis
+
+A finished beer has a label, an analysis, and a brewing record.  
+The analysis compares gravity, alcohol, bitterness, and color with the range for the beer’s style.
+
+<ImageLoader src="/images/playground/juns-beer/en/04-chart.webp" alt="A finished glass of Pale Ale beside an analysis comparing it with the BJCP range for Pale Ale" width={1280} height={800} />
+
+- The style ranges follow [BJCP 2021](https://www.bjcp.org/style/2021/beer/).
+- BJCP has no ranges for Session IPA and Cold IPA, so the game sets its own.
+- The values for your beer are calculated by the game and are not measurements of real beer.
+- Some values, such as aroma strength and fermentation speed, are estimates made for the game.
+
+## Saving
+
+- Your beers and order results are saved only in the browser you are using.
+- Clearing your browser data erases them, and they do not appear on other devices.
+- You can export your records to a file from the settings and import them on another device.
+- Once you finish the first step, you can leave and come back with “Keep brewing”, which restarts the step you were on.
+- Up to 200 beers are saved, and after that the oldest ones are removed first.
