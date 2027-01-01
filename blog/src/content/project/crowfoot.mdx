@@ -2,7 +2,7 @@
 title: Crowfoot
 duration: 2026-08-03 ~ 진행 중
 techStacks: ['typescript', 'react', 'nodedotjs', 'postgresql', 'vite', 'esbuild', 'pnpm', 'githubactions']
-thumbnail: /images/project/crowfoot/01-overview.webp
+thumbnail: /images/project/crowfoot/01-overview-v2.webp
 description: 스키마에서 정적 ERD 웹 앱을 만드는 Canvas2D 기반 CLI 도구입니다.<br/>스키마 Diff, 라이브 편집, 배치 영속화를 지원합니다.
 ---
 
@@ -81,14 +81,14 @@ npx serve ./dist
 `@crowfoot/schema`의 `diffSchemas`가 테이블·컬럼·타입·NULL 여부·기본값·제약조건·인덱스·FK의 추가(`+`)·변경(`~`)·삭제(`-`)를 계산해 `diff.json`으로 함께 출력합니다.  
 뷰어 상단에서는 **`Off`** / **`Overlay`** / **`Changed Only`** 3가지 모드를 전환하며 변경된 테이블과 관계선만 좁혀서 검토할 수 있습니다.
 
-<ImageLoader src="/images/project/crowfoot/02-table-detail.webp" alt="Crowfoot v2.7.0의 좌측 도메인별 테이블 목록, orders 테이블 1-hop 관계 하이라이트, 우측 상세 드로어 화면" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/02-table-detail-v2.webp" alt="Crowfoot v2.7.0의 좌측 도메인별 테이블 목록, orders 테이블 1-hop 관계 하이라이트, 우측 상세 드로어 화면" width={1512} height={872} />
 
 ### 라이브 편집과 사이드카 영속화
 
 공유된 ERD는 기본으로 읽기 모드로 열리며, 상단의 편집 모드를 켜면 캔버스와 스키마를 바로 수정할 수 있습니다.  
 다중 선택과 드래그 박스(Marquee) 선택, 그룹 헤더 드래그와 색상 지정, 인라인 메모 편집·리사이즈, 인플레이스 `TableEditor`(테이블·컬럼·제약조건·FK 편집), 인메모리 Undo/Redo를 모두 지원합니다.
 
-<ImageLoader src="/images/project/crowfoot/03-schema-editor.webp" alt="Crowfoot v2.7.0 편집 모드에서 J-DS 폼 컨트롤로 orders 테이블의 코멘트와 컬럼을 수정하는 화면" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/03-schema-editor-v2.webp" alt="Crowfoot v2.7.0 편집 모드에서 J-DS 폼 컨트롤로 orders 테이블의 코멘트와 컬럼을 수정하는 화면" width={1512} height={872} />
 
 편집 결과는 공유 링크에 담아 팀원과 바로 주고받을 수 있고, `crowfoot erd from-link` 명령으로 URL의 변경 사항을 `layout.json`·`groups.json`·`memos.json` 사이드카 파일에 병합해 버전 관리할 수 있습니다.  
 자동 배치와 검증 도구도 `LAYOUT_METRICS` SSOT를 엔진과 그대로 공유하므로 렌더링 결과와 0px 오차로 검증됩니다.
@@ -96,7 +96,7 @@ npx serve ./dist
 - **`crowfoot erd arrange --check`**: 테이블 겹침, 그룹 박스 겹침, 미그룹 테이블의 그룹 침범, 미배치 테이블이 0건인지 검사합니다.
 - **`crowfoot erd plan --check` / `--update`**: 스키마와 사이드카를 비교해 삭제된 테이블(stale)·미그룹 테이블·중복 그룹 테이블을 탐지하고 안전하게 정리합니다.
 
-<ImageLoader src="/images/project/crowfoot/04-export.webp" alt="Crowfoot v2.7.0에서 전체 다이어그램과 현재 화면을 네이티브 OffscreenCanvas PNG로 내보내는 메뉴" width={1512} height={872} />
+<ImageLoader src="/images/project/crowfoot/04-export-v2.webp" alt="Crowfoot v2.7.0에서 전체 다이어그램과 현재 화면을 네이티브 OffscreenCanvas PNG로 내보내는 메뉴" width={1512} height={872} />
 
 ### v2.4.0 ~ v2.7.0 최근 변화
 
