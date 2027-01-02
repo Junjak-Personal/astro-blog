@@ -1,5 +1,5 @@
 ---
-title: 2.5D Pixel Lighting with Blender & WebGL2
+title: 2.5D Pixel Light
 category: Web
 thumbnail: /images/blog/blender-ditherlux/thumb-blog-v1.webp
 created: 2027-01-02
@@ -39,7 +39,7 @@ A clean way to restore volume without abandoning crisp pixel aesthetics is 2.5D 
 Hand-painting consistent normal maps across a 16-frame 360° turntable or volumetric VFX sequence is slow and error-prone.
 
 This post walks through baking pixel-aligned **Albedo**, **Camera-Space Normal**, and **Emission** sprite strips in headless **Blender 5.3.1**, then lighting them in real time with a zero-dependency WebGL2 4×4 Bayer dithering shader (`ditherlux/lighting`).  
-You can test the live shader and move the 3D light yourself in the [2.5D Pixel Diorama Lab](/en/playground/pixel-normal-lab).
+You can test the live shader and move the 3D light yourself in the [2.5D Pixel Lab](/en/playground/pixel-normal-lab).
 
 ```mermaid
 flowchart LR
@@ -219,7 +219,7 @@ The lower rows pair 16-frame albedo and camera-space normal strips for a whisky 
 
 ## Interactive Playground and Links
 
-- [2.5D Pixel Diorama Lab (Playground)](/en/playground/pixel-normal-lab) — Move the 3D light interactively over the Blender 5.3 sprites and toggle between 2.5D Normal Lit, Flat 2D, Normal Map, Emission, Albedo, and rain or snow.  
+- [2.5D Pixel Lab (Playground)](/en/playground/pixel-normal-lab) — Move the 3D light interactively over the Blender 5.3 sprites and toggle between 2.5D Normal Lit, Flat 2D, Normal Map, Emission, Albedo, and rain or snow.  
 - [ditherlux on GitHub](https://github.com/Junjak-Personal/ditherlux) — Zero-dependency TypeScript and WebGL2 library for 2D/2.5D pixel lighting, Bayer dithering, curl-noise particles, weather, and springs.  
 - [ditherlux on npm](https://www.npmjs.com/package/ditherlux) — Package registry page.  
 - [Bar Kachizip](https://bar-kachizip.marunaru.com) — Personal pixel-art cocktail bar web game using this Blender sprite workflow.

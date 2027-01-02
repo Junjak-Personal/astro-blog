@@ -1,5 +1,5 @@
 ---
-title: BlenderとWebGL2で作る2.5Dピクセル照明
+title: 2.5Dドット照明
 category: Web
 thumbnail: /images/blog/blender-ditherlux/thumb-blog-v1.webp
 created: 2027-01-02
@@ -39,7 +39,7 @@ import TableOfContents from '@/components/Blog/TableOfContents.astro';
 ただし16フレームで360度回転する小道具や立体ジオラマの法線マップをすべて手打ちで揃えるのは大きな負担になる。
 
 この記事ではヘッドレスの**Blender 5.3.1**を使って3Dモデルからアルベド・カメラ空間法線・発光マスクの3枚のスプライトストリップを1ピクセルのズレなく書き出し、ゼロ依存のWebGL2シェーダー（`ditherlux/lighting`）でリアルタイムBayer 4×4ディザリング照明を行うパイプラインをまとめる。  
-実際の動きは[2.5Dピクセルジオラマ](/jp/playground/pixel-normal-lab)で光源を動かしながら確認できる。
+実際の動きは[2.5Dピクセルラボ](/jp/playground/pixel-normal-lab)で光源を動かしながら確認できる。
 
 ```mermaid
 flowchart LR
@@ -219,7 +219,7 @@ if (uHasEmissionMap == 1 && emissionSample.a > 0.005) {
 
 ## インタラクティブ実験室と関連リンク
 
-- [2.5Dピクセルジオラマ（Playground）](/jp/playground/pixel-normal-lab) — ブラウザー上でポインターを動かして3D光源を操作し、2.5D法線ライティング・フラット2D・法線マップ・発光マスク・雨や雪の天候を切り替えられます。  
+- [2.5Dピクセルラボ（Playground）](/jp/playground/pixel-normal-lab) — ブラウザー上でポインターを動かして3D光源を操作し、2.5D法線ライティング・フラット2D・法線マップ・発光マスク・雨や雪の天候を切り替えられます。  
 - [ditherlux GitHubリポジトリ](https://github.com/Junjak-Personal/ditherlux) — ゼロ依存TypeScript + WebGL2による2D/2.5Dピクセル照明・Bayerディザリング・パーティクル・天候ライブラリーのソースコードです。  
 - [ditherlux npmパッケージ](https://www.npmjs.com/package/ditherlux) — npmレジストリの公開ページです。  
 - [バー かささぎの巣](https://bar-kachizip.marunaru.com) — Blenderピクセルスプライトと照明パイプラインを実戦投入した個人制作Webゲームです。
