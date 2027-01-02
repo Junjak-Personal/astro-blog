@@ -1,0 +1,25 @@
+---
+import { getLocaleFromUrl } from '@/i18n';
+import {
+  EventLoopInpLab,
+  SpeculationNavLab,
+  TaskYieldLab,
+  WorkerTransferLab,
+} from './index';
+
+/**
+ * Picks the lab locale from the page URL (/, /en/, /jp/) so one MDX embed line
+ * stays identical across all translations of the post.
+ */
+interface Props {
+  lab: 'event-loop' | 'task-yield' | 'worker-transfer' | 'speculation-nav';
+}
+
+const { lab } = Astro.props;
+const locale = getLocaleFromUrl(Astro.url);
+---
+
+{lab === 'event-loop' && <EventLoopInpLab locale={locale} client:visible />}
+{lab === 'task-yield' && <TaskYieldLab locale={locale} client:visible />}
+{lab === 'worker-transfer' && <WorkerTransferLab locale={locale} client:visible />}
+{lab === 'speculation-nav' && <SpeculationNavLab locale={locale} client:visible />}

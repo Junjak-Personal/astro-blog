@@ -1,0 +1,412 @@
+---
+title: 메인 스레드 스케줄링과 INP
+category: Web
+thumbnail: /images/blog/main-thread-scheduling-inp-thumb.svg
+created: 2027-01-03
+updated: 2027-01-03
+tags: ['inp', 'event-loop', 'scheduler-yield', 'web-workers', 'speculation-rules', 'navigation-api', 'performance', 'ai']
+description: 이벤트 루프와 INP 3구간 분해, scheduler.yield() 작업 분할, Web Worker Transferable 전송, Speculation Rules와 Navigation API 취소를 네 가지 브라우저 랩으로 정리한다.
+---
+
+import SchedulingInpLab from '@/components/Blog/SchedulingInpPost/SchedulingInpLab.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+> 이 포스트와 인터랙티브 예제는 AI로 작성·구현했습니다.
+
+<TableOfContents>
+- 들어가며
+- 이벤트 루프와 INP 3구간
+  - 매크로태스크·마이크로태스크·렌더링 파이프라인
+  - INP 3구간 분해와 Long Animation Frames
+  - 이벤트 루프와 INP 분해 랩
+  - 마이크로태스크 기아와 실무 주의점
+- Long Task 분할과 scheduler.yield()
+  - 50ms 기준선과 setTimeout(0)의 한계
+  - 실시간 Long Task 분할 비교 랩
+  - scheduler.yield()와 우선순위 스케줄링 구현
+- Web Worker와 Transferable Zero Copy 전송
+  - 직렬화 복사와 소유권 이전의 메모리 차이
+  - 실시간 Web Worker 왕복 전송 랩
+  - 워커 오프로드 기준과 정리 패턴
+- Speculation Rules와 Navigation API 취소
+  - eagerness 단계별 워터폴과 메모리 비용
+  - Navigation API와 AbortSignal 경합 취소
+  - 예측 로딩과 라우트 취소 랩
+  - 실무 도입 시 제외 규칙과 한계
+- 실무 적용 기준과 브라우저 지원 현황
+- 참고 자료
+</TableOfContents>
+
+## 들어가며
+
+웹 애플리케이션이 느리게 느껴지는 순간은 초기 로딩보다 버튼을 누르거나 입력창에 타이핑한 뒤 화면이 한 박자 늦게 반응할 때가 많다.  
+브라우저는 자바스크립트 실행, 이벤트 처리, 스타일 계산, 레이아웃, 페인트를 하나의 <strong>메인 스레드(Main Thread)</strong>에서 번갈아 처리한다.  
+어느 한 작업이 스레드를 오래 붙잡고 있으면 다음 사용자 입력과 화면 갱신이 모두 그 뒤로 밀린다.
+
+<strong>INP(Interaction to Next Paint)</strong>는 페이지 수명 동안 발생한 모든 클릭·탭·키 입력 가운데 가장 느린 상호작용의 응답 시간(상위 백분위수 기준)을 측정하는 Core Web Vitals 지표다.  
+구글은 200ms 이하를 양호(Good), 500ms 초과를 나쁨(Poor)으로 분류한다.  
+기존 FID(First Input Delay)가 첫 입력의 대기 시간만 쟀다면, INP는 입력 대기부터 핸들러 실행과 다음 프레임 페인트 완료까지 전 과정을 포함한다.
+
+이 글에서는 메인 스레드 스케줄링과 응답 지연을 네 단계로 나누어 살펴본다.  
+각 절의 랩은 정적인 모의 애니메이션이 아니라 현재 브라우저의 `performance.now()`, `requestAnimationFrame`, `scheduler.yield()`, `Worker`, `AbortController`를 직접 호출해 동작을 측정한다.
+
+---
+
+## 이벤트 루프와 INP 3구간
+
+### 매크로태스크·마이크로태스크·렌더링 파이프라인
+
+브라우저의 메인 스레드 이벤트 루프는 한 번의 회전(turn)마다 매크로태스크 큐에서 작업 하나를 꺼내 실행한다.  
+매크로태스크에는 사용자 입력 이벤트(`click`, `keydown`), 타이머(`setTimeout`), 네트워크 완료 콜백 등이 들어간다.  
+매크로태스크 하나가 끝나면 브라우저는 곧바로 다음 매크로태스크나 화면 그리기로 넘어가지 않고, **마이크로태스크 큐(`Promise.then`, `queueMicrotask`)가 완전히 빌 때까지** 모두 비운다.
+
+```mermaid
+flowchart LR
+  M["Macrotask Queue<br/>(click, setTimeout, Long Task)"] --> C["Execute One Task<br/>(Call Stack)"]
+  C --> Mi{"Microtask Queue<br/>Empty?"}
+  Mi -- "No" --> RunMi["Run Microtask<br/>(Promise.then / queueMicrotask)"]
+  RunMi --> Mi
+  Mi -- "Yes" --> Need{"Needs Render<br/>(VSync / Dirty)?"}
+  Need -- "Yes" --> Raf["requestAnimationFrame"]
+  Raf --> Render["Style -> Layout -> Paint -> Composite"]
+  Render --> M
+  Need -- "No" --> M
+```
+
+렌더링 파이프라인은 보통 디스플레이 주사율에 맞춰 동작한다.  
+60Hz 화면과 120Hz 화면에서 프레임 하나에 배정되는 전체 시간 예산은 다음과 같다.
+
+$$
+B_{60} = \frac{1000\text{ ms}}{60\text{ fps}} \approx 16.67\text{ ms}, \qquad B_{120} = \frac{1000\text{ ms}}{120\text{ fps}} \approx 8.33\text{ ms}
+$$
+
+이 예산 안에 스크립트 실행, `requestAnimationFrame`, 스타일 계산, 레이아웃, 페인트가 모두 들어가야 프레임 드롭이 생기지 않는다.  
+마이크로태스크가 실행 도중 또 다른 마이크로태스크를 계속 예약하면 큐가 비지 않으므로 `requestAnimationFrame`과 페인트 단계가 무기한 지연된다.  
+이 현상을 <strong>마이크로태스크 기아(Microtask Starvation)</strong>라고 부른다.
+
+### INP 3구간 분해와 Long Animation Frames
+
+Event Timing API는 하나의 상호작용 지연 시간을 세 구간으로 분해한다.
+
+$$
+\text{INP} = \underbrace{(t_{\text{proc,start}} - t_{\text{input}})}_{\text{Input Delay}} + \underbrace{(t_{\text{proc,end}} - t_{\text{proc,start}})}_{\text{Processing Duration}} + \underbrace{(t_{\text{paint}} - t_{\text{proc,end}})}_{\text{Presentation Delay}}
+$$
+
+- **Input Delay**: 사용자가 실제로 누른 시각부터 이벤트 핸들러가 실행을 시작할 때까지의 대기 시간이다.  
+  직전에 실행 중이던 Long Task나 타이머 작업이 스레드를 점유할수록 커진다.
+- **Processing Duration**: 해당 입력에 연결된 이벤트 핸들러가 실행되는 시간이다.  
+  동기 연산이나 강제 동기 레이아웃(Forced Reflow)이 여기 포함된다.
+- **Presentation Delay**: 이벤트 핸들러가 끝난 뒤 남은 마이크로태스크 정리, `requestAnimationFrame`, 스타일 재계산, 레이아웃, 페인트를 거쳐 픽셀이 화면에 올라갈 때까지의 시간이다.
+
+실제 서비스 환경(RUM)에서 어느 구간이 병목인지 추적할 때는 **Long Animation Frames(LoAF) API**와 `web-vitals/attribution`이 유용하다.  
+Event Timing API는 2025년 12월 Safari 26.2 합류로 주요 브라우저 전반에서 사용할 수 있게 되었고, Chromium 계열의 LoAF API는 스크립트 내부에서 유발된 `forcedStyleDuration`·`forcedLayoutDuration`과 프레임 렌더링 단계의 `styleDuration`·`layoutDuration`을 분리해 보고한다.  
+스타일 재계산 시간이 크면 과도한 CSS 선택자나 넓은 범위의 스타일 무효화를, 레이아웃 시간이 크면 DOM 크기나 읽기·쓰기 교차 호출(Layout Thrashing)을 우선 점검한다.
+
+### 이벤트 루프와 INP 분해 랩
+
+아래 랩에서 **시나리오**를 바꾸거나 큐에 작업을 직접 추가한 뒤 **스텝** 또는 **재생**으로 메인 스레드의 소비 순서를 확인할 수 있다.  
+특히 **Microtask 기아** 프리셋을 한 스텝씩 실행하면 연쇄 `Promise.then`이 모두 끝날 때까지 `rAF`와 `Paint`가 밀리면서 Presentation Delay가 커지는 과정을 그대로 관찰할 수 있다.
+
+<SchedulingInpLab lab="event-loop" />
+
+### 마이크로태스크 기아와 실무 주의점
+
+```ts title="inp-attribution-rum.ts"
+import { onINP } from 'web-vitals/attribution';
+
+onINP((metric) => {
+  const { attribution } = metric;
+  const longest = attribution.longestScript;
+
+  let renderStyleMs = 0;
+  let renderLayoutMs = 0;
+  for (const entry of attribution.longAnimationFrameEntries) {
+    renderStyleMs += entry.styleDuration ?? 0;
+    renderLayoutMs += entry.layoutDuration ?? 0;
+  }
+
+  navigator.sendBeacon(
+    '/metrics/inp',
+    JSON.stringify({
+      value: metric.value,
+      inputDelay: attribution.inputDelay,
+      processingDuration: attribution.processingDuration,
+      presentationDelay: attribution.presentationDelay,
+      scriptUrl: longest?.entry?.sourceURL,
+      forcedStyleAndLayout: longest?.entry?.forcedStyleAndLayoutDuration,
+      renderStyleMs,
+      renderLayoutMs,
+    }),
+  );
+});
+```
+
+- **마이크로태스크로 작업을 쪼개지 않는다**: `Promise.resolve().then(...)`으로 루프를 나눠도 같은 렌더링 턴의 마이크로태스크 체크포인트 안에서 계속 소비되므로 브라우저는 페인트 기회를 얻지 못한다.
+- **읽기와 쓰기를 한 루프에 섞지 않는다**: DOM 스타일을 바꾼 직후 `getBoundingClientRect()`나 `offsetHeight`를 읽으면 브라우저는 다음 페인트를 기다리지 못하고 즉시 레이아웃을 강제 계산한다.  
+  측정(Read)을 먼저 모으고 변경(Write)을 나중에 묶어야 Processing Duration이 줄어든다.
+
+---
+
+## Long Task 분할과 scheduler.yield()
+
+### 50ms 기준선과 setTimeout(0)의 한계
+
+RAIL 모델과 Long Tasks API는 메인 스레드를 **50ms 이상** 점유하는 단일 작업을 **Long Task**로 정의한다.  
+사용자가 작업 시작 직후 버튼을 눌렀다면 남은 실행 시간이 그대로 Input Delay가 되기 때문이다.
+
+전통적으로는 긴 루프를 `setTimeout(fn, 0)`으로 잘라 양보(yield)했다.  
+이 방식은 메인 스레드를 돌려주기는 하지만 두 가지 구조적 단점이 있다.
+
+1. **큐 맨 뒤 재배치**: `setTimeout(0)`으로 예약한 후속 작업은 매크로태스크 큐의 맨 끝으로 들어간다.  
+   그사이에 다른 스크립트나 서드파티 위젯이 예약한 타이머·네트워크 콜백이 줄 서 있으면 원래 하던 작업의 재개가 크게 늦어진다.
+2. **4ms 중첩 클램핑**: HTML 명세상 중첩 깊이 5회 이상인 타이머는 지연 시간을 0ms로 주더라도 최소 4ms로 강제 지연된다.
+
+<strong>`scheduler.yield()`</strong>는 이미 실행 중이던 작업을 잠시 멈추고 대기 중인 사용자 입력과 렌더링을 먼저 처리한 뒤, 나머지 후속 작업을 일반 매크로태스크보다 앞선 **연속(continuation) 우선순위**로 복귀시킨다.
+
+```mermaid
+flowchart TB
+  Start["Running Task (Chunk 1)"] --> Split{"Yield Strategy"}
+  Split -- "scheduler.yield()" --> Y1["1. Pending User Input & Paint"]
+  Y1 --> Y2["2. Yielded Continuation (Front)"]
+  Y2 --> Y3["3. Queued Third-Party Macrotasks"]
+  Split -- "setTimeout(0)" --> T1["1. Pending User Input & Paint"]
+  T1 --> T2["2. Queued Third-Party Macrotasks"]
+  T2 --> T3["3. setTimeout Continuation (Back + 4ms clamp)"]
+```
+
+전체 연산량 $W$를 청크 예산 $C$로 나누어 양보할 때 총 소요 시간과 최대 프레임 간격은 대략 다음과 같은 트레이드오프를 따른다.
+
+$$
+T_{\text{total}} = W + \left\lfloor \frac{W}{C} \right\rfloor \cdot (t_{\text{yield}} + t_{\text{queue}}), \qquad \max \Delta_{\text{frame}} \approx C + t_{\text{render}}
+$$
+
+청크 크기 $C$를 줄일수록 프레임 간격과 Input Delay는 낮아지지만 양보 횟수 $\lfloor W / C \rfloor$가 늘어 총 완료 시간은 조금 길어진다.  
+`scheduler.yield()`는 여기서 $t_{\text{queue}}$를 크게 줄여 반응성과 전체 처리 시간 사이의 손실을 최소화한다.
+
+### 실시간 Long Task 분할 비교 랩
+
+아래 랩은 실제 브라우저 메인 스레드에서 해시 혼합과 소수 판별 루프를 실행한다.  
+**연산 실행**을 누른 상태에서 **입력 응답 테스트 (+1)** 버튼을 여러 번 눌러 보면, `Sync Blocking`에서는 클릭이 멈췄다가 한꺼번에 처리되며 빨간 막대(`>= 50ms`)가 찍히고, `scheduler.yield()`에서는 청크 예산에 맞춰 프레임 간격과 입력 지연이 낮게 유지되는 차이를 실측할 수 있다.  
+`경합 매크로태스크 추가`를 켜 두면 `setTimeout(0)`이 다른 매크로태스크 뒤로 밀리며 총 시간이 더 늘어나는 현상도 함께 나타난다.
+
+<SchedulingInpLab lab="task-yield" />
+
+### scheduler.yield()와 우선순위 스케줄링 구현
+
+`scheduler.yield()`는 Chrome 129, Edge 129, Firefox 142에서 지원하지만 Safari에는 아직 없다.  
+따라서 반드시 기능 감지를 거치고 미지원 환경용 폴백을 두어야 한다.  
+아래 코드는 시간 기반 데드라인(50ms 또는 16ms)을 기준으로 양보하며, 폴백으로 4ms 타이머 클램핑을 피하는 `MessageChannel`(또는 단순 환경에서는 `setTimeout(0)`)을 사용한다.
+
+```ts title="yield-to-main.ts"
+function yieldViaMessageChannel(): Promise<void> {
+  if (typeof MessageChannel !== 'function') {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      channel.port2.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
+export async function yieldToMain(): Promise<void> {
+  if ('scheduler' in globalThis && typeof scheduler.yield === 'function') {
+    await scheduler.yield();
+    return;
+  }
+  await yieldViaMessageChannel();
+}
+
+export async function processItems(items: readonly number[], budgetMs = 50): Promise<void> {
+  let deadline = performance.now() + budgetMs;
+
+  for (const item of items) {
+    computeItem(item);
+    if (performance.now() >= deadline) {
+      await yieldToMain();
+      deadline = performance.now() + budgetMs;
+    }
+  }
+}
+```
+
+한 가지 구분할 점이 있다.  
+`scheduler.yield()`는 **이미 시작한 단일 작업**을 쪼개는 도구이며, 서로 다른 작업 흐름의 시작 순서를 제어하지는 않는다.  
+검색 인덱스 구축이나 로그 전송처럼 덜 급한 작업을 시작 전부터 뒤로 미루거나 실행 중 우선순위를 바꾸고 취소하려면 `scheduler.postTask()`와 `TaskController`를 함께 사용한다.  
+이때 `signal: controller.signal`을 넘기면서 별도 `priority` 옵션을 같이 지정하면 `controller.setPriority()`가 무시되므로, 동적 우선순위 변경이 필요할 때는 `priority`를 생략하고 `signal`만 전달한다.
+
+---
+
+## Web Worker와 Transferable Zero Copy 전송
+
+### 직렬화 복사와 소유권 이전의 메모리 차이
+
+작업량이 수백 밀리초를 넘어 수 초 단위에 이르면 메인 스레드에서 아무리 잘게 양보해도 전체 응답성과 배터리 효율이 떨어진다.  
+DOM에 직접 접근하지 않는 대용량 데이터 파싱, 압축, 이미지·오디오 필터링, 암호화 연산은 **Web Worker** 스레드로 완전히 분리하는 편이 낫다.
+
+다만 워커로 데이터를 옮기는 비용을 간과하면 오히려 메인 스레드가 멈출 수 있다.  
+기본 `worker.postMessage(data)`는 **Structured Clone 알고리즘**으로 데이터를 직렬화해 워커 힙에 복사한다.  
+버퍼 크기 $S$가 수십 메가바이트에 달하면 복사 자체가 메인 스레드에서 수십 밀리초를 소모하고 순간 메모리 점유량도 두 배 가까이 늘어난다.
+
+반면 `ArrayBuffer`, `MessagePort`, `ImageBitmap`, `OffscreenCanvas` 같은 **Transferable 객체**를 두 번째 인자(`transfer` 목록)에 넘기면 바이트를 복사하지 않고 메모리 소유권 포인터만 워커로 이전한다.
+
+$$
+T_{\text{clone}}(S) = O(S), \quad M_{\text{peak,clone}} \approx 2S \qquad \text{vs} \qquad T_{\text{transfer}}(S) = O(1), \quad M_{\text{peak,transfer}} \approx S
+$$
+
+소유권이 넘어간 직후 송신 측 `ArrayBuffer`는 **분리(Detached)** 상태가 되어 `byteLength`가 즉시 `0`으로 바뀐다.  
+두 스레드가 같은 버퍼를 동시에 수정해 데이터 레이스가 생기는 상황을 구조적으로 차단하기 위해서다.
+
+```mermaid
+flowchart LR
+  subgraph Clone["Structured Clone: postMessage(buf)"]
+    M1["Main Thread (16 MB)"] -- "Copy O(S)" --> W1["Worker Copy (16 MB)"]
+    M1 --> M1Keep["Main Still Holds 16 MB"]
+  end
+  subgraph Transfer["Transferable: postMessage(buf, [buf.buffer])"]
+    M2["Main Thread (16 MB)"] -- "Move Pointer O(1)" --> W2["Worker Owns 16 MB"]
+    M2 --> M2Det["Main Detached (0 B)"]
+  end
+```
+
+### 실시간 Web Worker 왕복 전송 랩
+
+아래 랩은 실제 인라인 `Blob` Web Worker를 생성해 `4MB` / `16MB` / `32MB` 크기의 `Uint8Array`를 왕복 전송한다.  
+워커는 전달받은 버퍼의 16구간 바이트 히스토그램과 체크섬을 계산한 뒤 결과를 메인 스레드로 돌려보낸다.  
+**Transferable 실행**을 누르면 `postMessage` 호출 직후 메인 스레드의 `byteLength`가 즉시 `0 B`로 분리되고, `postMessage` 호출 시간과 왕복 시간 차이를 `Structured Clone`과 직접 비교할 수 있다.
+
+<SchedulingInpLab lab="worker-transfer" />
+
+### 워커 오프로드 기준과 정리 패턴
+
+```ts title="transferable-worker.ts"
+const buffer = new Uint8Array(16 * 1024 * 1024);
+
+// Ownership moves to the worker; buffer.byteLength becomes 0 synchronously
+worker.postMessage({ buffer: buffer.buffer }, [buffer.buffer]);
+console.assert(buffer.byteLength === 0);
+
+// Inside the worker, transfer the processed buffer back to avoid a second copy
+self.onmessage = (event: MessageEvent<{ buffer: ArrayBuffer }>) => {
+  const view = new Uint8Array(event.data.buffer);
+  const checksum = computeChecksum(view);
+  self.postMessage({ checksum, buffer: view.buffer }, [view.buffer]);
+};
+```
+
+- **50ms / 250ms 경험 규칙**: 50ms 미만 작업은 동기 실행이 단순하고 빠르다.  
+  50ms에서 250ms 사이이며 DOM 상태와 맞물린 작업은 `scheduler.yield()` 분할이 알맞다.  
+  250ms를 넘거나 반복적인 바이너리·파싱 연산은 Web Worker로 보내는 편이 안정적이다.
+- **리소스 정리**: SPA 라우트 이동이나 컴포넌트 언마운트 시 `worker.terminate()`와 `URL.revokeObjectURL(blobUrl)`을 반드시 호출해야 유휴 워커 스레드와 메모리 누수를 막을 수 있다.
+- **진정한 공유 메모리가 필요할 때**: 소유권을 주고받는 대신 두 스레드가 동시에 읽고 써야 한다면 `SharedArrayBuffer`와 `Atomics`를 쓰되, Cross-Origin Isolation(`COOP` + `COEP` 헤더) 설정이 전제된다.
+
+---
+
+## Speculation Rules와 Navigation API 취소
+
+### eagerness 단계별 워터폴과 메모리 비용
+
+단일 페이지 내부의 응답성을 확보했다면, 다음 병목은 링크를 눌렀을 때 새 문서가 열리기까지의 대기 시간이다.  
+**Speculation Rules API**는 `<script type="speculationrules">` JSON 선언으로 브라우저가 사용자가 곧 방문할 문서를 미리 `prefetch`(HTML 문서만 다운로드)하거나 `prerender`(숨겨진 렌더러에서 하위 리소스와 초기 렌더링까지 준비)하도록 지시한다.
+
+브라우저는 `eagerness` 값에 따라 예측 시점을 조절한다.
+
+| eagerness | 트리거 시점 | 체감 대기 단축 | 메모리·트래픽 비용 | 적합한 대상 |
+| --- | --- | --- | --- | --- |
+| `conservative` | `pointerdown` / `touchstart` | 약 50–100ms (TCP·TTFB 일부) | 가장 낮음 | 링크가 많은 목록, 동적 페이지 |
+| `moderate` | 호버 약 200ms 유지 또는 `pointerdown` | 약 200–350ms | 낮음–중간 | 문서·블로그·일반 탐색 기본값 |
+| `eager` | 호버 직후(약 10ms) 등 약한 신호 | 높음 | 중간 | 탐색 확률이 높은 주요 메뉴 |
+| `immediate` | 규칙 파싱 직후 즉시 | 최대 (클릭 시 0ms 근접) | 가장 높음 | 다음 단계가 명확한 1–2개 경로 |
+
+### Navigation API와 AbortSignal 경합 취소
+
+클라이언트 라우팅이나 비동기 데이터 패칭이 잦은 화면에서는 사용자가 느린 페이지 A를 누른 직후 빠른 페이지 B로 마음을 바꾸는 경합(Race Condition)이 흔히 발생한다.  
+이전 요청을 취소하지 않으면 페이지 B가 먼저 화면에 그려진 뒤, 뒤늦게 도착한 페이지 A의 응답이 최신 화면을 덮어쓰는 **Stale Response Overwrite** 버그가 생긴다.
+
+**Navigation API**는 `navigate` 이벤트 핸들러에 현재 내비게이션 수명과 묶인 `event.signal`(`AbortSignal`)을 기본 제공한다.  
+새 내비게이션이 시작되면 브라우저는 이전 `event.signal`을 자동으로 중단(abort)하므로, `fetch(url, { signal: event.signal })`에 그대로 넘기기만 해도 구식 요청이 네트워크와 상태 반영 단계에서 즉시 정리된다.  
+Navigation API를 아직 지원하지 않는 환경에서도 동일한 패턴을 `AbortController`와 `AbortSignal.any([controller.signal, AbortSignal.timeout(ms)])` 조합으로 일관되게 구현할 수 있다.
+
+### 예측 로딩과 라우트 취소 랩
+
+아래 랩의 첫 번째 탭에서는 `eagerness`와 `prefetch` / `prerender`를 바꾸며 링크에 마우스를 올렸다가 클릭할 때 워터폴의 어느 구간이 클릭 전에 완료되는지 확인할 수 있다.  
+두 번째 탭에서는 **Abort 미적용**과 **AbortSignal 적용**을 전환하며 `A -> B 연속 클릭 재현`을 눌러 느린 응답(1200ms)이 빠른 응답(250ms)을 덮어쓰는 버그와 즉시 취소되는 로그를 비교해 볼 수 있다.
+
+<SchedulingInpLab lab="speculation-nav" />
+
+### 실무 도입 시 제외 규칙과 한계
+
+```html title="speculation-rules.html"
+<script type="speculationrules">
+{
+  "prefetch": [{
+    "tag": "docs-prefetch-eager",
+    "where": {
+      "and": [
+        { "href_matches": "/*" },
+        { "not": { "href_matches": "/logout" } },
+        { "not": { "href_matches": "/logout/*" } },
+        { "not": { "href_matches": "/admin" } },
+        { "not": { "href_matches": "/admin/*" } },
+        { "not": { "selector_matches": ".no-speculate" } }
+      ]
+    },
+    "eagerness": "eager"
+  }],
+  "prerender": [{
+    "tag": "docs-prerender-moderate",
+    "where": {
+      "and": [
+        { "href_matches": "/*" },
+        { "not": { "href_matches": "/logout" } },
+        { "not": { "href_matches": "/logout/*" } },
+        { "not": { "selector_matches": ".no-speculate" } }
+      ]
+    },
+    "eagerness": "moderate"
+  }]
+}
+</script>
+```
+
+- **단일 경로와 하위 와일드카드를 함께 제외한다**: `href_matches: "/logout/*"`는 `/logout` 자체와 일치하지 않는다.  
+  로그아웃, 장바구니 추가, 결제처럼 상태 변경 부작용이 있는 경로는 반드시 `"/logout"`과 `"/logout/*"` 두 패턴을 모두 제외해야 한다.
+- **MPA 전용 점진적 향상이다**: Speculation Rules는 문서 간 이동(MPA)을 대상으로 하며, 단일 문서 안에서 클라이언트 라우터만 교체하는 SPA에서는 기대대로 작동하지 않는다.  
+  브라우저별 동시 예측 한도(예: 비즉시 규칙 2건 FIFO 교체)도 있으므로 `immediate`는 핵심 경로 소수에만 제한한다.
+- **`AbortSignal.timeout()` 오류 구분**: 수동 `controller.abort()`는 `AbortError`를, `AbortSignal.timeout(ms)`는 `TimeoutError`를 발생시킨다.  
+  `AbortSignal.any()`로 두 신호를 합쳤다면 `catch` 블록에서 `error.name`을 구분해 사용자 취소와 시간 초과를 다르게 처리해야 한다.
+
+---
+
+## 실무 적용 기준과 브라우저 지원 현황
+
+| API / 기법 | 지원 현황 (2027년 1월 기준) | 권장 폴백 및 점진적 향상 |
+| --- | --- | --- |
+| **Event Timing API (INP)** | Baseline Newly Available (Chrome 76+, Edge 79+, Firefox 89+, Safari 26.2+) | `web-vitals` RUM 수집 |
+| **Long Animation Frames (LoAF)** | Chromium 전용 (Chrome/Edge 123+) | 선택적 진단 정보로 수집, 미지원 브라우저 무시 |
+| **`scheduler.yield()` / `postTask()`** | Chrome/Edge 129+, Firefox 142+, Safari 미지원 | 기능 감지 후 `MessageChannel` 또는 `setTimeout(0)` 폴백 |
+| **Web Worker + Transferable** | Baseline Widely Available | 모든 최신 브라우저에서 기본 사용 가능 |
+| **Speculation Rules API** | Chrome/Edge 109+, Firefox·Safari 미지원 | 미지원 브라우저는 `<script type="speculationrules">`를 안전하게 무시 |
+| **Navigation API (`event.signal`)** | Chrome/Edge 102+, Firefox·Safari 점진 확대 중 | `AbortController` + `AbortSignal.any()`로 동일 패턴 유지 |
+
+실무에서 응답성을 개선할 때는 추측으로 코드를 쪼개기 전에 다음 순서를 따르는 편이 효율적이다.
+
+1. **현장 계측부터 확보한다**: `onINP`와 LoAF 데이터로 병목이 Input Delay인지, Processing Duration인지, Presentation Delay인지 먼저 구분한다.
+2. **작업 시간으로 전략을 나눈다**: 50ms 미만은 그대로 두고, 50–250ms UI 연동 작업은 `scheduler.yield()`로 분할하며, 250ms 이상 순수 연산은 Web Worker와 Transferable로 옮긴다.
+3. **취소와 예측 로딩을 경계에 둔다**: 비동기 라우트·검색 요청은 `AbortSignal`로 경합을 차단하고, 정적·캐시 친화적인 MPA 페이지에는 `moderate` `prefetch`부터 단계적으로 Speculation Rules를 적용한다.
+
+---
+
+## 참고 자료
+
+- [web.dev — Interaction to Next Paint (INP)](https://web.dev/articles/inp)
+- [web.dev — Optimize long tasks](https://web.dev/articles/optimize-long-tasks)
+- [MDN — Prioritized Task Scheduling API (`scheduler.yield()`, `scheduler.postTask()`)](https://developer.mozilla.org/en-US/docs/Web/API/Prioritized_Task_Scheduling_API)
+- [MDN — Transferable objects](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects)
+- [MDN — Speculation Rules API](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API)
+- [MDN — Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API)
+- [W3C — Long Animation Frames API](https://w3c.github.io/long-animation-frames/)

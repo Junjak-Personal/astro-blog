@@ -1,0 +1,202 @@
+@import 'katex/dist/katex.min.css';
+
+.sched-lab {
+  color-scheme: light dark;
+  --lab-accent: #059669;
+  font-feature-settings: 'tnum' 1;
+}
+
+.dark .sched-lab {
+  --lab-accent: #34d399;
+}
+
+.sched-lab button,
+.sched-lab input[type='range'],
+.sched-lab input[type='checkbox'],
+.sched-lab input[type='text'],
+.sched-lab select {
+  touch-action: manipulation;
+}
+
+/* Consistent control heights: 32px desktop, 40px on coarse touch pointers */
+.sched-ctl {
+  min-height: 2rem;
+}
+
+.sched-ctl-sm {
+  min-height: 1.75rem;
+}
+
+@media (pointer: coarse) {
+  .sched-ctl {
+    min-height: 2.5rem;
+  }
+
+  .sched-ctl-sm {
+    min-height: 2.25rem;
+  }
+}
+
+.sched-range {
+  width: 100%;
+  height: 1.5rem;
+  accent-color: var(--lab-accent);
+}
+
+@media (pointer: coarse) {
+  .sched-range {
+    height: 2rem;
+  }
+}
+
+.sched-lab :focus-visible {
+  outline: 2px solid var(--lab-accent);
+  outline-offset: 2px;
+}
+
+/* Single-row accessible tablist with forced-colors-safe bottom rule */
+.sched-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: inline proximity;
+}
+
+.sched-tab {
+  position: relative;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+.sched-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid var(--lab-accent);
+}
+
+.sched-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sched-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sched-lab * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Isolate lab elements from .article-entry prose typography rules */
+.article-entry .sched-lab p,
+.article-entry .sched-lab ul,
+.article-entry .sched-lab ol,
+.article-entry .sched-lab dl {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.article-entry .sched-lab ul,
+.article-entry .sched-lab ol {
+  list-style: none;
+  padding: 0;
+}
+
+.article-entry .sched-lab li {
+  line-break: normal;
+}
+
+.article-entry .sched-lab h3,
+.article-entry .sched-lab h4,
+.article-entry .sched-lab h5,
+.article-entry .sched-lab h6 {
+  margin: 0;
+  line-height: 1.4;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.article-entry .sched-lab table {
+  margin: 0;
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.4;
+}
+
+.article-entry .sched-lab th,
+.article-entry .sched-lab td {
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid hsl(var(--border));
+  font-weight: inherit;
+}
+
+.article-entry .sched-lab th {
+  font-weight: 600;
+}
+
+.article-entry .sched-lab pre,
+.article-entry .sched-lab code,
+.article-entry .sched-lab kbd {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  box-shadow: none;
+}
+
+/* Prevent prose tables, inline code, KaTeX blocks, and Mermaid diagrams from overflowing 375px viewports */
+.article-entry > table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.article-entry p code,
+.article-entry li code,
+.article-entry td code,
+.article-entry th code {
+  overflow-wrap: anywhere;
+}
+
+.article-entry .katex-display {
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.45);
+  border: 1px solid hsl(var(--border) / 0.7);
+}
+
+.article-entry .katex-display > .katex {
+  max-width: none;
+}
+
+.article-entry .mermaid-diagram {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.article-entry .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
