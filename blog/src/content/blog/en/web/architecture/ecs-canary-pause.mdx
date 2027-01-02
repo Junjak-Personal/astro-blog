@@ -1,0 +1,307 @@
+---
+title: What if nobody downloads a spreadsheet during the canary?
+category: Web
+thumbnail: /images/blog/ecs-canary-pause.svg
+created: 2027-01-03
+updated: 2027-01-03
+tags: ['aws', 'ecs', 'canary', 'backend', 'infrastructure', 'postgresql', 'ai']
+description: Use Amazon ECS pause hooks before shifting 5% and 100% of traffic to check Excel exports and PostgreSQL connection headroom.
+---
+
+import InfraLab from '@/components/Blog/InfraPost/InfraLab.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+<TableOfContents>
+- When does a running version reach users
+  - Compare four strategies
+  - Where the five percent applies
+- How 100 requests per second can miss a code path
+  - Reaching the code versus detecting a defect
+- Two pauses before traffic shifts
+  - Wire the service to the load balancer
+- Open the file before the first approval
+  - A healthy task can still return a broken file
+- Check the denominator before the second approval
+  - Compare like with like
+  - Five decisions at the same traffic volume
+  - Recheck the deployment before approval
+- Rehearse the rollback
+  - The five minutes after cutover
+</TableOfContents>
+
+> Written with AI. Traffic and database figures are hypothetical.
+
+Suppose we change a Spring Boot export to read 500 rows at a time.  
+We send 5% of traffic to the new revision. Ten minutes later it has served 3,000 requests without a single 5xx. Should we send it the remaining 95%?
+
+I want one more number. **How many spreadsheets with more than 500 rows did the new revision produce?**
+
+## When does a running version reach users
+
+Four API tasks serve v1. Pushing a v2 image to a registry does not send requests to it. Even four running v2 tasks can sit idle. What delivers the first request?
+
+ECS runs containers in **tasks**. The Application Load Balancer (ALB) forwards HTTP requests to **target groups** of registered IPs and ports. Blue is the current version. Green is the candidate. A **canary deployment** exposes green to a small share of live requests, observes the results and then shifts the remainder. The first users can still receive a broken file.
+
+### Compare four strategies
+
+Move the clock from five to fifteen minutes. The top row shows task versions. The others show traffic weights. The illustrative twenty-minute timeline is independent of the ECS timers later in the article.
+
+<InfraLab lab="strategies" />
+
+| Strategy | Example | Trade-off |
+| --- | --- | --- |
+| [Rolling](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html) | Replace one task at a time | Can limit extra capacity. One of four tasks does not guarantee 25% of requests. |
+| [Blue/green cutover](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-blue-green.html) | Test separately and switch once | Simple if test traffic is representative. First live exposure is 100%. |
+| [Linear](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_LinearConfiguration.html) | Add 25 percentage points every five minutes | Observe bottlenecks under rising load. |
+| Canary | Hold at 5% and move the remaining 95% | Catches some errors early but can miss full-load failures. |
+
+Blue and green environments can also support canary traffic shifts. The blue/green row shows an all-at-once switch.
+
+### Where the five percent applies
+
+```text
+production :443  →  A (95)  →  v1 · 4 tasks
+                  ↘ B ( 5)  →  v2 · 4 tasks
+test rule        →  B (100) →  v2 · 4 tasks
+```
+
+Production rules weight the two groups 95 to 5. A restricted test rule targets B only. Label those requests separately so they do not inflate production counts.
+
+Weights do not pin five of every hundred people. A user could list files on v1 and download on v2. If users or tenants must stay together, evaluate routing and session compatibility. If only v2 writes a new session format, v1 may lose the login on the next request. Both versions need to read shared sessions and records.
+
+## How 100 requests per second can miss a code path
+
+An open dashboard polls all day. Someone might click Export only at month end.
+
+| Requests in ten minutes | Total | Expected on new revision |
+| --- | ---: | ---: |
+| All API calls | 60,000 | 3,000 |
+| Excel exports | 20 | 1 |
+| Exports over 500 rows | 4 | 0.2 |
+
+If each request independently has a 5% chance of reaching the new revision, the probability that all 20 exports miss it is `0.95 ** 20 ≈ 35.8%`.  
+For the four exports that cross the page boundary, that probability rises to **81.5%**.
+
+It takes **59 eligible requests** to have a better than 95% chance of exercising the new path at least once. Even then, we still need to check the contents. Target group stickiness can also invalidate the independence assumption.
+
+The horizontal axis counts large exports. The vertical axis shows the chance of zero hits on green. Keep the share at 5% and move from 4 to 59 requests. The dashed line marks 5% risk.
+
+<InfraLab lab="samples" />
+
+### Reaching the code versus detecting a defect
+
+The 59 requests only address reaching v2 once. Suppose each large export on v2 has an independent 1% chance of corruption and the check always detects it. Twenty verified files give a detection probability of `1 - 0.99 ** 20 ≈ 18.2%`.
+
+| Verified files on v2 | Chance of catching at least one defect |
+| ---: | ---: |
+| 20 | 18.2% |
+| 100 | 63.4% |
+| 299 | 95.0% |
+
+A template-specific bug may never surface in 299 runs of another template. Force known boundary cases in tests and use live traffic for unexpected combinations.
+
+At four eligible requests in ten minutes and a 5% share, v2 expects 1.2 per hour. Collecting 20 takes about 16 hours and 40 minutes on average. Reconsider the sample target before relying on ten minutes of observation and a fifteen-minute approval window.
+
+## Two pauses before traffic shifts
+
+Amazon ECS added [native canary deployments in October 2025](https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-ecs-built-in-linear-canary-deployments/) and [pause hooks in May 2026](https://aws.amazon.com/about-aws/whats-new/2026/05/amazon-ecs-pause-continue-deployments/). A deployment can now wait for an external test runner.
+
+The key detail is that [PRE_PRODUCTION_TRAFFIC_SHIFT](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/pause-lifecycle-hooks.html) runs **before each shift**. One hook gives us two distinct decisions.
+Blue is the old revision and green is the new one. Approve the first shift, then let the second pause time out. Where does traffic go?
+
+<InfraLab lab="rollout" />
+
+| Stage | Old / new traffic | Check |
+| --- | --- | --- |
+| First pause | 100:0 | Export through the test route |
+| First approval | 95:5 for ten minutes | Requests and errors by revision, pool wait time |
+| Second pause | Hold at 95:5 | Which operations actually ran? |
+| Second approval | 0:100 for five minutes | Observe full load before retiring the old tasks |
+
+This fragment assumes the ECS deployment controller, two ALB target groups and separate production and test rules.
+
+```json
+{
+  "deploymentConfiguration": {
+    "strategy": "CANARY",
+    "canaryConfiguration": {
+      "canaryPercent": 5,
+      "canaryBakeTimeInMinutes": 10
+    },
+    "bakeTimeInMinutes": 5,
+    "lifecycleHooks": [
+      {
+        "targetType": "PAUSE",
+        "lifecycleStages": ["PRE_PRODUCTION_TRAFFIC_SHIFT"],
+        "timeoutConfiguration": {
+          "timeoutInMinutes": 15,
+          "action": "ROLLBACK"
+        }
+      }
+    ]
+  }
+}
+```
+
+The [two bake times](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/canary-deployment.html) cover ten minutes at 5% and five minutes after full cutover. Each pause has its own 15-minute deadline.  
+If the second approval takes 12 minutes, the new revision serves 5% of traffic for about 22 minutes. Downloads continue while we decide.
+
+### Wire the service to the load balancer
+
+The deployment settings alone do not identify the traffic paths. This [load balancer configuration](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_AdvancedConfiguration.html) belongs to the same service. Angle brackets stand for resource identifiers.
+
+```json
+{
+  "loadBalancers": [{
+    "targetGroupArn": "<target-group-A-arn>",
+    "containerName": "api",
+    "containerPort": 8080,
+    "advancedConfiguration": {
+      "alternateTargetGroupArn": "<target-group-B-arn>",
+      "productionListenerRule": "<production-rule-arn>",
+      "testListenerRule": "<test-rule-arn>",
+      "roleArn": "<ecs-infrastructure-role-arn>"
+    }
+  }]
+}
+```
+
+- The two target groups alternate roles. Verify the revision and registered targets for each deployment.
+- The production rule handles regular requests. The optional test rule enables the preflight checks in this example.
+- The infrastructure role allows ECS to adjust routing. The application task role has a different purpose.
+- Match container name and port to the task definition. Use IP targets for both groups with Fargate and awsvpc.
+
+[Weighted forwarding](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html) does not automatically fail over to the healthy group when another group is empty or entirely unhealthy. Plan health checks, deployment failure conditions and actual traffic reversal separately.
+
+Also check who writes the weights. If a Terraform plan proposes resetting an active 95:5 split to 100:0, pause the infrastructure change. Agree on ownership and inspect the next plan after rollout.
+
+## Open the file before the first approval
+
+Export a fixed dataset with IDs 1 through 1,001 in ascending order. The third page should contain just one record.  
+If the second page starts at 500 again and the last page goes missing, the file contains two copies of 500 and no 1,001. The row count still passes.
+
+Have CI check the build ID on the test response, parse the workbook and pass the numeric IDs without the header to this Kotlin function.
+
+```kotlin
+fun verifyExport(ids: List<Int>) {
+    check(ids.size == 1_001)
+    ids.forEachIndexed { index, id ->
+        check(id == index + 1) {
+            "row=${index + 1}, expected=${index + 1}, actual=$id"
+        }
+    }
+}
+```
+
+This identifies the first mismatch. For a real workbook, also check a few cells where blanks and zeros or formulas and cached values might look identical.
+
+**New tasks can already connect to PostgreSQL at 0% production traffic.**  
+With one pool of 12 connections per task, four old and four new tasks raise the combined ceiling from 48 to 96. If other services and administrative reserves leave this API 80 connections, the ceiling exceeds its budget by 16.  
+Actual usage depends on pool settings and load. Check the ceiling before deployment and watch open connections and acquisition latency during rollout.
+
+Each square is one connection. Lower the pool size from 12 to 10. The red squares disappear, but there is still no headroom.
+
+<InfraLab lab="pool" />
+
+### A healthy task can still return a broken file
+
+A 200 from `/health` says little about row 501. Expand the preflight checks.
+
+| Check | Input | Investigate |
+| --- | --- | --- |
+| Routing | Expected and actual build IDs | Rule priority, Host and cache hits |
+| Boundaries | 499, 500, 501, 1,000 and 1,001 rows | Last page, duplicate IDs, gaps and ordering |
+| Permissions | Two test accounts with different access | Query filters and cache isolation |
+| Completion | Download the final asynchronous export | Queue delay, worker version, storage and parsing |
+
+Keep fixtures isolated from customer records. A 202 acknowledges submission. Follow the job ID to the final file. ALB weights do not govern workers consuming a queue, so record the worker version too.
+
+## Check the denominator before the second approval
+
+One failed download among 60,000 requests is easy to miss. It could also be the only large export attempted on the new revision.
+
+| Large exports on the new revision | Example decision |
+| --- | --- |
+| One attempt, one failure | Roll back |
+| No attempts | Repeat the test export and record zero real samples |
+| File passes, pool waits spike | Hold and compare with the old revision |
+
+If real samples are mandatory, withhold approval until they arrive. The example rolls back after 15 minutes without a decision. For a month-end feature, schedule the rollout accordingly or agree on a reproducible test in advance.
+
+### Compare like with like
+
+Use the same observation window, operation and row-count bucket for both revisions. A simple list on v1 and a large export on v2 are poor latency comparisons.
+
+| Signal | Question |
+| --- | --- |
+| [ALB metrics](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html) | Did the ALB produce the error (`HTTPCode_ELB_5XX_Count`) or did a target return it (`HTTPCode_Target_5XX_Count`)? |
+| Attempts and completions | How many v2 exports started and how many are pending? |
+| Latency | Did both p95 and the slowest individual request get worse? |
+| Database | Is connection acquisition slow only on v2 or also on v1? |
+
+About 95% of observed durations fall at or below p95. Four observations make that estimate unstable. Completed requests omit the slowest unfinished work, so track the age of pending jobs.
+
+### Five decisions at the same traffic volume
+
+In this busier example, 0 to 20 of 60,000 requests are large exports on v2. Other requests have no 5xx. Expected file contents and the other operational signals are available.
+
+<InfraLab lab="decision" />
+
+Missing rows yields zero 5xx and a 5% export failure rate. One HTTP error is about 0.0017% across all requests. A dash means the rate is undefined. Twenty attempts illustrate a policy. They are insufficient for reliable detection of a 1% defect. Choose criteria based on impact, baseline, volume and acceptable delay.
+
+```text
+if confirmed_data_loss or confirmed_v2_failure:
+    ROLLBACK
+elif missing_metrics or attempts < 20 or pending > 0:
+    HOLD
+elif latency_regression or db_pressure:
+    HOLD
+else:
+    CONTINUE
+```
+
+HOLD is an internal decision. ECS accepts CONTINUE or ROLLBACK. Leave the hook waiting and reassess before expiry. This example rolls back after fifteen minutes.
+
+### Recheck the deployment before approval
+
+[CloudWatch alarms for ECS deployments](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-alarm-failure.html) can trigger failure and rollback. The earlier JSON omits alarms. Check their status before starting because ECS can ignore alarm configuration if an alarm is already in ALARM. Missing data is not a passing check.
+
+Set `DEPLOYMENT_ARN` to the service deployment ARN. Use the current `AWAITING_ACTION` hook ID for `HOOK_ID`.
+
+```bash
+aws ecs describe-service-deployments \
+  --service-deployment-arns "$DEPLOYMENT_ARN" \
+  --query 'serviceDeployments[0].lifecycleHookDetails'
+```
+
+After validation, call [continue-service-deployment](https://docs.aws.amazon.com/cli/latest/reference/ecs/continue-service-deployment.html). To reverse the rollout, change the final argument to `ROLLBACK`.
+
+```bash
+aws ecs continue-service-deployment \
+  --service-deployment-arn "$DEPLOYMENT_ARN" \
+  --hook-id "$HOOK_ID" \
+  --action CONTINUE
+```
+
+The second pause has **the same deployment ARN and a new hook ID**. Deduplicating by deployment ARN alone skips the second approval.  
+When consuming EventBridge `ECS Hook State Change` events, record the pair and recheck status and expiry just before acting.
+
+## Rehearse the rollback
+
+In staging, deliberately let the second approval expire. Verify that traffic returns to the old revision and it can still produce the same 1,001 rows.
+
+This matters when Flyway has already changed PostgreSQL. Routing traffic back leaves those changes in place. Keep columns the old code reads, add and backfill their replacements, then drop the originals in a later release once rollback no longer needs them.
+
+A rollback cannot fix a spreadsheet someone has already downloaded. The first check I would automate is reading **row 501 before the first approval**.
+
+### The five minutes after cutover
+
+At constant volume, green receives roughly twenty times as many requests at 100% as at 5%. CPU or the connection pool can suddenly saturate.
+
+1. Check the production rule and the build ID in actual responses.
+2. Compare completions, pending job age, pool waits and errors across the switch.
+3. Use the control appropriate to the current deployment stage for rollback. A completed approval hook cannot be reused. After reversal verify both the old build ID and the exported file.
+
+After blue tasks terminate, recovery may require redeploying the previous image. Retain the image, task definition and compatible schema. Review generated files and queued jobs separately.
+
+With 3,000 successful requests and zero large exports, export quality is still unknown. Exercise the 1,001-row fixture first. If real samples are essential, retry during a busy window.

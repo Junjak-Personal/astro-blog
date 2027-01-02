@@ -1,0 +1,28 @@
+---
+import { getLocaleFromUrl } from '@/i18n';
+import { Pool, Rollout, Samples } from './Canary';
+import { FirstPlan } from './FirstPlan';
+import { Network } from './Network.tsx';
+import { Decision, Strategies } from './Release';
+import { Drift, Rename, Replace } from './Terraform';
+
+interface Props {
+  lab: 'samples' | 'rollout' | 'pool' | 'drift' | 'rename' | 'replace' | 'network' | 'first' | 'strategies' | 'decision';
+}
+
+const { lab } = Astro.props;
+const locale = getLocaleFromUrl(Astro.url);
+---
+
+{lab === 'samples' && <Samples locale={locale} client:visible />}
+{lab === 'rollout' && <Rollout locale={locale} client:visible />}
+{lab === 'pool' && <Pool locale={locale} client:visible />}
+{lab === 'drift' && <Drift locale={locale} client:visible />}
+{lab === 'rename' && <Rename locale={locale} client:visible />}
+{lab === 'replace' && <Replace locale={locale} client:visible />}
+
+{lab === 'network' && <Network locale={locale} client:visible />}
+
+{lab === 'first' && <FirstPlan locale={locale} client:visible />}
+{lab === 'strategies' && <Strategies locale={locale} client:visible />}
+{lab === 'decision' && <Decision locale={locale} client:visible />}
