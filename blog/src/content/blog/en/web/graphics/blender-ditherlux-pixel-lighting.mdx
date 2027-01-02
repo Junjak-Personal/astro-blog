@@ -1,0 +1,225 @@
+---
+title: 2.5D Pixel Lighting with Blender & WebGL2
+category: Web
+thumbnail: /images/blog/blender-ditherlux/thumb-blog-v1.webp
+created: 2027-01-02
+updated: 2027-01-02
+tags: ['blender', 'webgl2', 'glsl', 'pixel-art', 'dithering', 'ditherlux', 'ai']
+description: Baking crisp albedo, camera-space normal, and emission pixel strips in headless Blender 5.3.1 and lighting them in real time with WebGL2 Bayer 4×4 dithering.
+---
+
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+> This post, its baking pipeline, and the shader implementation were written and built with AI assistance.
+
+<TableOfContents>
+- Overview
+- Baking Crisp Pixel Sprites in Headless Blender 5.3.1
+  - Why Bake 2D Pixels from 3D Geometry
+  - Zero-Antialiasing Cycles 1-Sample Setup
+- Aligning Albedo, Camera-Space Normal, and Emission Strips
+  - Three Synchronized Passes per Asset
+  - Verifying Axis Orientation with a Sphere Self-Test
+- Real-Time WebGL2 2.5D Normal-Mapped Bayer 4×4 Dithering
+  - Quantizing Lambert Diffuse and Blinn-Phong Specular
+  - Core GLSL in ditherlux/lighting
+- Visual Comparisons and Game VFX Sprites
+  - Flat 2D vs 2.5D Normal Lit Comparison
+  - Bar Kachizip VFX Contact Sheet
+- Interactive Playground and Links
+</TableOfContents>
+
+## Overview
+
+Placing dynamic lights over flat 2D pixel art often flattens the scene because every pixel receives brightness solely by radial distance.  
+Without surface orientation data, left-facing and right-facing walls respond identically to a moving lamp.
+
+A clean way to restore volume without abandoning crisp pixel aesthetics is 2.5D normal-mapped lighting.  
+Hand-painting consistent normal maps across a 16-frame 360° turntable or volumetric VFX sequence is slow and error-prone.
+
+This post walks through baking pixel-aligned **Albedo**, **Camera-Space Normal**, and **Emission** sprite strips in headless **Blender 5.3.1**, then lighting them in real time with a zero-dependency WebGL2 4×4 Bayer dithering shader (`ditherlux/lighting`).  
+You can test the live shader and move the 3D light yourself in the [2.5D Pixel Diorama Lab](/en/playground/pixel-normal-lab).
+
+```mermaid
+flowchart LR
+  A["Blender 5.3.1 Headless<br/>(Cycles 1-sample, Box 0.01)"] --> B["Albedo Strip<br/>(RGBA, Nearest)"]
+  A --> C["Camera-Space Normal Strip<br/>(+X Right, +Y Up, +Z Cam)"]
+  A --> D["Emission Mask Strip<br/>(Unlit Neon / Windows)"]
+  B --> E["WebGL2 Single Pass<br/>(ditherlux/lighting)"]
+  C --> E
+  D --> E
+  E --> F["2.5D Bayer 4x4 Lit Output<br/>+ Bloom + Wet Reflection"]
+```
+
+---
+
+## Baking Crisp Pixel Sprites in Headless Blender 5.3.1
+
+### Why Bake 2D Pixels from 3D Geometry
+
+Hand-pixelling still works best for expressive key frames and small icons.  
+However, rendering from 3D meshes and physics simulations becomes far more reliable for several specific categories.
+
+- 16-frame 360° turntable props such as bar dioramas, oak barrels, whisky bottles, and record players.  
+- Dynamic VFX sequences like volumetric smoke, ice splashes, and golden sparks where silhouette density changes every frame.  
+- Multi-pass normal maps where every beveled edge and angled roof must stay mathematically consistent with the albedo sprite.
+
+Using an orthographic camera and deterministic turntable angles guarantees uniform pixel density across every frame.  
+Rendering the albedo, normal, and emission passes from the exact same camera eliminates any sub-pixel drift between maps.
+
+### Zero-Antialiasing Cycles 1-Sample Setup
+
+Default 3D render settings introduce semi-transparent fringes along silhouettes, which muddies low-resolution pixel art.  
+In headless Blender CLI, launch with `--background --factory-startup` to avoid user preference drift, then lock down Cycles sampling, pixel filtering, and color management.
+
+```bash title="bake-command.sh"
+blender --background --factory-startup --python bake_pixel_sprites.py
+```
+
+Three settings matter most for sharp pixel output.
+
+- **Single sample with denoising disabled**: Set `cycles.samples = 1` and `cycles.use_denoising = False` so Cycles never blends neighboring sub-pixels.  
+- **Box pixel filter width `0.01`**: Switch `pixel_filter_type` to `'BOX'` and `pixel_filter_width` to `0.01` to disable anti-aliasing completely.  
+- **`Standard` view transform**: AgX and Filmic apply non-linear tone curves that distort both palette colors and encoded normal channels, so keep `view_transform = 'Standard'`.
+
+```python title="cycles_pixel_setup.py"
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 1
+scene.cycles.use_denoising = False
+scene.cycles.pixel_filter_type = 'BOX'
+scene.cycles.pixel_filter_width = 0.01
+scene.render.film_transparent = True
+scene.view_settings.view_transform = 'Standard'
+scene.view_settings.look = 'None'
+```
+
+Packing the resulting frames into horizontal strips produces zero-AA PNG sheets (`2048×128` for `128×128` dioramas and `1024×64` for `64×64` props) ready for `gl.NEAREST` sampling.
+
+---
+
+## Aligning Albedo, Camera-Space Normal, and Emission Strips
+
+### Three Synchronized Passes per Asset
+
+Each animated asset exports three identically laid-out sprite strips.
+
+- **Albedo (`*-albedo.png`)**: Unshaded base surface color with no baked directional shadows.  
+- **Camera-Space Normal (`*-normal.png`)**: Surface direction encoded into RGB relative to the camera.  
+  Transparent background pixels (`alpha <= 0.05`) fall back to flat `(0, 0, 1)` in the fragment shader.  
+- **Emission (`*-emission.png`)**: Self-lit details such as neon signs, warm bar windows, and streetlamps.  
+  These pixels bypass ambient darkening and feed directly into the bloom pass.
+
+### Verifying Axis Orientation with a Sphere Self-Test
+
+The most common normal-map bug is an inverted Y channel or mixing world-space normals with screen-space light vectors.  
+Our camera-space convention encodes surface vectors as follows.
+
+| Surface Direction | Normal Vector $(N_x, N_y, N_z)$ | Encoded RGB | Visual Color |
+| :--- | :--- | :--- | :--- |
+| Right-facing | $(+1, 0, 0)$ | `(255, 128, 128)` | Pink / Red |
+| Up-facing | $(0, +1, 0)$ | `(128, 255, 128)` | Lime / Green |
+| Camera-facing | $(0, 0, +1)$ | `(128, 128, 255)` | Periwinkle / Blue |
+
+Before baking assets, the script renders a calibration sphere and asserts five sample pixels (left, right, top, bottom, center).  
+Right-side samples must exceed `0.8` in red, top-side samples must exceed `0.8` in green, and the center pixel must match `(0.5, 0.5, 1.0)`.  
+Inside the WebGL2 shader, canvas coordinates (`+Y` downward) convert cleanly to camera normal space (`+Y` upward) by flipping the vertical delta via `vec2(pr.x - fragPx.x, fragPx.y - pr.y)`.
+
+---
+
+## Real-Time WebGL2 2.5D Normal-Mapped Bayer 4×4 Dithering
+
+### Quantizing Lambert Diffuse and Blinn-Phong Specular
+
+Smooth floating-point lighting gradients clash with chunky low-res sprites.  
+Quantizing both Lambertian diffuse shading and Blinn-Phong specular highlights through a **4×4 Ordered Bayer Matrix** keeps lighting locked to the pixel grid.
+
+Given surface normal $\mathbf{N}$, normalized 3D light vector $\mathbf{L}$, and half-vector $\mathbf{H} = \operatorname{normalize}(\mathbf{L} + \mathbf{V})$, each light contributes diffuse and specular energy.
+
+$$
+I_{\text{diff}} = f_{\text{falloff}} \cdot \max(\mathbf{N} \cdot \mathbf{L},\, 0), \qquad
+I_{\text{spec}} = f_{\text{falloff}} \cdot \max(\mathbf{N} \cdot \mathbf{H},\, 0)^{p} \cdot k_s
+$$
+
+Each continuous intensity $x \in [0, 1]$ is quantized at integer pixel coordinates $(p_x, p_y)$ using Bayer threshold $b(p_x, p_y) \in (0, 1)$ and step count $S$.
+
+$$
+Q(x) = \operatorname{clamp}\!\left(\frac{\lfloor x \cdot S + b(p_x, p_y) \rfloor}{S},\; 0,\; 1\right)
+$$
+
+### Core GLSL in ditherlux/lighting
+
+This compositor powers `ditherlux/lighting` inside the zero-dependency TypeScript library [`ditherlux`](https://github.com/Junjak-Personal/ditherlux) (~9.09 kB gzipped).  
+A single fullscreen-triangle pass samples the albedo, normal, and emission textures with `gl.NEAREST`, evaluates up to 16 dynamic lights with per-light Z height, adds unlit emission, and composites an 8-tap emissive bloom and wet-surface reflection band.
+
+```glsl title="pixelLightingFragment.glsl"
+vec3 rawN = normalize(vec3(
+  normalSample.rg * 2.0 - 1.0,
+  max(normalSample.b * 2.0 - 1.0, 0.05)
+));
+vec3 N = normalize(vec3(
+  rawN.xy * normalStrength,
+  mix(1.0, rawN.z, min(normalStrength, 1.0))
+));
+
+// Convert canvas +Y down into camera normal +Y up
+vec2 delta = vec2(pr.x - fragPx.x, fragPx.y - pr.y) * invMaxDim;
+vec3 L = normalize(vec3(delta, max(uLightZ[i], 0.02)));
+
+float ndl = max(dot(N, L), 0.0);
+float diff = clamp(floor((smoothFalloff * ndl) * ditherSteps + dither) / ditherSteps, 0.0, 1.0);
+
+vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+float rawSpec = pow(max(dot(N, H), 0.0), specPower) * specStrength;
+float spec = clamp(floor((smoothFalloff * rawSpec) * ditherSteps + dither) / ditherSteps, 0.0, 1.0);
+
+// Add unlit emissive pixels after ambient shading
+if (uHasEmissionMap == 1 && emissionSample.a > 0.005) {
+  lit += emissionSample.rgb * (emissionSample.a * uNormalParams.w);
+}
+```
+
+Because emissive pixels are added after ambient attenuation and sampled again in the bloom kernel, neon signage and warm bar interiors stay luminous even in deep midnight shadows.
+
+---
+
+## Visual Comparisons and Game VFX Sprites
+
+### Flat 2D vs 2.5D Normal Lit Comparison
+
+Comparing the exact same Midnight Bar Diorama and light position with and without the normal map highlights how much depth surface orientation adds.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-flat-compare-v1.webp" alt="Flat 2D lighting comparison where a left-side point light washes evenly across both walls of the pixel bar diorama" width={1280} height={800} />
+
+In **Flat 2D** mode, light falls off purely by radial distance, so both sides of the corner building appear similarly bright and architectural relief disappears.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-normal-lit-v1.webp" alt="2.5D Normal Lit mode showing the left wall and striped awning catching warm Bayer-dithered light while the right wall drops into cool shadow" width={1280} height={800} />
+
+Enabling **2.5D Normal Lit** separates the geometry immediately.  
+The left facade and striped awning catch crisp Bayer-dithered light, the right facade recedes into cool midnight shadow, and the emissive rooftop sign reflects cleanly on the wet plaza below.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-normal-map-v1.webp" alt="Camera-space normal map debug view of the Midnight Bar Diorama with green upward roofs, pink right walls, and blue left walls" width={1280} height={800} />
+
+Switching to the **Normal Map** debug view confirms crisp per-pixel orientation: green roofs (`+Y`), pink right faces (`+X`), and blue-violet left faces (`-X`) with zero anti-aliasing bleed.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-trio-lit-v1.webp" alt="Single-Malt Bottle, Midnight Bar Diorama, and Cocktail Glass lit together under orbiting amber and cyan 2.5D lights" width={1280} height={800} />
+
+When the Single-Malt Bottle, Midnight Bar Diorama, and Cocktail Glass share the same turntable stage, cylindrical glass highlights and sharp architectural facades respond naturally to the same moving lights.
+
+### Bar Kachizip VFX Contact Sheet
+
+The same headless Blender 5.3.1 pipeline also drives real VFX sequences and rotating prop sprites for the personal web game [Bar Kachizip](https://bar-kachizip.marunaru.com).
+
+<ImageLoader src="/images/blog/blender-ditherlux/blender-fx-sprites-v1.webp" alt="Contact sheet of Blender 5.3.1 baked smoke puffs, ice splashes, golden sparkles, and 16-frame albedo plus normal strips for a whisky bottle, oak barrel, and turntable" width={2064} height={1136} />
+
+The upper rows show volumetric smoke, ice splashes, and golden spark bursts captured from 3D particle rigs with the 1-sample Box filter.  
+The lower rows pair 16-frame albedo and camera-space normal strips for a whisky bottle, oak barrel, and record turntable ready for real-time 2.5D shading.
+
+---
+
+## Interactive Playground and Links
+
+- [2.5D Pixel Diorama Lab (Playground)](/en/playground/pixel-normal-lab) — Move the 3D light interactively over the Blender 5.3 sprites and toggle between 2.5D Normal Lit, Flat 2D, Normal Map, Emission, Albedo, and rain or snow.  
+- [ditherlux on GitHub](https://github.com/Junjak-Personal/ditherlux) — Zero-dependency TypeScript and WebGL2 library for 2D/2.5D pixel lighting, Bayer dithering, curl-noise particles, weather, and springs.  
+- [ditherlux on npm](https://www.npmjs.com/package/ditherlux) — Package registry page.  
+- [Bar Kachizip](https://bar-kachizip.marunaru.com) — Personal pixel-art cocktail bar web game using this Blender sprite workflow.

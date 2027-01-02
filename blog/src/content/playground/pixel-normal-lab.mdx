@@ -1,0 +1,21 @@
+---
+title: 2.5D 픽셀 디오라마 라이팅 랩
+duration: 2027-01-02 ~ 진행 중
+techStacks: ['typescript', 'react', 'tailwindcss']
+thumbnail: /images/playground/pixel-normal-lab/thumb-lab-v1.webp
+description: Blender 5.3으로 베이크한 픽셀 스프라이트와 노말 맵에 WebGL2 Bayer 4×4 디더링 2.5D 조명을 실시간으로 비춰 봅니다.
+---
+
+import PixelNormalLab from '@/components/Playground/PixelNormalLab/PixelNormalLab';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>Blender 5.3에서 뽑은 알베도·노말·발광 스프라이트를 WebGL2 2.5D Bayer 디더링 셰이더로 비추는 실험실입니다.</p>
+</div>
+
+> 이 플레이그라운드는 AI로 작성·구현했습니다.
+
+<PixelNormalLab locale="ko" client:load />
+
+포인터를 캔버스 위로 움직이거나 터치해 3D 광원을 옮기고, **2.5D 노말 조명**과 **플랫 2D (비교)**, **노말 맵**, **발광 마스크** 버퍼를 전환하며 차이를 확인할 수 있습니다.  
+제작 파이프라인과 GLSL 셰이더 구조는 [Blender와 WebGL2로 2.5D 픽셀 조명 만들기](/blog/web/graphics/blender-ditherlux-pixel-lighting) 글과 [ditherlux](https://github.com/Junjak-Personal/ditherlux) 저장소에서 자세히 다룹니다.
