@@ -1,0 +1,431 @@
+---
+title: Getting started with Terraform — why does ECS show six tasks when the code says two?
+category: Web
+thumbnail: /images/blog/terraform-plan.svg
+created: 2027-01-03
+updated: 2027-01-03
+tags: ['terraform', 'iac', 'aws', 'ecs', 'infrastructure', 'backend', 'ai']
+description: Learn Terraform plans and state locally, then assemble a shared VPC, internal ALB, ECS Fargate and RDS and trace a failing request.
+---
+
+import InfraLab from '@/components/Blog/InfraPost/InfraLab.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+<TableOfContents>
+- What Terraform manages
+  - Who changes AWS and when
+- Between code and running infrastructure
+  - Reading an unfamiliar repository
+- Create a resource without AWS
+  - Editing a file after saving the plan
+- How one number can trigger deletion
+  - Read the symbol beside each address
+- What happens after a console change
+  - Investigating drift
+- Rename without rebuilding
+- Manage an API and a worker together
+  - Follow HCL from input to output
+  - Changing values versus changing keys
+- Connect a VPC to RDS one layer at a time
+  - Place resources in a VPC and subnets
+  - How the ALB chooses a destination
+  - How ECS registers the application
+  - Allow the application to reach RDS
+  - Find the shared resources in a real repository
+- Taking over existing infrastructure
+  - Look up or take ownership
+  - Locks and partial failures
+- Your first infrastructure review
+</TableOfContents>
+
+> Written and illustrated with AI. The browser labs are simulations. The local examples were checked with Terraform CLI 1.14.9.
+
+On Monday morning, someone raises the API task count from two to six in the AWS console to handle a traffic spike.  
+That afternoon, a developer changes log retention. The Terraform plan also includes this change, shown here as a simplified diff.
+
+```diff
+- desired_count = 6
++ desired_count = 2
+```
+
+Applying the logging change could cut four tasks. Pause here. Where did the two come from?
+
+## What Terraform manages
+
+**Terraform reads configuration files to create and change infrastructure.** The command-line interface (CLI) is the program you run in a terminal. A resource is a managed object, such as a VPC, security group or ECS service.
+
+In the AWS console, a task count change involves choosing an account, region, cluster and service, then saving a number. A month later you may need audit logs and a ticket to remember why.
+
+With [Terraform](https://developer.hashicorp.com/terraform/intro), you can record the intended count in a file and review changes in Git. This practice of managing infrastructure through code is called **infrastructure as code**, or IaC.
+
+### Who changes AWS and when
+
+Suppose the target is two tasks. Terraform can propose creating a missing service, reducing an existing six to two, or leaving two alone. This is **declarative** configuration. You describe the destination and Terraform calculates the actions. This example assumes Terraform owns the service and its count.
+
+| Action | Result | Live service |
+| --- | --- | --- |
+| Edit and commit | New configuration history | Unchanged |
+| Run plan | Read live values and propose actions | Unchanged |
+| Run apply | Call APIs and record results | May change |
+| Check the release | Confirm tasks and real requests | Operator verifies |
+
+If pushing to Git changes production, look for the CI job running apply. A local CLI process stops when it finishes. ECS, in contrast, keeps trying to maintain the task count when a task dies. Separate **setting the target** from **keeping the service running** when investigating an incident.
+
+Start with local plans, then manage two services with one configuration. Finally, assemble the AWS request path and review a change to existing infrastructure.
+
+## Between code and running infrastructure
+
+An ECS service tries to maintain a target number of **tasks**, the units that run containers. A desired count of six can differ from the running count while tasks start or stop.
+
+Terraform reads a description of the infrastructure you want and calculates how to get there. If the account has ten services, how does Terraform know which one the name `api` refers to?
+
+| Source | Meaning | Example |
+| --- | --- | --- |
+| Configuration in main.tf | Desired value | 2 tasks |
+| Saved state | Resource address, remote identity and last recorded attributes | `aws_ecs_service.api` ↔ service A, 2 tasks |
+| AWS | Current value | Service A, 6 tasks |
+
+A **provider** is a plugin that talks to an API. A normal [terraform plan](https://developer.hashicorp.com/terraform/cli/commands/plan) uses state to locate the object, refreshes its details through the provider and compares the result with configuration.  
+That explains the proposed change from 6 to 2 even though both the saved state and the file say 2. Changes made outside Terraform can cause **drift**.
+
+### Reading an unfamiliar repository
+
+Start in the directory where the team runs Terraform. This is the **root module**. Terraform reads [the configuration files in one directory](https://developer.hashicorp.com/terraform/language/files) as a unit. Filename order does not set execution order and child directories are not automatically merged.
+
+| Common file | What to find |
+| --- | --- |
+| `versions.tf`, `providers.tf` | Terraform and plugin versions, region |
+| `backend.tf` | State location |
+| `variables.tf`, `dev.tfvars` | Input declarations and values for development |
+| `main.tf`, `network.tf` | Resources and calls to other modules |
+| `outputs.tf` | IDs and addresses exposed by this configuration |
+
+These filenames are conventions. The following AWS example illustrates two blocks. Keep it out of the local exercises.
+
+```hcl
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = "ap-northeast-2"
+}
+```
+
+`required_providers` selects the plugin source and allowed versions. `~> 6.0` means at least 6.0 and below 7.0. The provider block selects a region. Credentials and role selection determine the account.
+
+During init, Terraform installs external providers as needed. Commit the [provider lock file](https://developer.hashicorp.com/terraform/language/files/dependency-lock), `.terraform.lock.hcl`, to review selected versions and checksums. Keep the working cache `.terraform/`, local state `terraform.tfstate` and saved plans out of Git.
+
+## Create a resource without AWS
+
+Check `terraform version` or follow the [installation guide](https://developer.hashicorp.com/terraform/install). Start in an empty directory outside any infrastructure repository. The built-in [terraform_data](https://developer.hashicorp.com/terraform/language/resources/terraform-data) resource gives us a value and an ID without provisioning a server or requiring credentials.
+
+```bash
+mkdir tf-first-plan && cd tf-first-plan
+```
+
+Save this as `main.tf`.
+
+```hcl
+resource "terraform_data" "api" {
+  input = 2
+}
+```
+
+The resource type is `terraform_data` and the local name is `api`. Joined with a dot, **terraform_data.api** is the address. Renaming the file within the same module leaves it intact.
+
+```bash
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan -out=first.plan
+terraform show first.plan
+```
+
+The first command initializes the directory. The next two save and display the proposed actions. Look for **1 to add, 0 to change, 0 to destroy**. There is no ID yet.
+
+```bash
+terraform apply first.plan
+terraform state list
+terraform state show terraform_data.api
+terraform plan
+```
+
+Applying a saved plan skips the approval prompt, which is why we reviewed it first.  
+The state now shows an ID and `input = 2`. The last command reports `No changes.` Running the same code again will not create a second object.
+
+### Editing a file after saving the plan
+
+The formatting check verifies style. [Validate](https://developer.hashicorp.com/terraform/cli/commands/validate) catches configuration problems such as missing arguments and broken references. AWS permissions, quotas and connectivity need their own checks.
+
+In the lab, run init and plan. **Select main.tf → 4 before applying first.plan**. Each square represents one unit.
+
+<InfraLab lab="first" />
+
+The saved plan still contains 2. If the state is unchanged, [applying the saved plan](https://developer.hashicorp.com/terraform/cli/commands/apply) records that value. Only the next plan proposes 2 → 4. If someone else updates the state, Terraform can reject the old plan as stale.
+
+Regenerate and review plans after input or code changes. Running apply without a saved plan creates a fresh plan that may differ from yesterday’s review.
+
+## How one number can trigger deletion
+
+Change `input = 2` to `input = 4` and run only `terraform plan`. Then add `triggers_replace = 4` below it and plan again. Skip apply between these two trials so both start from the original 2.
+
+<InfraLab lab="replace" />
+
+A and B stand in for long IDs. The first plan uses `~` to update the existing object. The second uses `-/+` to destroy it and create a replacement because we added a replacement trigger. For cloud resources, provider rules also determine which attributes can change in place.
+
+Start with the **destroy** count. Then find the addresses marked `-`, `-/+` or `+/-`. One addition and one deletion could mean a replacement or two unrelated changes.
+
+### Read the symbol beside each address
+
+| Symbol | Meaning | Review question |
+| --- | --- | --- |
+| `+` | Create | Does it already exist elsewhere? |
+| `~` | Update in place | Could it restart or drop connections? |
+| `-` | Delete | Why did the address disappear? |
+| `-/+` | Destroy before creating | Can we tolerate a gap? |
+| `+/-` | Create before destroying | Can both names and capacity coexist? |
+| `(known after apply)` | Computed later | Which resource will consume this ID? |
+
+Even a database marked for an in-place update may interrupt traffic. Check the attribute and redundancy design separately.
+
+## What happens after a console change
+
+The middle column is the last state saved on disk. Select **Set ECS to 6**, then run `plan`. Hold off on applying.
+
+<InfraLab lab="drift" />
+
+The first two columns show 2. The third shows 6. Applying the proposed change would bring the target back to 2. Reset the lab, scale to six again, enable `ignore_changes` and repeat.
+
+```hcl
+# Inside an existing aws_ecs_service resource
+desired_count = 2
+
+lifecycle {
+  ignore_changes = [desired_count]
+}
+```
+
+[ignore_changes](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle) uses 2 at creation and skips this attribute when planning updates to an existing service. Even setting the code to 4 now leaves the service at 6. Other attributes still participate in planning.
+
+- If six is the new baseline, change the code to six and plan again.
+- If this is temporary, confirm when it is safe to return to two.
+- If autoscaling controls capacity, Terraform can set the initial count and scaling policies while the scaler adjusts the live count.
+
+The checkbox alone does not configure autoscaling. This lab isolates one attribute and simplifies how apply synchronizes the target and saved state.
+
+### Investigating drift
+
+Use `terraform plan -refresh-only` to inspect external changes. Applying such a plan updates state and outputs while leaving infrastructure alone. The file still says two, so a normal plan can propose scaling down again.
+
+Confirm the reason for the increase, agree on a baseline or owner, then regenerate the normal plan and check everything beyond log retention. Withhold approval if the extra capacity is still required.
+
+## Rename without rebuilding
+
+Back in the local directory, replace all of `main.tf` with the following. Remove the replacement trigger and restore the original value of 2.
+
+```hcl
+resource "terraform_data" "web" {
+  input = 2
+}
+```
+
+Run `terraform plan`. Terraform proposes deleting `api` and creating `web`. The saved address is still `terraform_data.api`.
+
+<InfraLab lab="rename" />
+
+Append this [moved block](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring) to the file.
+
+```hcl
+moved {
+  from = terraform_data.api
+  to   = terraform_data.web
+}
+```
+
+Look for **0 to add, 0 to change, 0 to destroy**. The address move is still pending. Changing an actual AWS name attribute as well may require a separate replacement.
+
+```bash
+terraform plan -out=rename.plan
+terraform show rename.plan
+terraform apply rename.plan
+terraform state show terraform_data.web
+```
+
+Compare the ID with the original. Only the address changed. To clean up, run `terraform destroy` in this practice directory and confirm the only target is `terraform_data.web` before approving.
+
+## Manage an API and a worker together
+
+An API needs two tasks and a worker needs one. We want to vary these counts between environments without duplicating the block. In a new empty directory called `tf-fleet` outside the first exercise, save this as `main.tf`. It runs locally.
+
+```hcl
+variable "replicas" {
+  type = map(number)
+  validation {
+    condition = alltrue([
+      for n in values(var.replicas) : n >= 1 && n == floor(n)
+    ])
+    error_message = "Use positive whole numbers."
+  }
+}
+
+locals {
+  total = sum(concat([0], values(var.replicas)))
+}
+
+resource "terraform_data" "service" {
+  for_each = var.replicas
+  input    = each.value
+}
+
+output "total_tasks" {
+  value = local.total
+}
+```
+
+### Follow HCL from input to output
+
+Terraform uses HCL. Braces delimit blocks. Assign values with `name = expression`. Quoted `"api"` is a string. The unquoted expression `var.replicas` reads an input.
+
+1. A [variable](https://developer.hashicorp.com/terraform/language/values/variables) declares an input. The map associates names with numbers. Our validation requires positive integers, a rule for this exercise.
+2. The local expression sums the values. Adding zero first handles an empty map.
+3. [for_each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each) gives each name its own address. For the API, `each.key` is `"api"` and `each.value` is 2.
+4. The output exposes the total. Three tasks across two names means two managed objects in this exercise.
+
+Put this line in `dev.tfvars`. Terraform needs an explicit file selection for that name. Selecting inputs does not isolate state or select an AWS account.
+
+```hcl
+replicas = { api = 2, worker = 1 }
+```
+
+```bash
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan -var-file=dev.tfvars -out=dev.plan
+terraform show dev.plan
+```
+
+### Changing values versus changing keys
+
+Check for two additions, zero deletions and a total of three. Run the following in the practice directory. The final three commands only plan. **The last one should fail validation.**
+
+```bash
+terraform apply dev.plan
+terraform state list
+terraform output total_tasks
+terraform plan -var='replicas={api=4, worker=1}'
+terraform plan -var='replicas={api=2, jobs=1}'
+terraform plan -var='replicas={api=0}'
+```
+
+| Change | Observed result | Reason |
+| --- | --- | --- |
+| `api=4` | One update, total 3 → 5 | Same address, `terraform_data.service["api"]` |
+| Rename worker to jobs | One creation and one deletion | A key disappeared and a new one appeared |
+| `api=0` | Plan fails | Input validation |
+
+Keep stable keys separate from display names. Use a moved block if only the address changes. Clean up with `terraform destroy -var-file=dev.tfvars` after checking the two practice objects.
+
+## Connect a VPC to RDS one layer at a time
+
+What has to happen for someone to load a list of reports? Start with an existing VPC shared by several services. Add an internal load balancer, an API route, compute and a database.
+
+Select **+ ALB** and keep going. Open **View Terraform code** at each step to see the blocks you added. Include earlier steps to follow references back to their source. At the end, compare a successful read with two failures.
+
+<InfraLab lab="network" />
+
+This exercise only changes the diagram and code in your browser. Terraform builds a dependency graph from the whole configuration, so you do not need a separate apply for each button.
+
+### Place resources in a VPC and subnets
+
+A **VPC** is your network in AWS. A **subnet** is a range of addresses in one availability zone. Columns A and B represent different zones. With separate ALB, app and database subnets in each column, there are six subnets in this example.
+
+The first block uses [data "aws_vpc"](https://developer.hashicorp.com/terraform/language/data-sources) to read a VPC the network team already created. When you see `vpc_id = data.aws_vpc.shared.id`, read it as “create this security group in the VPC we just looked up.” The list `var.alb_subnets` comes from outside the configuration. Check that those subnets belong to the same VPC.
+
+### How the ALB chooses a destination
+
+Users connect to CloudFront. A [CloudFront VPC origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html) reaches the internal Application Load Balancer. Browsers have no direct path to this ALB. Its rules let multiple APIs share one entry point.
+
+| Block | Job |
+| --- | --- |
+| `aws_lb_listener.https` | Terminate HTTPS on 443 and return 404 by default. |
+| `aws_lb_listener_rule.api` | Forward requests whose Host at the ALB is `api.example.com`. |
+| `aws_lb_target_group.api` | Send HTTP to registered IPs on 8080 and check `/health`. |
+
+Before adding the rule, the ALB itself returns 404. With the rule in place but zero registered targets, a matching request returns 503. If application logs are empty, check the listener and target group first.
+
+### How ECS registers the application
+
+A cluster groups services. A task definition specifies the container image, ports, CPU and memory. A service maintains tasks using that definition. Fargate handles the underlying compute.
+
+The diagram puts a task in each zone. The desired count of two is a total, not a placement guarantee. [Tasks using awsvpc](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb.html) have their own network interfaces, so the group uses `target_type = "ip"`. The service maps that group to container `api` on 8080.
+
+Why add `depends_on = [aws_lb_listener_rule.api]`? Terraform infers that the target group must exist because the service references its ARN. The listener rule also references that group. Neither reference orders the service and rule relative to each other. [depends_on](https://developer.hashicorp.com/terraform/language/meta-arguments/depends_on) tells Terraform to attach the group to the ALB before creating the service.
+
+### Allow the application to reach RDS
+
+The HTTP request ends at the app. The app opens a TCP connection to PostgreSQL or reuses one from its pool. SQL never passes through the ALB.
+
+| From → to | Port | Rules or inputs |
+| --- | --- | --- |
+| CloudFront origin → ALB | TCP 443 | `origin_sg` |
+| ALB → app | TCP 8080 | `to_app`, `from_alb` |
+| App → database | TCP 5432 | `to_db`, `from_app` |
+
+A [security group](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html) allows connections by rule. In `from_app`, `security_group_id` is the database group receiving the rule. The source allowed to connect is `referenced_security_group_id`, the app group. Replacement tasks can use the same group even as their IPs change.
+
+The [RDS subnet group](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html) lists eligible subnets across zones. Selecting two zones alone does not create a standby. Multi-AZ deployment is a separate setting. Try **Block DB ingress**. An HTTP health check can still pass while a query that needs a fresh database connection fails.
+
+### Find the shared resources in a real repository
+
+The lab combines two layers in one configuration to make references easy to follow. In a team repository, look for a split like this.
+
+| Shared platform | Individual API |
+| --- | --- |
+| VPC, subnets, internal ALB, listener | Host rule and target group |
+| ECS cluster | Task definition, service and app security group |
+| PostgreSQL instance | App roles, permissions and connection settings |
+
+To add a second API, look for the listener and cluster ARNs. Start with a new rule, target group and ECS service. A separate VPC and database for every service would add cost and maintenance.
+
+> This wiring example passed Terraform validation with the AWS provider. A deployment also needs CloudFront and its VPC origin, a certificate, routing, image and log access, execution permissions, a task definition, application credentials and secret delivery. Creating AWS resources incurs charges.
+
+## Taking over existing infrastructure
+
+### Look up or take ownership
+
+When another team manages the ALB, consume its listener ARN as an input or read it through data. Declare only your new target group and rule as resources. A matching name alone does not bind existing infrastructure.
+
+To take ownership, consider [import](https://developer.hashicorp.com/terraform/language/import). Check other states for an existing owner. Agree on a handoff, describe the existing object in configuration and review the plan linking its ID and address. Related listeners and security groups need their own decisions. Resolve unexpected changes before accepting an import.
+
+### Locks and partial failures
+
+[State locking](https://developer.hashicorp.com/terraform/language/state/locking) protects concurrent writers. Check lock details and CI activity before intervening. Wait for an active deployment. The provider lock file serves a different purpose.
+
+Suppose target group creation succeeded but the listener priority was taken. The group may still exist.
+
+1. Pause competing applies and capture the failed address and AWS error.
+2. Compare `terraform state list` with the live objects.
+3. Resolve the priority collision and replan. Investigate if the existing group appears as another creation.
+4. Review and apply the new plan, then verify target health and real API responses.
+
+Reverting Git also requires a new plan. Inspect proposed deletions. Git cannot restore database contents.
+
+## Your first infrastructure review
+
+Teams need a shared state for shared infrastructure. The **backend** defines where it lives. For example, the [S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3) supports locking with `use_lockfile = true` to prevent competing state writes. A lock cannot prevent edits in the AWS console.
+
+A **module** groups configuration in a directory for reuse. For `module.api.aws_ecs_service.this`, follow `source` in the root `module "api"` block to `resource "aws_ecs_service" "this"`. Read both its inputs and its lifecycle rules to understand who controls capacity.
+
+1. Which account, environment and state does this plan target?
+2. Are there unexpected deletions, replacements or reductions in capacity?
+3. Who changed the live value, and who should own it going forward?
+
+Keep state and saved plans out of Git because they can contain [sensitive values](https://developer.hashicorp.com/terraform/language/manage-sensitive-data).  
+For the logging change, a useful review could be as simple as “This also scales the API from six to two. Let’s confirm whether we still need the extra capacity and regenerate the plan.”

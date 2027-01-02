@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#261f49"/><stop offset="1" stop-color="#0a1021"/></linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#9c93cb" opacity=".24"/></pattern>
+    <g id="task">
+      <path d="M0 17 30 0 60 17 30 35Z" fill="currentColor"/>
+      <path d="M0 17V50L30 68V35Z" fill="currentColor" opacity=".45"/>
+      <path d="M60 17V50L30 68V35Z" fill="currentColor" opacity=".74"/>
+    </g>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky)"/>
+  <rect width="800" height="450" fill="url(#dots)"/>
+  <g font-family="system-ui,sans-serif" font-weight="700" fill="#faf9ff">
+    <text x="62" y="92" font-size="55">Terraform plan</text>
+    <g font-size="24" font-family="monospace" text-anchor="middle">
+      <text x="156" y="372" fill="#c9adff">main.tf · 2</text>
+      <text x="400" y="372" fill="#8bd1ff">state · 2</text>
+      <text x="644" y="372" fill="#68efd2">ECS · 6</text>
+    </g>
+  </g>
+  <path d="M245 235h66m178 0h49" stroke="#afa9dc" stroke-width="4" stroke-dasharray="6 6"/>
+  <g color="#c5a0ff"><use href="#task" x="92" y="201"/><use href="#task" x="160" y="201"/></g>
+  <g color="#87ccff"><use href="#task" x="336" y="201"/><use href="#task" x="404" y="201"/></g>
+  <g color="#6cf1d3">
+    <use href="#task" x="546" y="164"/><use href="#task" x="614" y="164"/><use href="#task" x="682" y="164"/>
+    <use href="#task" x="546" y="238"/><use href="#task" x="614" y="238"/><use href="#task" x="682" y="238"/>
+  </g>
+</svg>

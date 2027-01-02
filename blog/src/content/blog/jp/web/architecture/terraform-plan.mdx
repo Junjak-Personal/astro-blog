@@ -1,0 +1,432 @@
+---
+title: Terraform入門、コードでは2なのにECSではなぜ6タスクなのか
+category: Web
+thumbnail: /images/blog/terraform-plan.svg
+created: 2027-01-03
+updated: 2027-01-03
+tags: ['terraform', 'iac', 'aws', 'ecs', 'infrastructure', 'backend', 'ai']
+description: Terraformのplanとstateを手元で学び、共有VPC、内部ALB、ECS Fargate、RDSをつないで、リクエストがどこで止まるかを確かめる。
+---
+
+import InfraLab from '@/components/Blog/InfraPost/InfraLab.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+<TableOfContents>
+- Terraformが管理するもの
+  - 誰がいつAWSを変更するのか
+- コードと実際のサーバーの間にあるもの
+  - 初めて開くリポジトリで読むファイル
+- AWSを使わずにリソースを作る
+  - 計画の保存後にファイルを変えたら
+- 数字を一つ変えたら削除が出た
+  - アドレスと記号を一緒に読む
+- コンソールで増やしたタスクはどうなるか
+  - ドリフトの調査
+- 名前だけを変えたいとき
+- APIとワーカーをまとめて管理する
+  - HCLを入力から出力まで読む
+  - 値の変更とキーの変更を比べる
+- VPCからRDSまで順番につなぐ
+  - VPCとサブネットで配置場所を決める
+  - ALBの受け口と転送先を区別する
+  - ECSがアプリを起動して登録する
+  - RDSへの接続をアプリに許可する
+  - 実際のリポジトリで共有範囲を探す
+- 運用中の環境を引き継ぐ
+  - 参照するか管理を引き取るか
+  - ロックと途中失敗への対応
+- チームで初めてインフラのPRを開くとき
+</TableOfContents>
+
+> 記事と実験はAIで作成しました。ブラウザー内の操作はシミュレーションです。ローカルの例はTerraform CLI 1.14.9で確認しました。
+
+月曜の朝、アクセスが増えたので運用担当者がAWSコンソールでAPIのタスク数を2から6に増やした。  
+午後、別の開発者がログの保存期間を変えるためにTerraformの実行計画を開くと、次の差分も含まれていた。表示は簡略化している。
+
+```diff
+- desired_count = 6
++ desired_count = 2
+```
+
+ログの設定を変えるつもりが、タスクが四つ減るかもしれない。適用する前に、この2がどこから来たのかを調べよう。
+
+## Terraformが管理するもの
+
+**Terraformは設定ファイルを読んでインフラを作成・変更するツールだ。** 端末で実行するプログラムがCLIで、管理する個々の対象をリソースと呼ぶ。VPC、セキュリティグループ、ECSサービスがそれぞれリソースになり得る。
+
+AWSコンソールでタスク数を変更するときは、アカウント、リージョン、クラスター、サービスを選んで数値を保存する。翌月に理由を知りたければ、操作記録やチケットを探すことになる。
+
+[Terraform](https://developer.hashicorp.com/terraform/intro)なら目標の数をファイルに書き、GitのPRで変更理由を確認できる。インフラ構成をコードで管理する手法を **IaC** と呼ぶ。
+
+### 誰がいつAWSを変更するのか
+
+目標を2と書く。サービスがなければ作成し、6なら2に減らし、すでに2なら維持する。目標を書いて必要な操作をツールに計算させるのが**宣言型**だ。ここではサービスとタスク数をTerraformで管理しているとする。
+
+| 操作 | 結果 | 稼働中のサービス |
+| --- | --- | --- |
+| 編集とコミット | 設定と履歴が更新される | 変化なし |
+| plan | 現在値を読み変更を提案 | 変化なし |
+| apply | APIの呼び出しと結果の記録 | 変更され得る |
+| 適用後の監視 | タスクや実際の応答を確認 | 運用担当が確認 |
+
+Gitへのプッシュで本番が変わるなら、CIがapplyを実行しているか調べよう。ローカルCLIは終了後もコンソール変更を監視し続けるわけではない。一方、ECSはタスクが落ちたら目標数に戻そうとする。**目標を決める役割**と**維持する役割**を分けて考えると障害の調査がしやすい。
+
+まずローカルで計画を読み、次に複数サービスを一つの設定で扱う。最後にAWSの構成図を作り、既存環境への変更をレビューする。
+
+## コードと実際のサーバーの間にあるもの
+
+ECSサービスは、コンテナの実行単位である**タスク**を指定した数だけ維持しようとする。目標が6でも、起動や停止の途中では実行数が異なることがある。
+
+Terraformはファイルに書いた目標と現在のインフラを比べて必要な操作を計算する。AWSアカウントにサービスが十個あれば、コードの `api` がどのサービスかをどうやって判断するのだろう。
+
+| 情報源 | 内容 | 例 |
+| --- | --- | --- |
+| main.tf | 目標 | 2タスク |
+| 保存済みのstate | コードのアドレスと実体の対応、最後に保存した属性 | `aws_ecs_service.api` ↔ サービスA、2タスク |
+| AWS | 現在の値 | サービスA、6タスク |
+
+APIを読み書きするプラグインが**プロバイダー**だ。通常の[terraform plan](https://developer.hashicorp.com/terraform/cli/commands/plan)はstateで対象を特定し、プロバイダーで現在の値を取得してコードと比較する。  
+保存値とコードがともに2でも計画に `6 → 2` が出るのはこのためだ。Terraformの外で変更が加わり、実際の状態がずれることを**ドリフト**と呼ぶ。
+
+### 初めて開くリポジトリで読むファイル
+
+Terraformを実行するディレクトリが**ルートモジュール**だ。[同じディレクトリの設定ファイル](https://developer.hashicorp.com/terraform/language/files)は一つの構成として読み込まれる。ファイル名で実行順序は決まらず、子ディレクトリも自動で取り込まれない。
+
+| ファイルの例 | 確認する内容 |
+| --- | --- |
+| `versions.tf`、`providers.tf` | 本体とプラグインのバージョン、リージョン |
+| `backend.tf` | stateの保存先 |
+| `variables.tf`、`dev.tfvars` | 入力の宣言と開発環境の値 |
+| `main.tf`、`network.tf` | リソースとモジュール呼び出し |
+| `outputs.tf` | 公開するIDやアドレス |
+
+ファイル名は慣習だ。次はAWS向けの読み方の例で、ローカル演習のフォルダーには入れない。
+
+```hcl
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = "ap-northeast-2"
+}
+```
+
+`required_providers` はプラグインの入手元とバージョン範囲を指定する。`~> 6.0` は6.0以上7.0未満だ。providerでリージョンを選ぶ。対象アカウントは認証情報とロールで決まる。
+
+外部プロバイダーは必要に応じてinitで取得する。選択したバージョンとチェックサムを記録する[プロバイダーのロックファイル](https://developer.hashicorp.com/terraform/language/files/dependency-lock) `.terraform.lock.hcl` はGitに入れてレビューする。作業キャッシュ `.terraform/`、ローカルの `terraform.tfstate`、保存した計画はGitに入れない。
+
+## AWSを使わずにリソースを作る
+
+まず `terraform version` で確認し、必要なら[公式手順](https://developer.hashicorp.com/terraform/install)でインストールする。既存リポジトリの外に空のディレクトリを作ろう。組み込みの[terraform_data](https://developer.hashicorp.com/terraform/language/resources/terraform-data)はここでは数値を保存し、IDを一つ作る。AWSアカウントもサーバー料金も不要だ。
+
+```bash
+mkdir tf-first-plan && cd tf-first-plan
+```
+
+次の内容を `main.tf` に保存する。
+
+```hcl
+resource "terraform_data" "api" {
+  input = 2
+}
+```
+
+`resource` は管理対象の宣言で、種類は `terraform_data`、コード内の名前は `api`。二つをドットでつないだ **terraform_data.api** がアドレスだ。同じモジュール内でファイル名を変えてもアドレスは変わらない。
+
+```bash
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan -out=first.plan
+terraform show first.plan
+```
+
+`init` で作業ディレクトリを準備し、`plan` で計画を保存して `show` で確認する。**1 to add, 0 to change, 0 to destroy** と表示される。この時点ではまだIDはない。
+
+```bash
+terraform apply first.plan
+terraform state list
+terraform state show terraform_data.api
+terraform plan
+```
+
+保存済みの計画を渡すと追加の承認なしで適用するので、先に確認しておいた。  
+`state show` にIDと `input = 2` が表示される。最後のコマンドの結果は `No changes.`。すでに目標を満たしているからだ。
+
+### 計画の保存後にファイルを変えたら
+
+`fmt -check` は書式を、[validate](https://developer.hashicorp.com/terraform/cli/commands/validate) は必須引数や参照の不備を確認する。AWSの権限、割り当て上限、通信は別の確認が必要だ。
+
+実験でinitとplanを押す。**適用直前に「main.tf → 4」を押してから** apply first.planを実行しよう。1マスが1を示す。
+
+<InfraLab lab="first" />
+
+保存した計画は2のままだ。stateに変更がなければ[保存した計画の適用](https://developer.hashicorp.com/terraform/cli/commands/apply)で2が記録され、次のplanで初めて2 → 4が提案される。他の人が先にstateを更新すると古い計画が拒否される場合がある。
+
+コードや入力を変えたら計画を作り直して確認しよう。計画ファイルを指定せずapplyを実行すると、その時点で新しい計画を作る。
+
+## 数字を一つ変えたら削除が出た
+
+`input = 2` を `input = 4` に変えて `terraform plan` だけを実行する。次に、その下に `triggers_replace = 4` を追加してもう一度計画を確認する。どちらも最初の2から始めるため、途中で適用しない。
+
+<InfraLab lab="replace" />
+
+AとBは長いIDを省略したものだ。最初の計画の `~` はIDを維持した更新。二つ目の `-/+` は既存の対象を削除して作り直す。今回は置換条件を追加したため結果が変わる。クラウドではプロバイダーの仕様も置換の要否に影響する。
+
+まず末尾の **destroy** の数を見て、次に `-`、`-/+`、`+/-` が付いたアドレスを探そう。追加一件と削除一件という集計だけでは、置換か別々の変更かは判断できない。
+
+### アドレスと記号を一緒に読む
+
+| 記号 | 意味 | 確認すること |
+| --- | --- | --- |
+| `+` | 作成 | 同名の既存対象はあるか |
+| `~` | 更新 | 再起動や切断が起きるか |
+| `-` | 削除 | アドレスが消えた理由は何か |
+| `-/+` | 削除後に作成 | 空白時間を許容できるか |
+| `+/-` | 作成後に削除 | 名前や容量に余裕があるか |
+| `(known after apply)` | 適用時に確定 | どの対象がこのIDを使うか |
+
+DBに更新記号が付いていても接続が途切れることはある。変更する属性の挙動と冗長化構成まで確認しよう。
+
+## コンソールで増やしたタスクはどうなるか
+
+中央のstateは最後にディスクに保存した値だ。「ECSを6に変更」を押してから `plan` を押そう。まだ `apply` は押さずに結果を見る。
+
+<InfraLab lab="drift" />
+
+左と中央は2、右は6だ。計画の `6 → 2` を適用すると目標は2に戻る。リセットして再度6に増やし、今度は `ignore_changes` にチェックを入れて繰り返してみよう。
+
+```hcl
+# Inside an existing aws_ecs_service resource
+desired_count = 2
+
+lifecycle {
+  ignore_changes = [desired_count]
+}
+```
+
+[ignore_changes](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle) を使うと、作成時は2を使い、既存サービスの更新時にはこの属性の差を無視する。コードを4に変えても既存のサービスは6のまま。他の属性は引き続き比較される。
+
+- 6が新しい基準ならコードも6に直して再度計画を作る。
+- 一時的な増強なら、いつ2に戻せるか運用担当者に確認する。
+- 自動スケーリングが調整を続けるなら、Terraformで初期値とポリシーを管理し、稼働中の目標値を自動スケーリングに任せる方法がある。
+
+チェックだけで自動スケーリングが有効になるわけではない。別途ポリシーが必要だ。実験ではこの属性だけを扱い、適用時に目標と保存値を同期する処理を簡略化した。
+
+### ドリフトの調査
+
+`terraform plan -refresh-only` で外部の変更を調べられる。この計画を適用すると実体はそのままで記録と出力が更新される。コードは2のままなので、次の通常の計画で再び2への縮小が提案され得る。
+
+増強理由を確認し、基準値や管理者を決め、通常の計画を作り直す。増強を維持すべきなら縮小を含む計画は承認しない。
+
+## 名前だけを変えたいとき
+
+ローカルの `main.tf` 全体を次の内容に置き換える。置換条件を外し、数値は元の2に戻す。
+
+```hcl
+resource "terraform_data" "web" {
+  input = 2
+}
+```
+
+`terraform plan` では `api` を削除して `web` を新しく作ろうとする。stateが覚えているアドレスはまだ `terraform_data.api` だからだ。
+
+<InfraLab lab="rename" />
+
+末尾に [movedブロック](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring) を追加する。
+
+```hcl
+moved {
+  from = terraform_data.api
+  to   = terraform_data.web
+}
+```
+
+今度は **0 to add, 0 to change, 0 to destroy**。アドレスの変更は残っている。実際のAWSサービスの名前属性も変える場合は、別途置換が必要か確認しよう。
+
+```bash
+terraform plan -out=rename.plan
+terraform show rename.plan
+terraform apply rename.plan
+terraform state show terraform_data.web
+```
+
+最初のIDと比べるとアドレスだけが変わっている。片付けるときはこの練習用ディレクトリで `terraform destroy` を実行し、対象が `terraform_data.web` 一つだけであることを確認してから承認する。
+
+## APIとワーカーをまとめて管理する
+
+APIを2タスク、ワーカーを1タスク動かしたい。環境ごとに数を変えられるよう、名前と個数を入力として受け取る。先ほどのディレクトリの外に空の `tf-fleet` を作り、次を `main.tf` に保存する。今回もAWSは使わない。
+
+```hcl
+variable "replicas" {
+  type = map(number)
+  validation {
+    condition = alltrue([
+      for n in values(var.replicas) : n >= 1 && n == floor(n)
+    ])
+    error_message = "Use positive whole numbers."
+  }
+}
+
+locals {
+  total = sum(concat([0], values(var.replicas)))
+}
+
+resource "terraform_data" "service" {
+  for_each = var.replicas
+  input    = each.value
+}
+
+output "total_tasks" {
+  value = local.total
+}
+```
+
+### HCLを入力から出力まで読む
+
+TerraformはHCLという設定言語を使う。中括弧でブロックを区切り、`名前 = 式` で値を指定する。`"api"` は文字列、引用符のない `var.replicas` は入力への参照だ。
+
+1. [variable](https://developer.hashicorp.com/terraform/language/values/variables) は入力を宣言する。名前ごとに数を持つマップだ。この例では正の整数だけを許可する。
+2. localsで値を合計する。空のマップにも対応するため先頭に0を加える。
+3. [for_each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each) で名前ごとにアドレスを作る。APIの場合は `each.key` が `"api"`、`each.value` が2だ。
+4. outputは合計値を公開する。合計3タスクでも管理する名前は二つだ。
+
+同じディレクトリの `dev.tfvars` に次の一行を書く。このファイル名では明示的な指定が必要だ。入力の選択だけでstateやAWSアカウントが分かれるわけではない。
+
+```hcl
+replicas = { api = 2, worker = 1 }
+```
+
+```bash
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan -var-file=dev.tfvars -out=dev.plan
+terraform show dev.plan
+```
+
+### 値の変更とキーの変更を比べる
+
+追加2件、削除0件、合計3を確認してから練習用ディレクトリで実行する。後半の三つは計画のみで、**最後は検証エラーになるのが正しい**。
+
+```bash
+terraform apply dev.plan
+terraform state list
+terraform output total_tasks
+terraform plan -var='replicas={api=4, worker=1}'
+terraform plan -var='replicas={api=2, jobs=1}'
+terraform plan -var='replicas={api=0}'
+```
+
+| 変更 | 実行結果 | 理由 |
+| --- | --- | --- |
+| `api=4` | 更新1件、合計3 → 5 | `terraform_data.service["api"]` のまま |
+| workerをjobsに変更 | 追加1件、削除1件 | キーが変わる |
+| `api=0` | 計画失敗 | 入力検証 |
+
+固定の管理キーと表示名は分けるとよい。アドレスだけを変えるならmovedを使える。片付けはこのディレクトリで `terraform destroy -var-file=dev.tfvars` を実行し、対象が練習用の二つだけか確認してから進めよう。
+
+## VPCからRDSまで順番につなぐ
+
+「レポートの一覧を取得する」という一つのリクエストに何が必要だろう。複数のサービスが共有する既存VPCから始めて、内部ALB、APIの転送ルール、アプリを動かすECS、データを保存するRDSを追加していく。
+
+**「+ ALB」から順番に押してみよう。** 各段階で「Terraformコードを見る」を開くと追加したブロックを確認できる。前のステップを含めれば参照元もたどれる。最後に正常なリクエストと二つの障害を比較する。
+
+<InfraLab lab="network" />
+
+ボタン操作で変わるのはブラウザー内の図とコードだけだ。実際のTerraformは構成全体から依存関係を計算するので、ボタンごとに適用する必要はない。
+
+### VPCとサブネットで配置場所を決める
+
+**VPC**はAWS内のネットワークだ。アドレス範囲を分割した**サブネット**は一つのアベイラビリティーゾーンに属する。図のAとBは異なるゾーンで、各列にALB用、アプリ用、DB用を一つずつ設けると合計六つになる。
+
+最初の [data "aws_vpc"](https://developer.hashicorp.com/terraform/language/data-sources) はネットワーク担当が作成したVPCをIDで参照する。次に出てくる `vpc_id = data.aws_vpc.shared.id` は「先ほど参照したVPCにこのセキュリティグループを作る」と読めばよい。外から渡す `var.alb_subnets` のサブネットが同じVPCに属することも確認しよう。
+
+### ALBの受け口と転送先を区別する
+
+利用者はCloudFrontに接続し、[CloudFrontのVPCオリジン](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html)を通じて内部ALBに到達する。ブラウザーから直接このALBにアクセスする経路はない。ALBはHTTPリクエストを見て転送先を選ぶので、複数のAPIで共有できる。
+
+| ブロック | 役割 |
+| --- | --- |
+| `aws_lb_listener.https` | 443番でHTTPSを処理し、デフォルトで404を返す。 |
+| `aws_lb_listener_rule.api` | ALBが受け取ったHostが `api.example.com` ならAPIに転送する。 |
+| `aws_lb_target_group.api` | 登録済みIPの8080番に転送し、`/health` で状態を確認する。 |
+
+ルールの追加前はALB自体が404を返す。ルール追加後もタスクが未登録なら、一致するリクエストに503を返す。アプリのログが空ならリスナーとターゲットグループを先に調べよう。
+
+### ECSがアプリを起動して登録する
+
+クラスターはサービスをまとめる単位だ。タスク定義にコンテナイメージ、ポート、CPU、メモリを指定し、サービスがその定義でタスク数を維持する。Fargateなら実行用のEC2を自分で管理する必要はない。
+
+図では各ゾーンに一つずつ配置したが、`desired_count = 2` が指定するのは合計数だ。[awsvpcモードのタスク](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb.html)は個別のネットワークインターフェースを持つため、登録先は `target_type = "ip"` になる。サービス側で対象グループとコンテナ `api` の8080番を結び付ける。
+
+なぜ `depends_on = [aws_lb_listener_rule.api]` も必要なのか。サービスがターゲットグループのARNを参照すれば、グループが先に必要だと分かる。ルールも同じグループを参照するが、両者の順序は決まらない。[depends_on](https://developer.hashicorp.com/terraform/language/meta-arguments/depends_on) でALBとグループの関連付けを終えてからサービスを作るように指定する。
+
+### RDSへの接続をアプリに許可する
+
+HTTPリクエストはアプリで終わる。アプリがPostgreSQLへTCP接続を開くか、プールの接続を再利用する。SQLはALBを通らない。
+
+| 送信元 → 宛先 | ポート | 対応する設定 |
+| --- | --- | --- |
+| CloudFrontオリジン → ALB | TCP 443 | `origin_sg` |
+| ALB → アプリ | TCP 8080 | `to_app`、`from_alb` |
+| アプリ → DB | TCP 5432 | `to_db`、`from_app` |
+
+[セキュリティグループ](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html)は接続を許可するルールの集まりだ。`from_app` の `security_group_id` はルールを設定するDB側、`referenced_security_group_id` は許可する送信元のアプリ側だ。タスクが入れ替わってIPが変わっても同じグループを利用できる。
+
+[RDSのサブネットグループ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html)では複数ゾーンの配置候補を指定する。二つのゾーンを選ぶだけでは待機系は作られない。Multi-AZは別の設定だ。最後に「DB受信を遮断」を試そう。HTTPのヘルスチェックが通っても新しいDB接続が必要な処理は失敗し得る。
+
+### 実際のリポジトリで共有範囲を探す
+
+実験では参照を追いやすいように一つの構成にまとめた。チームのコードでは次のような分担を探そう。
+
+| 共通基盤 | 個別API |
+| --- | --- |
+| VPC、サブネット、内部ALB、リスナー | Hostルールとターゲットグループ |
+| ECSクラスター | タスク定義、サービス、アプリのセキュリティグループ |
+| PostgreSQLインスタンス | アプリ用のアカウントと権限、接続設定 |
+
+二つ目のAPIを追加するなら、リスナーとクラスターのARNを受け取り、新しいルール、ターゲットグループ、ECSサービスを追加する方法から検討しよう。APIごとにVPCやDBを作ると費用も管理対象も増える。
+
+> この例は接続関係を読むためのもので、AWSプロバイダーでterraform validateを実行済みだ。実際のデプロイにはCloudFrontとVPCオリジンの接続、証明書、経路、イメージ取得とログ送信用の通信、実行権限、タスク定義、アプリ用DBアカウントとシークレットの設定が別途必要になる。AWSリソースの作成には費用がかかる。
+
+## 運用中の環境を引き継ぐ
+
+### 参照するか管理を引き取るか
+
+他チームのALBならリスナーARNを入力で受け取るかdataで参照し、新しいターゲットグループとルールだけをresourceで宣言する。同じ名前を書くだけでは既存の対象に結び付かない。
+
+管理も引き取る場合は [import](https://developer.hashicorp.com/terraform/language/import) を検討する。別のstateで管理していないか確認し、引き継ぎを合意してから実体の設定をコード化する。IDとアドレスを結ぶ計画を確認する。関連するリスナーやセキュリティグループも個別に判断し、意図しない変更は取り込み前に解消する。
+
+### ロックと途中失敗への対応
+
+[stateのロック](https://developer.hashicorp.com/terraform/language/state/locking) は同時書き込みを防ぐ。ロック情報とCIの実行状況を確認し、デプロイ中なら待つ。プロバイダーのバージョンを固定するファイルとは用途が違う。
+
+ターゲットグループの作成後にリスナーの優先順位が衝突して失敗したとする。グループは残っているかもしれない。
+
+1. 同じ環境への追加適用を止め、失敗したアドレスとAWSのエラーを記録する。
+2. `terraform state list` とAWSの実体を照合する。
+3. 優先順位を直して再計画する。作成済みの対象が新規作成になるならIDを調べる。
+4. 新しい計画を確認して適用し、ターゲットの状態と実際のAPI応答を確認する。
+
+Gitを戻す場合も新しい計画で削除対象を確認する。データベースの中身はGitでは元に戻せない。
+
+## チームで初めてインフラのPRを開くとき
+
+複数人で同じインフラを扱うにはstateの共有が必要だ。その保存先を決めるのが**バックエンド**。例えば[S3バックエンド](https://developer.hashicorp.com/terraform/language/backend/s3)では `use_lockfile = true` でロックを有効にし、同じstateへの同時書き込みを防げる。AWSコンソールからの変更は防げない。
+
+一つのディレクトリに構成をまとめて再利用する単位が**モジュール**だ。  
+`module.api.aws_ecs_service.this` が出たら、ルートの `module "api"` の `source` をたどり、`resource "aws_ecs_service" "this"` を探す。入力値と内部の `lifecycle` を併せて読むと、誰がタスク数を管理しているか分かる。
+
+1. どのアカウント、環境、stateに対する計画か。
+2. 意図しない削除、置換、タスク数の減少がないか。
+3. 実際の値を誰が変え、今後はどちらが管理するのか。
+
+stateや保存した計画には[機密情報](https://developer.hashicorp.com/terraform/language/manage-sensitive-data)が含まれ得るためGitに入れない。  
+冒頭のPRなら「タスク数も6から2に減ります。増強を維持する必要があるか確認して計画を作り直します」と伝えられれば十分だ。

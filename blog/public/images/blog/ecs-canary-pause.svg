@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#142b43"/><stop offset="1" stop-color="#080f1b"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#749dbf" opacity=".26"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <rect width="800" height="450" fill="url(#grid)"/>
+  <g font-family="system-ui,sans-serif" font-weight="700" fill="#f3f8ff">
+    <text x="66" y="86" font-size="25" letter-spacing="5">ECS  /  CANARY</text>
+    <text x="65" y="153" font-size="56">Pause hooks</text>
+    <g fill="none" stroke-linecap="round">
+      <path d="M80 275H210C320 275 290 224 410 224H705" stroke="#76bbfc" stroke-width="34"/>
+      <path d="M210 275C320 275 290 341 410 341H705" stroke="#50e3b4" stroke-width="7"/>
+    </g>
+    <g fill="#ffc660" stroke="#101f30" stroke-width="7">
+      <circle cx="210" cy="275" r="42"/><circle cx="564" cy="341" r="42"/>
+    </g>
+    <path stroke="#172334" stroke-width="11" d="M200 257v36m20-36v36m334 30v36m20-36v36"/>
+    <text x="636" y="190" font-size="29" fill="#87c9ff">95%</text>
+    <text x="650" y="317" font-size="29" fill="#50e3b4">5%</text>
+  </g>
+</svg>
