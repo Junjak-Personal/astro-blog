@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#09090b" />
+      <stop offset="100%" stop-color="#18181b" />
+    </linearGradient>
+    <radialGradient id="glowEmerald" cx="0.52" cy="0.44" r="0.46">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowRose" cx="0.22" cy="0.34" r="0.32">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="laneBox" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#27272a" />
+      <stop offset="100%" stop-color="#111114" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)" />
+  <rect width="800" height="450" fill="url(#glowEmerald)" />
+  <rect width="800" height="450" fill="url(#glowRose)" />
+
+  <!-- Subtle 16.67ms frame grid -->
+  <g stroke="#71717a" stroke-opacity="0.13" stroke-width="1">
+    <path d="M0 90H800M0 180H800M0 270H800M0 360H800" />
+    <path d="M100 0V450M200 0V450M300 0V450M400 0V450M500 0V450M600 0V450M700 0V450" />
+  </g>
+
+  <!-- Frame budget dashed markers -->
+  <g stroke="#10b981" stroke-opacity="0.32" stroke-width="1.2" stroke-dasharray="4 5">
+    <line x1="180" y1="74" x2="180" y2="338" />
+    <line x1="340" y1="74" x2="340" y2="338" />
+    <line x1="500" y1="74" x2="500" y2="338" />
+    <line x1="660" y1="74" x2="660" y2="338" />
+  </g>
+  <g fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
+    <text x="180" y="64" text-anchor="middle">16.7ms</text>
+    <text x="340" y="64" text-anchor="middle">33.3ms</text>
+    <text x="500" y="64" text-anchor="middle">50.0ms</text>
+    <text x="660" y="64" text-anchor="middle">66.7ms</text>
+  </g>
+
+  <!-- Row 1: Sync Long Task Blocking -->
+  <text x="86" y="108" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">BLOCKING</text>
+  <rect x="86" y="118" width="444" height="44" rx="8" fill="url(#laneBox)" stroke="#f43f5e" stroke-width="1.8" />
+  <text x="308" y="145" text-anchor="middle" fill="#fda4af" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700">LONG TASK (INPUT DELAY)</text>
+  <rect x="540" y="118" width="90" height="44" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.6" />
+  <text x="585" y="145" text-anchor="middle" fill="#a7f3d0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">CLICK</text>
+  <rect x="640" y="118" width="74" height="44" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.6" />
+  <text x="677" y="145" text-anchor="middle" fill="#fde68a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">PAINT</text>
+
+  <!-- Row 2: scheduler.yield() Chunked -->
+  <text x="86" y="202" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">SCHEDULER.YIELD()</text>
+  <rect x="86" y="212" width="114" height="44" rx="8" fill="url(#laneBox)" stroke="#52525b" stroke-width="1.5" />
+  <text x="143" y="239" text-anchor="middle" fill="#e4e4e7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">CHUNK 1</text>
+
+  <rect x="210" y="212" width="84" height="44" rx="8" fill="#065f46" stroke="#34d399" stroke-width="2" />
+  <text x="252" y="239" text-anchor="middle" fill="#ecfdf5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">INPUT</text>
+
+  <rect x="304" y="212" width="58" height="44" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.5" />
+  <text x="333" y="239" text-anchor="middle" fill="#a7f3d0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">PAINT</text>
+
+  <rect x="372" y="212" width="118" height="44" rx="8" fill="url(#laneBox)" stroke="#34d399" stroke-width="1.6" stroke-dasharray="5 3" />
+  <text x="431" y="239" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">CHUNK 2</text>
+
+  <rect x="500" y="212" width="118" height="44" rx="8" fill="url(#laneBox)" stroke="#34d399" stroke-width="1.6" stroke-dasharray="5 3" />
+  <text x="559" y="239" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">CHUNK 3</text>
+
+  <rect x="628" y="212" width="86" height="44" rx="8" fill="url(#laneBox)" stroke="#38bdf8" stroke-width="1.5" />
+  <text x="671" y="239" text-anchor="middle" fill="#bae6fd" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">WORKER</text>
+
+  <!-- Row 3: INP 3-Subpart Bar -->
+  <rect x="86" y="294" width="628" height="28" rx="7" fill="#18181b" stroke="#3f3f46" stroke-width="1.2" />
+  <rect x="90" y="298" width="210" height="20" rx="5" fill="#f43f5e" fill-opacity="0.82" />
+  <rect x="304" y="298" width="220" height="20" rx="5" fill="#10b981" fill-opacity="0.88" />
+  <rect x="528" y="298" width="182" height="20" rx="5" fill="#f59e0b" fill-opacity="0.82" />
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">
+    <text x="195" y="312" text-anchor="middle" fill="#ffffff">INPUT DELAY</text>
+    <text x="414" y="312" text-anchor="middle" fill="#052e16">PROCESSING</text>
+    <text x="619" y="312" text-anchor="middle" fill="#1c1917">PRESENTATION</text>
+  </g>
+
+  <!-- Footer caption -->
+  <text x="400" y="396" text-anchor="middle" fill="#e4e4e7" fill-opacity="0.9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600" letter-spacing="3.5">EVENT LOOP · INP · YIELD · WORKER · SPECULATION</text>
+</svg>

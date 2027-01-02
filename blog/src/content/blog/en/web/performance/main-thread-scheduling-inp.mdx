@@ -1,0 +1,409 @@
+---
+title: Main Thread Scheduling & INP
+category: Web
+thumbnail: /images/blog/main-thread-scheduling-inp-thumb.svg
+created: 2027-01-03
+updated: 2027-01-03
+tags: ['inp', 'event-loop', 'scheduler-yield', 'web-workers', 'speculation-rules', 'navigation-api', 'performance', 'ai']
+description: Four browser-executed labs covering the event loop and INP subparts, scheduler.yield() task chunking, Web Worker Transferable buffers, Speculation Rules, and Navigation API cancellation.
+---
+
+import SchedulingInpLab from '@/components/Blog/SchedulingInpPost/SchedulingInpLab.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+> This post and its interactive demos were written and built with AI.
+
+<TableOfContents>
+- Overview
+- Event Loop and INP Subparts
+  - Macrotasks, Microtasks, and the Rendering Pipeline
+  - INP Breakdown and Long Animation Frames
+  - Interactive Event Loop and INP Lab
+  - Microtask Starvation and Practical Pitfalls
+- Splitting Long Tasks with scheduler.yield()
+  - The 50ms Threshold and Limits of setTimeout(0)
+  - Live Long Task Chunking Lab
+  - Implementing scheduler.yield() and Priority Scheduling
+- Web Workers and Transferable Zero Copy Buffers
+  - Memory Cost of Structured Clone vs Ownership Transfer
+  - Live Web Worker Round Trip Lab
+  - Worker Offload Criteria and Cleanup
+- Speculation Rules and Navigation API Cancellation
+  - Waterfall and Memory Cost Across Eagerness Modes
+  - Race Condition Cancellation with Navigation API and AbortSignal
+  - Interactive Speculation and Route Abort Lab
+  - Exclusion Rules and Production Limits
+- Production Decision Guide and Browser Support
+- References
+</TableOfContents>
+
+## Overview
+
+Web applications often feel sluggish not during initial load, but when a button click or keystroke takes a noticeable beat before the screen updates.  
+Browsers interleave JavaScript execution, event dispatch, style calculation, layout, and paint on a single **main thread**.  
+Whenever one piece of work holds that thread too long, pending user input and the next frame wait behind it.
+
+**INP (Interaction to Next Paint)** is the Core Web Vitals metric that reports the slowest user interaction (at a high percentile) across the lifetime of a page.  
+Google classifies 200ms or less as Good and above 500ms as Poor.  
+Unlike FID (First Input Delay), which measured only the initial waiting period before the first handler ran, INP spans the entire path from user input through event handling to the next painted frame.
+
+This post walks through main-thread scheduling and responsiveness in four stages.  
+Each embedded lab runs real browser APIs (`performance.now()`, `requestAnimationFrame`, `scheduler.yield()`, `Worker`, and `AbortController`) rather than static mockups.
+
+---
+
+## Event Loop and INP Subparts
+
+### Macrotasks, Microtasks, and the Rendering Pipeline
+
+On each turn of the main-thread event loop, the browser dequeues and executes one macrotask (a user input event such as `click` or `keydown`, a `setTimeout` callback, or a completed network task).  
+Once that macrotask finishes, the browser does not move directly to painting or the next macrotask.  
+Instead, it drains the entire **microtask queue** (`Promise.then`, `queueMicrotask`) until zero microtasks remain.
+
+```mermaid
+flowchart LR
+  M["Macrotask Queue<br/>(click, setTimeout, Long Task)"] --> C["Execute One Task<br/>(Call Stack)"]
+  C --> Mi{"Microtask Queue<br/>Empty?"}
+  Mi -- "No" --> RunMi["Run Microtask<br/>(Promise.then / queueMicrotask)"]
+  RunMi --> Mi
+  Mi -- "Yes" --> Need{"Needs Render<br/>(VSync / Dirty)?"}
+  Need -- "Yes" --> Raf["requestAnimationFrame"]
+  Raf --> Render["Style -> Layout -> Paint -> Composite"]
+  Render --> M
+  Need -- "No" --> M
+```
+
+Rendering aligns with the display refresh cadence.  
+The total per-frame budget on 60Hz and 120Hz displays is:
+
+$$
+B_{60} = \frac{1000\text{ ms}}{60\text{ fps}} \approx 16.67\text{ ms}, \qquad B_{120} = \frac{1000\text{ ms}}{120\text{ fps}} \approx 8.33\text{ ms}
+$$
+
+Script execution, `requestAnimationFrame` callbacks, style recalculation, layout, and paint must all fit within this window to avoid dropped frames.  
+If microtasks recursively enqueue more microtasks, the checkpoint never finishes and both `requestAnimationFrame` and painting stall indefinitely.  
+This failure mode is called **microtask starvation**.
+
+### INP Breakdown and Long Animation Frames
+
+The Event Timing API splits every measured interaction into three subparts:
+
+$$
+\text{INP} = \underbrace{(t_{\text{proc,start}} - t_{\text{input}})}_{\text{Input Delay}} + \underbrace{(t_{\text{proc,end}} - t_{\text{proc,start}})}_{\text{Processing Duration}} + \underbrace{(t_{\text{paint}} - t_{\text{proc,end}})}_{\text{Presentation Delay}}
+$$
+
+- **Input Delay**: Time from the hardware input timestamp until the event handler begins executing.  
+  Already-running Long Tasks or timers directly inflate this segment.
+- **Processing Duration**: Time spent running the event listeners attached to the interaction.  
+  Heavy synchronous loops or forced synchronous layouts appear here.
+- **Presentation Delay**: Time after event handlers finish until the next frame paints, covering remaining microtask drains, `requestAnimationFrame`, style recalculation, layout, and paint.
+
+In production RUM monitoring, pairing `web-vitals/attribution` with the **Long Animation Frames (LoAF) API** identifies which script or rendering phase caused the delay.  
+Event Timing became Baseline Newly Available in December 2025 with Safari 26.2, while Chromium's LoAF API further separates script-triggered `forcedStyleDuration` and `forcedLayoutDuration` from frame-level `styleDuration` and `layoutDuration`.  
+High style time points toward costly CSS selectors or wide style invalidations, whereas high layout time points to DOM size or synchronous layout thrashing.
+
+### Interactive Event Loop and INP Lab
+
+Switch presets or queue tasks manually below, then use **Step** or **Play** to watch how the main thread consumes each queue.  
+Stepping through the **Microtask Starvation** preset shows how a chained `Promise.then` sequence blocks `rAF` and `Paint` until drained, inflating Presentation Delay.
+
+<SchedulingInpLab lab="event-loop" />
+
+### Microtask Starvation and Practical Pitfalls
+
+```ts title="inp-attribution-rum.ts"
+import { onINP } from 'web-vitals/attribution';
+
+onINP((metric) => {
+  const { attribution } = metric;
+  const longest = attribution.longestScript;
+
+  let renderStyleMs = 0;
+  let renderLayoutMs = 0;
+  for (const entry of attribution.longAnimationFrameEntries) {
+    renderStyleMs += entry.styleDuration ?? 0;
+    renderLayoutMs += entry.layoutDuration ?? 0;
+  }
+
+  navigator.sendBeacon(
+    '/metrics/inp',
+    JSON.stringify({
+      value: metric.value,
+      inputDelay: attribution.inputDelay,
+      processingDuration: attribution.processingDuration,
+      presentationDelay: attribution.presentationDelay,
+      scriptUrl: longest?.entry?.sourceURL,
+      forcedStyleAndLayout: longest?.entry?.forcedStyleAndLayoutDuration,
+      renderStyleMs,
+      renderLayoutMs,
+    }),
+  );
+});
+```
+
+- **Do not yield with microtasks**: Splitting a loop with `Promise.resolve().then(...)` keeps every chunk inside the same microtask checkpoint, preventing the browser from painting between chunks.
+- **Separate DOM reads from DOM writes**: Reading layout metrics such as `getBoundingClientRect()` or `offsetHeight` immediately after mutating styles forces a synchronous reflow inside the handler.  
+  Batch measurements first, then apply style writes together to keep Processing Duration low.
+
+---
+
+## Splitting Long Tasks with scheduler.yield()
+
+### The 50ms Threshold and Limits of setTimeout(0)
+
+A main-thread task lasting **50ms or longer** is classified as a **Long Task**.  
+If a user taps a control right after a 180ms task starts, the remaining execution time turns directly into Input Delay.
+
+Historically, developers broke up long loops with `setTimeout(fn, 0)`.  
+That returns control to the browser, but carries two drawbacks:
+
+1. **Back-of-queue placement**: A `setTimeout(0)` continuation joins the tail of the macrotask queue.  
+   If third-party scripts, analytics timers, or network callbacks are already queued, the continuation waits behind all of them.
+2. **4ms nested timer clamp**: Under the HTML standard, timers nested five or more levels deep are clamped to a minimum 4ms delay even when given `0`.
+
+**`scheduler.yield()`** pauses an already-running task so pending user input and rendering run first, then resumes the continuation at a prioritized **continuation queue** ahead of ordinary macrotasks.
+
+```mermaid
+flowchart TB
+  Start["Running Task (Chunk 1)"] --> Split{"Yield Strategy"}
+  Split -- "scheduler.yield()" --> Y1["1. Pending User Input & Paint"]
+  Y1 --> Y2["2. Yielded Continuation (Front)"]
+  Y2 --> Y3["3. Queued Third-Party Macrotasks"]
+  Split -- "setTimeout(0)" --> T1["1. Pending User Input & Paint"]
+  T1 --> T2["2. Queued Third-Party Macrotasks"]
+  T2 --> T3["3. setTimeout Continuation (Back + 4ms clamp)"]
+```
+
+Splitting total CPU work $W$ into chunks of budget $C$ follows a direct trade-off between responsiveness and total wall-clock time:
+
+$$
+T_{\text{total}} = W + \left\lfloor \frac{W}{C} \right\rfloor \cdot (t_{\text{yield}} + t_{\text{queue}}), \qquad \max \Delta_{\text{frame}} \approx C + t_{\text{render}}
+$$
+
+Smaller chunks $C$ lower maximum frame gaps and Input Delay, while increasing the number of yields $\lfloor W / C \rfloor$.  
+By minimizing $t_{\text{queue}}$, `scheduler.yield()` preserves throughput without starving user input.
+
+### Live Long Task Chunking Lab
+
+This lab runs a real hash-mixing and primality-checking loop on the main thread.  
+Start the workload and click **Input Probe (+1)** repeatedly while it runs to measure actual `performance.now()` input delay, paint delay, and frame intervals on the live strip.  
+Enable **Add competing macrotasks** to compare how `setTimeout(0)` stalls behind competing queue entries while `scheduler.yield()` resumes ahead of them.
+
+<SchedulingInpLab lab="task-yield" />
+
+### Implementing scheduler.yield() and Priority Scheduling
+
+`scheduler.yield()` is supported in Chrome 129, Edge 129, and Firefox 142, and is not yet shipped in Safari.  
+Feature-detect it before calling, and fall back to `MessageChannel` (which avoids the 4ms timer clamp) or `setTimeout(0)`.
+
+```ts title="yield-to-main.ts"
+function yieldViaMessageChannel(): Promise<void> {
+  if (typeof MessageChannel !== 'function') {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      channel.port2.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
+export async function yieldToMain(): Promise<void> {
+  if ('scheduler' in globalThis && typeof scheduler.yield === 'function') {
+    await scheduler.yield();
+    return;
+  }
+  await yieldViaMessageChannel();
+}
+
+export async function processItems(items: readonly number[], budgetMs = 50): Promise<void> {
+  let deadline = performance.now() + budgetMs;
+
+  for (const item of items) {
+    computeItem(item);
+    if (performance.now() >= deadline) {
+      await yieldToMain();
+      deadline = performance.now() + budgetMs;
+    }
+  }
+}
+```
+
+Keep the distinction between yielding and task prioritization clear.  
+`scheduler.yield()` splits a single already-running task and inherits its current priority and signal, whereas `scheduler.postTask()` with `TaskController` controls when separate work streams (`'user-blocking'`, `'user-visible'`, `'background'`) start, reprioritize, or abort.  
+When passing `signal: controller.signal` to `scheduler.postTask()`, omit the explicit `priority` option so `controller.setPriority()` remains active.
+
+---
+
+## Web Workers and Transferable Zero Copy Buffers
+
+### Memory Cost of Structured Clone vs Ownership Transfer
+
+When pure computation exceeds a few hundred milliseconds and does not touch the DOM, yielding on the main thread still competes with animations and input.  
+Moving heavy parsing, compression, audio/image processing, or cryptography into a **Web Worker** keeps the main thread free.
+
+However, sending large payloads carelessly can still block the main thread.  
+Calling `worker.postMessage(data)` copies the payload via the **Structured Clone algorithm**.  
+For a multi-megabyte buffer of size $S$, copying takes linear time on the main thread and doubles peak RAM usage across both threads.
+
+Passing a **Transferable object** (`ArrayBuffer`, `MessagePort`, `ImageBitmap`, `OffscreenCanvas`) in the second argument moves memory ownership without copying bytes:
+
+$$
+T_{\text{clone}}(S) = O(S), \quad M_{\text{peak,clone}} \approx 2S \qquad \text{vs} \qquad T_{\text{transfer}}(S) = O(1), \quad M_{\text{peak,transfer}} \approx S
+$$
+
+Immediately after a transferable `postMessage`, the sender's `ArrayBuffer` becomes **detached** (`byteLength === 0`), preventing unsynchronized concurrent writes from both threads.
+
+```mermaid
+flowchart LR
+  subgraph Clone["Structured Clone: postMessage(buf)"]
+    M1["Main Thread (16 MB)"] -- "Copy O(S)" --> W1["Worker Copy (16 MB)"]
+    M1 --> M1Keep["Main Still Holds 16 MB"]
+  end
+  subgraph Transfer["Transferable: postMessage(buf, [buf.buffer])"]
+    M2["Main Thread (16 MB)"] -- "Move Pointer O(1)" --> W2["Worker Owns 16 MB"]
+    M2 --> M2Det["Main Detached (0 B)"]
+  end
+```
+
+### Live Web Worker Round Trip Lab
+
+This lab spawns an inline `Blob` Web Worker and exchanges `4MB`, `16MB`, or `32MB` `Uint8Array` buffers.  
+The worker scans the buffer to compute a 16-bin byte histogram and checksum, then sends the buffer back.  
+Run **Structured Clone** and **Transferable** (or **Compare Both**) to observe `postMessage` call latency, round-trip time, and the immediate drop to `0 B` (`Detached`) on the main thread.
+
+<SchedulingInpLab lab="worker-transfer" />
+
+### Worker Offload Criteria and Cleanup
+
+```ts title="transferable-worker.ts"
+const buffer = new Uint8Array(16 * 1024 * 1024);
+
+// Ownership moves to the worker; buffer.byteLength becomes 0 synchronously
+worker.postMessage({ buffer: buffer.buffer }, [buffer.buffer]);
+console.assert(buffer.byteLength === 0);
+
+// Inside the worker, transfer the processed buffer back to avoid a second copy
+self.onmessage = (event: MessageEvent<{ buffer: ArrayBuffer }>) => {
+  const view = new Uint8Array(event.data.buffer);
+  const checksum = computeChecksum(view);
+  self.postMessage({ checksum, buffer: view.buffer }, [view.buffer]);
+};
+```
+
+- **50ms / 250ms sizing heuristic**: Keep tasks under 50ms synchronous.  
+  Split 50–250ms UI-coupled work with `scheduler.yield()`.  
+  Offload work over 250ms or repetitive binary processing to a Web Worker.
+- **Explicit lifecycle cleanup**: Always call `worker.terminate()` and `URL.revokeObjectURL(blobUrl)` when components unmount so background threads and blob allocations do not leak.
+- **Shared memory when concurrent access is required**: Use `SharedArrayBuffer` with `Atomics` only when both threads genuinely need simultaneous read/write access, keeping in mind that it requires Cross-Origin Isolation (`COOP` and `COEP` headers).
+
+---
+
+## Speculation Rules and Navigation API Cancellation
+
+### Waterfall and Memory Cost Across Eagerness Modes
+
+Once in-page interactions are responsive, the next perceived delay happens when following a link to another document.  
+The **Speculation Rules API** uses a declarative `<script type="speculationrules">` JSON block to let the browser `prefetch` (download HTML ahead of time) or `prerender` (download and render in a hidden renderer) likely next pages.
+
+The `eagerness` field tunes how early speculation begins:
+
+| eagerness | Trigger signal | Latency reduction | Memory & bandwidth cost | Typical fit |
+| --- | --- | --- | --- | --- |
+| `conservative` | `pointerdown` / `touchstart` | ~50–100ms (part of TCP/TTFB) | Lowest | Link-heavy lists, dynamic routes |
+| `moderate` | ~200ms hover or `pointerdown` | ~200–350ms | Low to medium | Docs, blogs, general navigation default |
+| `eager` | Slight hover (~10ms) or early signal | High | Medium | High-probability primary nav links |
+| `immediate` | Right after rule parsing | Maximum (near 0ms on click) | Highest | 1–2 highly predictable next steps |
+
+### Race Condition Cancellation with Navigation API and AbortSignal
+
+In interactive routers and async views, users frequently trigger a slow route A and then immediately click a fast route B.  
+Without cancellation, route B renders first and the late response from route A arrives later to overwrite the view with stale data (**Stale Response Overwrite**).
+
+The **Navigation API** attaches a navigation-scoped `event.signal` (`AbortSignal`) directly to each `navigate` event.  
+When a newer navigation begins, the browser automatically aborts the previous `event.signal`, so forwarding `{ signal: event.signal }` to `fetch()` cancels obsolete requests before they can commit.  
+On browsers without Navigation API support, an explicit `AbortController` paired with `AbortSignal.any([controller.signal, AbortSignal.timeout(ms)])` provides the same guarantee.
+
+### Interactive Speculation and Route Abort Lab
+
+In the first tab, change `eagerness` and `prefetch` / `prerender`, then hover and click the sample links to see which waterfall phases finish before the click.  
+In the second tab, toggle between **No Abort** and **AbortSignal Enabled** and run the **A -> B Race** to compare stale overwrites against immediate `AbortError` cancellation.
+
+<SchedulingInpLab lab="speculation-nav" />
+
+### Exclusion Rules and Production Limits
+
+```html title="speculation-rules.html"
+<script type="speculationrules">
+{
+  "prefetch": [{
+    "tag": "docs-prefetch-eager",
+    "where": {
+      "and": [
+        { "href_matches": "/*" },
+        { "not": { "href_matches": "/logout" } },
+        { "not": { "href_matches": "/logout/*" } },
+        { "not": { "href_matches": "/admin" } },
+        { "not": { "href_matches": "/admin/*" } },
+        { "not": { "selector_matches": ".no-speculate" } }
+      ]
+    },
+    "eagerness": "eager"
+  }],
+  "prerender": [{
+    "tag": "docs-prerender-moderate",
+    "where": {
+      "and": [
+        { "href_matches": "/*" },
+        { "not": { "href_matches": "/logout" } },
+        { "not": { "href_matches": "/logout/*" } },
+        { "not": { "selector_matches": ".no-speculate" } }
+      ]
+    },
+    "eagerness": "moderate"
+  }]
+}
+</script>
+```
+
+- **Exclude both bare and wildcard paths**: `href_matches: "/logout/*"` does not match `/logout` itself.  
+  State-mutating endpoints such as logout, admin, or cart actions must exclude both `"/logout"` and `"/logout/*"`.
+- **Designed for MPAs**: Speculation Rules target multi-page document navigations, not client-side SPA routers.  
+  Browsers also enforce concurrency caps (such as two active non-eager speculations with FIFO eviction), so reserve `immediate` for at most one or two deterministic links.
+- **Distinguish `AbortError` from `TimeoutError`**: Calling `controller.abort()` rejects with `AbortError`, whereas `AbortSignal.timeout(ms)` rejects with `TimeoutError`.  
+  Check `error.name` in `catch` blocks when combining both via `AbortSignal.any()`.
+
+---
+
+## Production Decision Guide and Browser Support
+
+| API / Technique | Browser Support (Jan 2027) | Recommended Fallback / Enhancement |
+| --- | --- | --- |
+| **Event Timing API (INP)** | Baseline Newly Available (Chrome 76+, Edge 79+, Firefox 89+, Safari 26.2+) | Collect field data with `web-vitals` |
+| **Long Animation Frames (LoAF)** | Chromium only (Chrome/Edge 123+) | Optional diagnostic attribution; safe to omit elsewhere |
+| **`scheduler.yield()` / `postTask()`** | Chrome/Edge 129+, Firefox 142+, unsupported in Safari | Feature-detect and fall back to `MessageChannel` or `setTimeout(0)` |
+| **Web Worker + Transferable** | Baseline Widely Available | Usable across all modern browsers |
+| **Speculation Rules API** | Chrome/Edge 109+, unsupported in Firefox and Safari | Progressive enhancement; unsupported browsers ignore the script block |
+| **Navigation API (`event.signal`)** | Chrome/Edge 102+, expanding in Firefox and Safari | Mirror the same pattern with `AbortController` + `AbortSignal.any()` |
+
+When optimizing responsiveness in an existing app, apply changes in order rather than guessing:
+
+1. **Measure first**: Use `onINP` and LoAF attribution to confirm whether Input Delay, Processing Duration, or Presentation Delay dominates.
+2. **Match strategy to duration**: Leave work under 50ms synchronous, split 50–250ms UI tasks with `scheduler.yield()`, and move 250ms+ compute to Web Workers with Transferable buffers.
+3. **Protect navigation boundaries**: Cancel superseded fetches with `AbortSignal`, and roll out Speculation Rules starting from `moderate` `prefetch` on cache-friendly MPA routes.
+
+---
+
+## References
+
+- [web.dev — Interaction to Next Paint (INP)](https://web.dev/articles/inp)
+- [web.dev — Optimize long tasks](https://web.dev/articles/optimize-long-tasks)
+- [MDN — Prioritized Task Scheduling API (`scheduler.yield()`, `scheduler.postTask()`)](https://developer.mozilla.org/en-US/docs/Web/API/Prioritized_Task_Scheduling_API)
+- [MDN — Transferable objects](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects)
+- [MDN — Speculation Rules API](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API)
+- [MDN — Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API)
+- [W3C — Long Animation Frames API](https://w3c.github.io/long-animation-frames/)

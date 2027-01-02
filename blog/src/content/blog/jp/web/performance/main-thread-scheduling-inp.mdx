@@ -1,0 +1,411 @@
+---
+title: メインスレッドのスケジューリングとINP
+category: Web
+thumbnail: /images/blog/main-thread-scheduling-inp-thumb.svg
+created: 2027-01-03
+updated: 2027-01-03
+tags: ['inp', 'event-loop', 'scheduler-yield', 'web-workers', 'speculation-rules', 'navigation-api', 'performance', 'ai']
+description: イベントループとINPの3区間分解、scheduler.yield()によるタスク分割、Web WorkerのTransferable転送、Speculation RulesとNavigation APIのキャンセル制御を4つの実測ラボで整理する。
+---
+
+import SchedulingInpLab from '@/components/Blog/SchedulingInpPost/SchedulingInpLab.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+> この記事とインタラクティブなデモはAIで作成・実装しました。
+
+<TableOfContents>
+- はじめに
+- イベントループとINPの3区間
+  - マクロタスク・マイクロタスク・描画パイプライン
+  - INP 3区間分解とLong Animation Frames
+  - イベントループとINP分解ラボ
+  - マイクロタスク飢餓と実務上の注意点
+- Long Task分割とscheduler.yield()
+  - 50msの境界線とsetTimeout(0)の限界
+  - リアルタイムLong Task分割比較ラボ
+  - scheduler.yield()と優先度スケジューリングの実装
+- Web WorkerとTransferable Zero Copy転送
+  - 直列化コピーと所有権移動のメモリ差
+  - リアルタイムWeb Worker往復転送ラボ
+  - Workerオフロードの判断基準と解放処理
+- Speculation RulesとNavigation APIキャンセル
+  - eagernessごとのウォーターフォールとメモリ消費
+  - Navigation APIとAbortSignalによる競合キャンセル
+  - 投機的読み込みとルートキャンセルラボ
+  - 実務導入時の除外ルールと制約
+- 実務での適用基準とブラウザ対応状況
+- 参考資料
+</TableOfContents>
+
+## はじめに
+
+Webアプリケーションが重く感じられる場面は、初回読み込みよりもボタンを押したり文字を入力したりしてから画面の反応が一拍遅れるときに多い。  
+ブラウザはJavaScript実行、イベント処理、スタイル計算、レイアウト、ペイントを単一の<strong>メインスレッド（Main Thread）</strong>で交互に処理している。  
+どれか一つの処理がスレッドを長く占有すると、後続のユーザー入力と画面更新がすべて後ろへ押し出される。
+
+<strong>INP（Interaction to Next Paint）</strong>は、ページのライフサイクル中に発生したクリック・タップ・キー入力のうち最も遅いインタラクション（高パーセンタイル基準）の応答時間を測るCore Web Vitals指標である。  
+Googleは200ms以下を良好（Good）、500ms超を不良（Poor）と定めている。  
+従来のFID（First Input Delay）が最初の入力待機だけを見ていたのに対し、INPは入力待機からハンドラ実行、次フレームのペイント完了までを一貫して計測する。
+
+本記事ではメインスレッドのスケジューリングと応答遅延を四つの段階に分けて解説する。  
+各節のラボは静的な擬似アニメーションではなく、現在のブラウザの`performance.now()`、`requestAnimationFrame`、`scheduler.yield()`、`Worker`、`AbortController`を実際に実行して数値を計測する。
+
+---
+
+## イベントループとINPの3区間
+
+### マクロタスク・マイクロタスク・描画パイプライン
+
+メインスレッドのイベントループは1ターンごとにマクロタスクキューからタスクを一つ取り出して実行する。  
+マクロタスクにはユーザー入力イベント（`click`、`keydown`）、タイマー（`setTimeout`）、ネットワーク完了コールバックなどが含まれる。  
+一つのマクロタスクが終わると、ブラウザは次のマクロタスクや描画へ移る前に、**マイクロタスクキュー（`Promise.then`、`queueMicrotask`）が空になるまで**すべてを消化する。
+
+```mermaid
+flowchart LR
+  M["Macrotask Queue<br/>(click, setTimeout, Long Task)"] --> C["Execute One Task<br/>(Call Stack)"]
+  C --> Mi{"Microtask Queue<br/>Empty?"}
+  Mi -- "No" --> RunMi["Run Microtask<br/>(Promise.then / queueMicrotask)"]
+  RunMi --> Mi
+  Mi -- "Yes" --> Need{"Needs Render<br/>(VSync / Dirty)?"}
+  Need -- "Yes" --> Raf["requestAnimationFrame"]
+  Raf --> Render["Style -> Layout -> Paint -> Composite"]
+  Render --> M
+  Need -- "No" --> M
+```
+
+描画パイプラインはディスプレイのリフレッシュレートに合わせて動作する。  
+60Hzおよび120Hzの画面における1フレームあたりの予算は次の通りである。
+
+$$
+B_{60} = \frac{1000\text{ ms}}{60\text{ fps}} \approx 16.67\text{ ms}, \qquad B_{120} = \frac{1000\text{ ms}}{120\text{ fps}} \approx 8.33\text{ ms}
+$$
+
+この時間内にスクリプト実行、`requestAnimationFrame`、スタイル計算、レイアウト、ペイントが収まらなければフレーム落ちが発生する。  
+マイクロタスクが実行中に次のマイクロタスクを連鎖的に追加し続けるとキューが空にならず、`requestAnimationFrame`とペイント段階がいつまでも始まらない。  
+この状態を<strong>マイクロタスク飢餓（Microtask Starvation）</strong>と呼ぶ。
+
+### INP 3区間分解とLong Animation Frames
+
+Event Timing APIは一つのインタラクション遅延を三つの区間に分解する。
+
+$$
+\text{INP} = \underbrace{(t_{\text{proc,start}} - t_{\text{input}})}_{\text{Input Delay}} + \underbrace{(t_{\text{proc,end}} - t_{\text{proc,start}})}_{\text{Processing Duration}} + \underbrace{(t_{\text{paint}} - t_{\text{proc,end}})}_{\text{Presentation Delay}}
+$$
+
+- **Input Delay**: ユーザーが操作した時刻からイベントハンドラが開始するまでの待機時間である。  
+  直前に動いていたLong Taskやタイマー処理がスレッドを占有するほど増加する。
+- **Processing Duration**: 対象イベントに紐づくリスナーが実行されている時間である。  
+  重い同期ループや強制同期レイアウト（Forced Reflow）がここに計上される。
+- **Presentation Delay**: イベントハンドラ終了後、残りのマイクロタスク消化、`requestAnimationFrame`、スタイル再計算、レイアウト、ペイントを経てピクセルが画面に反映されるまでの時間である。
+
+本番環境（RUM）でどの区間がボトルネックかを特定するには、`web-vitals/attribution`と**Long Animation Frames（LoAF）API**の組み合わせが有効である。  
+Event Timing APIは2025年12月のSafari 26.2対応により主要ブラウザ全体で利用可能となり、Chromium系のLoAF APIはスクリプト内で引き起こされた`forcedStyleDuration`・`forcedLayoutDuration`とフレーム描画時の`styleDuration`・`layoutDuration`を分けて報告する。  
+スタイル時間が大きければ複雑なCSSセレクタや広範囲のスタイル無効化を、レイアウト時間が大きければDOM規模や読み書きの混在（Layout Thrashing）を優先して見直す。
+
+### イベントループとINP分解ラボ
+
+下のラボで**シナリオ**を切り替えるかタスクを手動追加し、**ステップ**または**再生**でメインスレッドの消費順序を確認できる。  
+**Microtask 飢餓**プリセットを1ステップずつ進めると、連鎖する`Promise.then`が尽きるまで`rAF`と`Paint`が待たされ、Presentation Delayが膨らむ流れをそのまま追える。
+
+<SchedulingInpLab lab="event-loop" />
+
+### マイクロタスク飢餓と実務上の注意点
+
+```ts title="inp-attribution-rum.ts"
+import { onINP } from 'web-vitals/attribution';
+
+onINP((metric) => {
+  const { attribution } = metric;
+  const longest = attribution.longestScript;
+
+  let renderStyleMs = 0;
+  let renderLayoutMs = 0;
+  for (const entry of attribution.longAnimationFrameEntries) {
+    renderStyleMs += entry.styleDuration ?? 0;
+    renderLayoutMs += entry.layoutDuration ?? 0;
+  }
+
+  navigator.sendBeacon(
+    '/metrics/inp',
+    JSON.stringify({
+      value: metric.value,
+      inputDelay: attribution.inputDelay,
+      processingDuration: attribution.processingDuration,
+      presentationDelay: attribution.presentationDelay,
+      scriptUrl: longest?.entry?.sourceURL,
+      forcedStyleAndLayout: longest?.entry?.forcedStyleAndLayoutDuration,
+      renderStyleMs,
+      renderLayoutMs,
+    }),
+  );
+});
+```
+
+- **マイクロタスクで処理を分割しない**: `Promise.resolve().then(...)`でループを分けても同一ターンのマイクロタスクチェックポイント内で消化され続けるため、ブラウザにペイント機会が戻らない。
+- **DOMの読み取りと書き込みを混ぜない**: スタイル変更の直後に`getBoundingClientRect()`や`offsetHeight`を読むと、次フレームを待たず同期レイアウトが強制実行される。  
+  計測（Read）を先にまとめ、更新（Write）を後段へ寄せることでProcessing Durationを抑えられる。
+
+---
+
+## Long Task分割とscheduler.yield()
+
+### 50msの境界線とsetTimeout(0)の限界
+
+メインスレッドを**50ms以上**占有する単一タスクは**Long Task**と定義される。  
+タスク開始直後にユーザーがボタンを押した場合、残りの実行時間がそのままInput Delayになるためである。
+
+従来は長いループを`setTimeout(fn, 0)`で分割して制御を返していた。  
+この手法でもスレッドは解放されるが、二つの構造的な制約がある。
+
+1. **キュー末尾への配置**: `setTimeout(0)`の継続処理はマクロタスクキューの最後尾に並ぶ。  
+   他のスクリプトやサードパーティ製タグが予約したタイマー・コールバックが溜まっていると再開が大きく遅れる。
+2. **4msのネストクランプ**: HTML仕様によりネスト深度が5回以上のタイマーは0ms指定でも最小4msに丸められる。
+
+**`scheduler.yield()`**は実行中のタスクを一時停止して待機中のユーザー入力と描画を先に通したうえで、残りの継続処理を通常のマクロタスクより前の**継続（continuation）優先度**で再開させる。
+
+```mermaid
+flowchart TB
+  Start["Running Task (Chunk 1)"] --> Split{"Yield Strategy"}
+  Split -- "scheduler.yield()" --> Y1["1. Pending User Input & Paint"]
+  Y1 --> Y2["2. Yielded Continuation (Front)"]
+  Y2 --> Y3["3. Queued Third-Party Macrotasks"]
+  Split -- "setTimeout(0)" --> T1["1. Pending User Input & Paint"]
+  T1 --> T2["2. Queued Third-Party Macrotasks"]
+  T2 --> T3["3. setTimeout Continuation (Back + 4ms clamp)"]
+```
+
+総演算量$W$をチャンク予算$C$で分割して譲渡するとき、総所要時間と最大フレーム間隔は次のトレードオフに従う。
+
+$$
+T_{\text{total}} = W + \left\lfloor \frac{W}{C} \right\rfloor \cdot (t_{\text{yield}} + t_{\text{queue}}), \qquad \max \Delta_{\text{frame}} \approx C + t_{\text{render}}
+$$
+
+チャンク$C$を小さくするほどフレーム間隔とInput Delayは下がる一方、譲渡回数$\lfloor W / C \rfloor$が増えて総完了時間はわずかに延びる。  
+`scheduler.yield()`はこのうち$t_{\text{queue}}$を抑えることで、応答性とスループットの両立を図っている。
+
+### リアルタイムLong Task分割比較ラボ
+
+下のラボは現在のブラウザのメインスレッドでハッシュ攪拌と素数判定ループを実行する。  
+<strong>処理を実行</strong>を押した直後に<strong>入力応答テスト (+1)</strong>を連打すると、`Sync Blocking`ではクリックが詰まって赤い棒（`>= 50ms`）が記録され、`scheduler.yield()`ではフレーム間隔と入力遅延が低く保たれる違いを実測できる。  
+`競合マクロタスクを追加`を有効にすると、`setTimeout(0)`が後続タスクの後ろに回り総時間が延びる挙動も確認できる。
+
+<SchedulingInpLab lab="task-yield" />
+
+### scheduler.yield()と優先度スケジューリングの実装
+
+`scheduler.yield()`はChrome 129、Edge 129、Firefox 142で利用可能だが、Safariでは未対応である。  
+必ず機能検出を行い、未対応環境では4msクランプを避ける`MessageChannel`（または簡易用途では`setTimeout(0)`）へフォールバックさせる。
+
+```ts title="yield-to-main.ts"
+function yieldViaMessageChannel(): Promise<void> {
+  if (typeof MessageChannel !== 'function') {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      channel.port2.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
+export async function yieldToMain(): Promise<void> {
+  if ('scheduler' in globalThis && typeof scheduler.yield === 'function') {
+    await scheduler.yield();
+    return;
+  }
+  await yieldViaMessageChannel();
+}
+
+export async function processItems(items: readonly number[], budgetMs = 50): Promise<void> {
+  let deadline = performance.now() + budgetMs;
+
+  for (const item of items) {
+    computeItem(item);
+    if (performance.now() >= deadline) {
+      await yieldToMain();
+      deadline = performance.now() + budgetMs;
+    }
+  }
+}
+```
+
+ここで役割の違いを意識しておく必要がある。  
+`scheduler.yield()`は**すでに開始した単一タスク**を分割する仕組みであり、異なる作業同士の開始順までは制御しない。  
+検索インデックス構築や解析送信のように緊急度の低い処理を開始前から後回しにしたり途中で優先度変更・キャンセルしたりする場合は、`scheduler.postTask()`と`TaskController`を組み合わせる。  
+その際`signal: controller.signal`と一緒に`priority`を明示すると`controller.setPriority()`が無視されるため、動的変更を行うときは`priority`を省いて`signal`だけを渡す。
+
+---
+
+## Web WorkerとTransferable Zero Copy転送
+
+### 直列化コピーと所有権移動のメモリ差
+
+処理時間が数百ミリ秒を超えDOM操作を伴わない場合、メインスレッド上で細かく譲渡してもアニメーションや電力消費への負荷が残る。  
+大容量データのパース、圧縮、画像・音声処理、暗号演算は**Web Worker**へ完全に逃がす方が安定する。
+
+ただしWorkerへの受け渡しコストを見落とすとメインスレッドが再び詰まる。  
+通常の`worker.postMessage(data)`は**Structured Cloneアルゴリズム**でデータを直列化しWorker側のヒープへコピーする。  
+バッファサイズ$S$が数十MBになるとコピー自体がメインスレッドで数十ミリ秒を消費し、瞬間的なメモリ使用量も約2倍になる。
+
+一方、`ArrayBuffer`、`MessagePort`、`ImageBitmap`、`OffscreenCanvas`などの**Transferableオブジェクト**を第2引数（transferリスト）に渡すと、バイト列を複製せず所有権ポインタだけをWorkerへ移動する。
+
+$$
+T_{\text{clone}}(S) = O(S), \quad M_{\text{peak,clone}} \approx 2S \qquad \text{vs} \qquad T_{\text{transfer}}(S) = O(1), \quad M_{\text{peak,transfer}} \approx S
+$$
+
+所有権が移った瞬間、送信元の`ArrayBuffer`は<strong>分離（Detached）</strong>状態になり`byteLength`は即座に`0`となる。  
+2スレッドが同じ領域を同時に書き換えてデータ競合を起こすことを構造的に防ぐ仕様である。
+
+```mermaid
+flowchart LR
+  subgraph Clone["Structured Clone: postMessage(buf)"]
+    M1["Main Thread (16 MB)"] -- "Copy O(S)" --> W1["Worker Copy (16 MB)"]
+    M1 --> M1Keep["Main Still Holds 16 MB"]
+  end
+  subgraph Transfer["Transferable: postMessage(buf, [buf.buffer])"]
+    M2["Main Thread (16 MB)"] -- "Move Pointer O(1)" --> W2["Worker Owns 16 MB"]
+    M2 --> M2Det["Main Detached (0 B)"]
+  end
+```
+
+### リアルタイムWeb Worker往復転送ラボ
+
+下のラボはインラインの`Blob`から実際のWeb Workerを生成し、`4MB` / `16MB` / `32MB`の`Uint8Array`を往復転送する。  
+Worker内部で16区間のバイトヒストグラムとチェックサムを算出し、バッファをメインスレッドへ返す。  
+**Transferable 実行**では送信直後にメインスレッド側の`byteLength`が`0 B`（Detached）へ変わる挙動と、`postMessage`呼び出し時間・往復時間の差を`Structured Clone`と実測比較できる。
+
+<SchedulingInpLab lab="worker-transfer" />
+
+### Workerオフロードの判断基準と解放処理
+
+```ts title="transferable-worker.ts"
+const buffer = new Uint8Array(16 * 1024 * 1024);
+
+// Ownership moves to the worker; buffer.byteLength becomes 0 synchronously
+worker.postMessage({ buffer: buffer.buffer }, [buffer.buffer]);
+console.assert(buffer.byteLength === 0);
+
+// Inside the worker, transfer the processed buffer back to avoid a second copy
+self.onmessage = (event: MessageEvent<{ buffer: ArrayBuffer }>) => {
+  const view = new Uint8Array(event.data.buffer);
+  const checksum = computeChecksum(view);
+  self.postMessage({ checksum, buffer: view.buffer }, [view.buffer]);
+};
+```
+
+- **50ms / 250msの目安**: 50ms未満は同期実行のままで十分である。  
+  50〜250msでDOM状態と密接な処理は`scheduler.yield()`で分割する。  
+  250msを超える処理や反復的なバイナリ演算はWeb Workerへ分離する。
+- **確実な解放**: コンポーネントのアンマウントやルート遷移時に`worker.terminate()`と`URL.revokeObjectURL(blobUrl)`を呼び、待機中のWorkerスレッドやメモリリークを残さない。
+- **同時共有が必要な場合**: 所有権の受け渡しではなく両スレッドから同時に読み書きしたい場合は`SharedArrayBuffer`と`Atomics`を使うが、Cross-Origin Isolation（`COOP`・`COEP`ヘッダ）の設定が前提となる。
+
+---
+
+## Speculation RulesとNavigation APIキャンセル
+
+### eagernessごとのウォーターフォールとメモリ消費
+
+ページ内の操作応答を整えたあとに残る待ち時間は、リンクをクリックしてから次の文書が表示されるまでの遷移遅延である。  
+**Speculation Rules API**は`<script type="speculationrules">`のJSON宣言により、次に訪れる可能性の高いページを`prefetch`（HTMLのみ先読み）または`prerender`（バックグラウンドでサブリソースと初期描画まで準備）させる。
+
+`eagerness`指定によって投機開始のタイミングが変わる。
+
+| eagerness | 開始トリガー | クリック後の短縮幅 | メモリ・通信コスト | 向いている用途 |
+| --- | --- | --- | --- | --- |
+| `conservative` | `pointerdown` / `touchstart` | 約50–100ms（TCP・TTFBの一部） | 最小 | リンク数の多い一覧、動的ページ |
+| `moderate` | 約200msホバーまたは`pointerdown` | 約200–350ms | 低–中 | ドキュメント・ブログの標準設定 |
+| `eager` | ホバー直後（約10ms）など弱い兆候 | 大きい | 中 | 遷移確率が高い主要メニュー |
+| `immediate` | ルール解釈直後に即時開始 | 最大（クリック時ほぼ0ms） | 最大 | 次ページが明確な1–2件の経路 |
+
+### Navigation APIとAbortSignalによる競合キャンセル
+
+非同期データ取得を伴う画面遷移では、遅いルートAをクリックした直後に速いルートBへ切り替える競合（Race Condition）が頻発する。  
+前のリクエストを中断しないと、ルートBの画面が先に描画されたあとからルートAの応答が遅れて到着し、最新画面を古い内容で上書きする**Stale Response Overwrite**が起きる。
+
+**Navigation API**は`navigate`イベントごとにその遷移と寿命を共有する`event.signal`（`AbortSignal`）を提供する。  
+新しい遷移が始まるとブラウザが前の`event.signal`を自動でabortするため、`fetch(url, { signal: event.signal })`へそのまま渡すだけで古いリクエストが即座に打ち切られる。  
+未対応ブラウザでも`AbortController`と`AbortSignal.any([controller.signal, AbortSignal.timeout(ms)])`を組み合わせれば同じ制御を再現できる。
+
+### 投機的読み込みとルートキャンセルラボ
+
+最初のタブでは`eagerness`と`prefetch` / `prerender`を切り替えながらリンクへポインタを合わせてクリックし、ウォーターフォールのどの工程がクリック前に終わるかを確認できる。  
+二つ目のタブでは**Abort なし**と**AbortSignal あり**を切り替え、`A -> B 連続クリック再現`で遅延応答（1200ms）の上書きバグと即時中断ログを比較できる。
+
+<SchedulingInpLab lab="speculation-nav" />
+
+### 実務導入時の除外ルールと制約
+
+```html title="speculation-rules.html"
+<script type="speculationrules">
+{
+  "prefetch": [{
+    "tag": "docs-prefetch-eager",
+    "where": {
+      "and": [
+        { "href_matches": "/*" },
+        { "not": { "href_matches": "/logout" } },
+        { "not": { "href_matches": "/logout/*" } },
+        { "not": { "href_matches": "/admin" } },
+        { "not": { "href_matches": "/admin/*" } },
+        { "not": { "selector_matches": ".no-speculate" } }
+      ]
+    },
+    "eagerness": "eager"
+  }],
+  "prerender": [{
+    "tag": "docs-prerender-moderate",
+    "where": {
+      "and": [
+        { "href_matches": "/*" },
+        { "not": { "href_matches": "/logout" } },
+        { "not": { "href_matches": "/logout/*" } },
+        { "not": { "selector_matches": ".no-speculate" } }
+      ]
+    },
+    "eagerness": "moderate"
+  }]
+}
+</script>
+```
+
+- **単一パスとワイルドカードの両方を除外する**: `href_matches: "/logout/*"`は`/logout`単体には一致しない。  
+  ログアウトや管理画面、カート追加のように副作用を持つエンドポイントは`"/logout"`と`"/logout/*"`を両方除外する。
+- **MPA向けのプログレッシブ拡張である**: Speculation Rulesは文書遷移（MPA）を対象としており、単一ドキュメント内で差し替えるSPAルーターでは期待通りに機能しない。  
+  ブラウザごとの同時投機上限（非immediateでは2件FIFOなど）もあるため、`immediate`は確度の高いごく少数に絞る。
+- **`AbortError`と`TimeoutError`を区別する**: 手動の`controller.abort()`は`AbortError`、`AbortSignal.timeout(ms)`は`TimeoutError`を投げる。  
+  `AbortSignal.any()`で合成した場合は`catch`側で`error.name`を確認して処理を分ける。
+
+---
+
+## 実務での適用基準とブラウザ対応状況
+
+| API / 手法 | ブラウザ対応状況（2027年1月時点） | 推奨フォールバック・段階導入 |
+| --- | --- | --- |
+| **Event Timing API (INP)** | Baseline Newly Available（Chrome 76+, Edge 79+, Firefox 89+, Safari 26.2+） | `web-vitals`でフィールド計測 |
+| **Long Animation Frames (LoAF)** | Chromium限定（Chrome/Edge 123+） | 補助診断情報として任意収集 |
+| **`scheduler.yield()` / `postTask()`** | Chrome/Edge 129+, Firefox 142+, Safari未対応 | 機能検出後に`MessageChannel`または`setTimeout(0)`へフォールバック |
+| **Web Worker + Transferable** | Baseline Widely Available | 主要モダンブラウザ全体で標準利用可能 |
+| **Speculation Rules API** | Chrome/Edge 109+, Firefox・Safari未対応 | 未対応ブラウザはscript要素を安全に無視 |
+| **Navigation API (`event.signal`)** | Chrome/Edge 102+, Firefox・Safariへ段階拡大中 | `AbortController` + `AbortSignal.any()`で同一設計を維持 |
+
+既存アプリの応答性を改善する際は、推測で分割せず次の順で着手する方が無駄が少ない。
+
+1. **まず実測する**: `onINP`とLoAFでInput Delay・Processing Duration・Presentation Delayのどれが支配的かを確認する。
+2. **処理時間で手法を分ける**: 50ms未満は同期のまま保ち、50〜250msのUI連動処理は`scheduler.yield()`で分割し、250ms以上の純粋計算はWeb WorkerとTransferableへ移す。
+3. **遷移境界を守る**: 非同期ルートや検索リクエストは`AbortSignal`で競合を防ぎ、静的・キャッシュ適合度の高いMPAページから`moderate`の`prefetch`でSpeculation Rulesを段階導入する。
+
+---
+
+## 参考資料
+
+- [web.dev — Interaction to Next Paint (INP)](https://web.dev/articles/inp)
+- [web.dev — Optimize long tasks](https://web.dev/articles/optimize-long-tasks)
+- [MDN — Prioritized Task Scheduling API (`scheduler.yield()`, `scheduler.postTask()`)](https://developer.mozilla.org/en-US/docs/Web/API/Prioritized_Task_Scheduling_API)
+- [MDN — Transferable objects](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects)
+- [MDN — Speculation Rules API](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API)
+- [MDN — Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API)
+- [W3C — Long Animation Frames API](https://w3c.github.io/long-animation-frames/)
