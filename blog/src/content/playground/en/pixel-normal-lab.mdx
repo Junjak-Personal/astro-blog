@@ -1,0 +1,21 @@
+---
+title: 2.5D Pixel Lab
+duration: 2027-01-02 ~ current
+techStacks: ['typescript', 'react', 'tailwindcss']
+thumbnail: /images/playground/pixel-normal-lab/thumb-lab-v1.webp
+description: Real-time WebGL2 2.5D Bayer-dithered normal-map lighting on pixel sprite sheets baked in headless Blender 5.3.
+---
+
+import PixelNormalLab from '@/components/Playground/PixelNormalLab/PixelNormalLab';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>Real-time WebGL2 2.5D normal-mapped lighting and Bayer 4×4 dithering on Blender 5.3 baked pixel sprites.</p>
+</div>
+
+> This playground was written and built with AI.
+
+<PixelNormalLab locale="en" client:load />
+
+Move or tap the pointer over the canvas to cast directional 3D light, and switch between **2.5D Normal Lit**, **Flat 2D (Compare)**, **Normal Map**, **Emission**, and **Albedo** views.  
+For the headless Blender 5.3 baking setup and GLSL shader details, see [2.5D Pixel Light](/en/blog/web/graphics/blender-ditherlux-pixel-lighting) and [ditherlux](https://github.com/Junjak-Personal/ditherlux).

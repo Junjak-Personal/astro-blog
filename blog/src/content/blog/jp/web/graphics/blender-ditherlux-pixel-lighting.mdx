@@ -1,0 +1,225 @@
+---
+title: 2.5Dドット照明
+category: Web
+thumbnail: /images/blog/blender-ditherlux/thumb-blog-v1.webp
+created: 2027-01-02
+updated: 2027-01-02
+tags: ['blender', 'webgl2', 'glsl', 'pixel-art', 'dithering', 'ditherlux', 'ai']
+description: ヘッドレスBlender 5.3.1でアルベド・法線・発光ピクセルスプライトをベイクし、WebGL2のBayer 4×4ディザリングで2.5D照明を当てる手法を解説します。
+---
+
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+> この記事とベイクパイプライン、シェーダー実装はAIの支援を受けて作成・実装しました。
+
+<TableOfContents>
+- はじめに
+- ヘッドレスBlender 5.3.1でピクセルスプライトをベイクする
+  - なぜ3Dから2Dピクセルを書き出すのか
+  - アンチエイリアスを切るCycles 1サンプル設定
+- アルベド・カメラ空間法線・発光マスクの整列
+  - 1アセットにつき3枚の同期ストリップ
+  - 球体セルフテストで軸の向きを検証する
+- WebGL2の2.5D法線マップとBayer 4×4ディザリング
+  - Lambert拡散光とBlinn-Phongスペキュラーの量子化
+  - ditherlux/lightingの主要GLSL
+- 比較スクリーンショットと実戦ゲームVFX素材
+  - フラット2Dと2.5D法線ライティングの比較
+  - バー かささぎの巣のVFXコンタクトシート
+- インタラクティブ実験室と関連リンク
+</TableOfContents>
+
+## はじめに
+
+2Dのドット絵に動的な点光源を重ねると、距離減衰だけで明暗が決まるため建物の角や丸みが平坦に見えやすい。  
+平面のスプライトには、各ピクセルがどの方向を向いているかという法線情報が含まれていないからである。
+
+ドット絵の輪郭を保ったまま立体感を与える定番手法が、法線マップを使った2.5Dライティングである。  
+ただし16フレームで360度回転する小道具や立体ジオラマの法線マップをすべて手打ちで揃えるのは大きな負担になる。
+
+この記事ではヘッドレスの**Blender 5.3.1**を使って3Dモデルからアルベド・カメラ空間法線・発光マスクの3枚のスプライトストリップを1ピクセルのズレなく書き出し、ゼロ依存のWebGL2シェーダー（`ditherlux/lighting`）でリアルタイムBayer 4×4ディザリング照明を行うパイプラインをまとめる。  
+実際の動きは[2.5Dピクセルラボ](/jp/playground/pixel-normal-lab)で光源を動かしながら確認できる。
+
+```mermaid
+flowchart LR
+  A["Blender 5.3.1 Headless<br/>(Cycles 1-sample, Box 0.01)"] --> B["Albedo Strip<br/>(RGBA, Nearest)"]
+  A --> C["Camera-Space Normal Strip<br/>(+X Right, +Y Up, +Z Cam)"]
+  A --> D["Emission Mask Strip<br/>(Unlit Neon / Windows)"]
+  B --> E["WebGL2 Single Pass<br/>(ditherlux/lighting)"]
+  C --> E
+  D --> E
+  E --> F["2.5D Bayer 4x4 Lit Output<br/>+ Bloom + Wet Reflection"]
+```
+
+---
+
+## ヘッドレスBlender 5.3.1でピクセルスプライトをベイクする
+
+### なぜ3Dから2Dピクセルを書き出すのか
+
+静止したアイコンや表情の細かいキャラクターは手打ちのドット絵が最も映える。  
+一方で次のようなアセットは、3Dモデルや物理シミュレーションからピクセル解像度で書き出すと一貫性と制作速度が大きく向上する。
+
+- 16フレーム以上で360度回転する建物ジオラマ、オーク樽、ボトル、ターンテーブル。  
+- ボリューメトリックな煙、氷の飛沫、スパークのように毎フレーム形状と密度が変わるVFXスプライト。  
+- 回転角度が変わっても面取りや屋根の傾きがアルベドと完全に一致する必要がある2.5D法線マップ素材。
+
+平行投影（Orthographic）カメラで一定角度ごとに回転レンダリングすれば、すべてのフレームでピクセル密度が均一に保たれる。  
+同じカメラとフレーム番号のまま法線パスと発光パスも同時に出力することで、マルチパス間のズレを防げる。
+
+### アンチエイリアスを切るCycles 1サンプル設定
+
+通常の3Dレンダリング設定で低解像度画像を書き出すと、輪郭に半透明の中間色が混ざりドット絵らしいキレが失われる。  
+ヘッドレスCLIでは`--background --factory-startup`でユーザー環境設定を遮断し、Cyclesのサンプリングとフィルター、カラーマネジメントを明示的に固定する。
+
+```bash title="bake-command.sh"
+blender --background --factory-startup --python bake_pixel_sprites.py
+```
+
+鮮明なドット出力に欠かせない設定は次の3点である。
+
+- **1サンプルとデノイズ無効化**：マルチサンプリングやデノイズはサブピクセル補間を生むため、`cycles.samples = 1`と`cycles.use_denoising = False`に固定する。  
+- **Boxフィルター幅`0.01`**：ピクセルフィルターを`BOX`、`pixel_filter_width = 0.01`に設定して隣接ピクセルとの混合を完全に止める。  
+- **`Standard`ビュー変換**：AgXやFilmicのトーンカーブは彩度や法線RGB値を歪めるため、`view_transform = 'Standard'`で線形の対応関係を維持する。
+
+```python title="cycles_pixel_setup.py"
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 1
+scene.cycles.use_denoising = False
+scene.cycles.pixel_filter_type = 'BOX'
+scene.cycles.pixel_filter_width = 0.01
+scene.render.film_transparent = True
+scene.view_settings.view_transform = 'Standard'
+scene.view_settings.look = 'None'
+```
+
+この設定で書き出したフレームを横長ストリップ（`128×128`ジオラマは`2048×128`、`64×64`小道具は`1024×64`）にまとめると、アンチエイリアスの滲みがないPNGシートが得られる。
+
+---
+
+## アルベド・カメラ空間法線・発光マスクの整列
+
+### 1アセットにつき3枚の同期ストリップ
+
+2.5Dライティング用に、同じフレーム配置を持つ3枚のシートを1セットとして出力する。
+
+- **Albedo（`*-albedo.png`）**：方向性の影を含まない純粋なベースカラーである。  
+- **Camera-Space Normal（`*-normal.png`）**：カメラから見た表面の向きをRGBに格納する。  
+  背景の透明ピクセル（`alpha <= 0.05`）はシェーダー側で平坦な法線`(0, 0, 1)`として扱う。  
+- **Emission（`*-emission.png`）**：ネオン看板や窓明かり、街灯など暗所でも自発光する部分だけを抽出したマスクである。  
+  環境光による減衰を受けず、ブルームパスの入力にも使われる。
+
+### 球体セルフテストで軸の向きを検証する
+
+法線マップの実装で最も多い不具合は、Y軸の反転やワールド空間とカメラ空間の取り違えである。  
+カメラ空間法線のエンコード規約は次の通りである。
+
+| 表面の向き | 法線ベクトル $(N_x, N_y, N_z)$ | エンコードRGB | 見た目の色 |
+| :--- | :--- | :--- | :--- |
+| 右向き | $(+1, 0, 0)$ | `(255, 128, 128)` | ピンク・赤 |
+| 上向き | $(0, +1, 0)$ | `(128, 255, 128)` | 黄緑・緑 |
+| 正面（カメラ向き） | $(0, 0, +1)$ | `(128, 128, 255)` | 薄紫・青 |
+
+本ベイクの前にUV球体をカメラ正面に置いてレンダリングし、上下左右と中央の5点のRGB値を自動チェックする。  
+右端のRチャンネルが0.8以上、上端のGチャンネルが0.8以上、中央が`(0.5, 0.5, 1.0)`に収まっていることを確認してから本素材を書き出す。  
+WebGL2シェーダー側ではキャンバス座標（下向き`+Y`）から光源方向を計算する際、`vec2(pr.x - fragPx.x, fragPx.y - pr.y)`とY符号を反転してカメラ空間法線と一致させる。
+
+---
+
+## WebGL2の2.5D法線マップとBayer 4×4ディザリング
+
+### Lambert拡散光とBlinn-Phongスペキュラーの量子化
+
+滑らかな浮動小数点グラデーションをそのままドット絵に重ねると、低解像度スプライトとの質感差が目立つ。  
+Lambert拡散光とBlinn-Phongスペキュラーの双方を**4×4 Ordered Bayer Matrix**で段階化すると、ピクセル格子に馴染むレトロな陰影になる。
+
+表面法線$\mathbf{N}$、正規化された3D光源ベクトル$\mathbf{L}$、ハーフベクトル$\mathbf{H} = \operatorname{normalize}(\mathbf{L} + \mathbf{V})$から各光源の寄与を求める。
+
+$$
+I_{\text{diff}} = f_{\text{falloff}} \cdot \max(\mathbf{N} \cdot \mathbf{L},\, 0), \qquad
+I_{\text{spec}} = f_{\text{falloff}} \cdot \max(\mathbf{N} \cdot \mathbf{H},\, 0)^{p} \cdot k_s
+$$
+
+連続値$x \in [0, 1]$は、整数ピクセル座標$(p_x, p_y)$のBayerしきい値$b(p_x, p_y) \in (0, 1)$と階調数$S$で離散化する。
+
+$$
+Q(x) = \operatorname{clamp}\!\left(\frac{\lfloor x \cdot S + b(p_x, p_y) \rfloor}{S},\; 0,\; 1\right)
+$$
+
+### ditherlux/lightingの主要GLSL
+
+このシェーダーはゼロ依存TypeScriptライブラリ[`ditherlux`](https://github.com/Junjak-Personal/ditherlux)の`ditherlux/lighting`モジュール（gzip約9.09 kB）として実装されている。  
+単一のフルスクリーントライアングルパスでアルベド・法線・発光テクスチャを`gl.NEAREST`サンプリングし、最大16灯の3D点光源、Bayer 4×4ディザリング、8タップ発光ブルーム、濡れた地面への反射を一括合成する。
+
+```glsl title="pixelLightingFragment.glsl"
+vec3 rawN = normalize(vec3(
+  normalSample.rg * 2.0 - 1.0,
+  max(normalSample.b * 2.0 - 1.0, 0.05)
+));
+vec3 N = normalize(vec3(
+  rawN.xy * normalStrength,
+  mix(1.0, rawN.z, min(normalStrength, 1.0))
+));
+
+// キャンバス下向き +Y をカメラ法線上向き +Y に変換
+vec2 delta = vec2(pr.x - fragPx.x, fragPx.y - pr.y) * invMaxDim;
+vec3 L = normalize(vec3(delta, max(uLightZ[i], 0.02)));
+
+float ndl = max(dot(N, L), 0.0);
+float diff = clamp(floor((smoothFalloff * ndl) * ditherSteps + dither) / ditherSteps, 0.0, 1.0);
+
+vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+float rawSpec = pow(max(dot(N, H), 0.0), specPower) * specStrength;
+float spec = clamp(floor((smoothFalloff * rawSpec) * ditherSteps + dither) / ditherSteps, 0.0, 1.0);
+
+// 環境光の減衰後に発光マスクを加算
+if (uHasEmissionMap == 1 && emissionSample.a > 0.005) {
+  lit += emissionSample.rgb * (emissionSample.a * uNormalParams.w);
+}
+```
+
+発光マスクは環境光の遮蔽計算のあとに加算され、続く8タップのブルーム計算にも渡されるため、暗い夜間シーンでもネオン看板や窓の明かりが鮮やかに残る。
+
+---
+
+## 比較スクリーンショットと実戦ゲームVFX素材
+
+### フラット2Dと2.5D法線ライティングの比較
+
+同じミッドナイトバージオラマと光源位置で、法線マップの有無だけを切り替えると立体感の差がはっきり分かる。
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-flat-compare-v1.webp" alt="法線マップを無効にしたフラット2D比較表示で、左側の光源が建物の左右の壁をほぼ均一に照らしている画面" width={1280} height={800} />
+
+フラット2D比較モードでは距離減衰だけで明暗が付くため、左側に光源があっても左右の壁面が似た明るさになり、軒先や屋根の凹凸が読み取りにくい。
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-normal-lit-v1.webp" alt="2.5D法線ライティングを有効にした画面で、左側の壁とオーニングに暖かいBayerディザ光が当たり右側の壁が影に落ちている様子" width={1280} height={800} />
+
+2.5D法線ライティングを有効にすると、光源に面した左壁とストライプのオーニングにBayerディザリングの明かりが乗り、反対側の壁は自然な影へ落ちる。  
+同時に発光マスクの屋上ネオンと窓明かりは影に沈まず、濡れた床面への反射もくっきり描かれる。
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-normal-map-v1.webp" alt="ミッドナイトバージオラマのカメラ空間法線マップデバッグ表示で、上向きの屋根が緑、右壁がピンク、左壁が青系で符号化された画面" width={1280} height={800} />
+
+法線マップのデバッグ表示では、上向きの屋根（緑）、右向きの壁（ピンク）、左向きの壁（青紫）がアンチエイリアスの滲みなく1ピクセル単位で分離されているのが確認できる。
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-trio-lit-v1.webp" alt="ウイスキー瓶、ミッドナイトバージオラマ、カクテルグラスの3点がアンバーとシアンの周回光源で同時に2.5D照明される画面" width={1280} height={800} />
+
+シングルモルト瓶とカクテルグラスを加えた3点表示では、円筒状のガラス曲面に出るスペキュラーと建築物の平面的な拡散光が同じ移動光源に対して自然に反応する。
+
+### バー かささぎの巣のVFXコンタクトシート
+
+このヘッドレスBlender 5.3.1パイプラインは、個人制作のWebゲーム[バー かささぎの巣](https://bar-kachizip.marunaru.com)のエフェクトや回転小道具スプライトにも取り入れている。
+
+<ImageLoader src="/images/blog/blender-ditherlux/blender-fx-sprites-v1.webp" alt="Blender 5.3.1でベイクした煙、氷のスプラッシュ、金色スパークのVFXシーケンスと、ウイスキー瓶・オーク樽・ターンテーブルの16フレームアルベドおよび法線ストリップ一覧" width={2064} height={1136} />
+
+上段の煙、氷の飛沫、金色のスパークは3Dパーティクルを1サンプルBoxフィルターで書き出したシーケンスである。  
+下段のウイスキー瓶・オーク樽・ターンテーブルも16フレームのアルベドとカメラ空間法線ストリップをペアで出力しており、そのままリアルタイム2.5Dライティングに組み込める。
+
+---
+
+## インタラクティブ実験室と関連リンク
+
+- [2.5Dピクセルラボ（Playground）](/jp/playground/pixel-normal-lab) — ブラウザー上でポインターを動かして3D光源を操作し、2.5D法線ライティング・フラット2D・法線マップ・発光マスク・雨や雪の天候を切り替えられます。  
+- [ditherlux GitHubリポジトリ](https://github.com/Junjak-Personal/ditherlux) — ゼロ依存TypeScript + WebGL2による2D/2.5Dピクセル照明・Bayerディザリング・パーティクル・天候ライブラリーのソースコードです。  
+- [ditherlux npmパッケージ](https://www.npmjs.com/package/ditherlux) — npmレジストリの公開ページです。  
+- [バー かささぎの巣](https://bar-kachizip.marunaru.com) — Blenderピクセルスプライトと照明パイプラインを実戦投入した個人制作Webゲームです。

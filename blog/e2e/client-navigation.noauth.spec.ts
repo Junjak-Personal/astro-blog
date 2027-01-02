@@ -4,7 +4,7 @@ import { emulateRocketLoader } from './helpers/rocketLoader';
 
 // data-cfasync 는 빌드가 끝날 때 붙으므로 빌드 결과(astro preview)에서만 뜻이 있다.
 //   E2E_BASE_URL=http://localhost:4377 bun x playwright test client-navigation
-const SLUGS = ['tokyo-vending', 'dithering-lab', 'fourier-lab'] as const;
+const SLUGS = ['tokyo-vending', 'dithering-lab', 'fourier-lab', 'pixel-normal-lab'] as const;
 const WIDTHS = [375, 1280] as const;
 
 async function expectStarted(page: Page) {

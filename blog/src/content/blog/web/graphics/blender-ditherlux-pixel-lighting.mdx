@@ -1,0 +1,228 @@
+---
+title: 2.5D 픽셀 조명
+category: Web
+thumbnail: /images/blog/blender-ditherlux/thumb-blog-v1.webp
+created: 2027-01-02
+updated: 2027-01-02
+tags: ['blender', 'webgl2', 'glsl', 'pixel-art', 'dithering', 'ditherlux', 'ai']
+description: 헤드리스 Blender 5.3.1에서 알베도·노말·발광 픽셀 스프라이트를 베이크하고 WebGL2 Bayer 4×4 디더링 2.5D 조명으로 비추는 파이프라인을 정리합니다.
+---
+
+import ImageLoader from '@/components/Blog/ImageLoader.astro';
+import TableOfContents from '@/components/Blog/TableOfContents.astro';
+
+> 이 포스트와 베이크 파이프라인, 셰이더 구현은 AI의 도움을 받아 작성·구현했습니다.
+
+<TableOfContents>
+- 들어가며
+- 헤드리스 Blender 5.3.1로 픽셀 스프라이트 베이크하기
+  - 왜 3D에서 2D 픽셀을 뽑는가
+  - 안티앨리어싱을 끈 Cycles 1샘플 설정
+- 알베도·카메라 공간 노말·발광 마스크 정렬
+  - 세 장의 스트립을 한 프레임으로 맞추기
+  - 구(Sphere) 셀프 테스트로 축 방향 검증하기
+- WebGL2 2.5D 노말 맵과 Bayer 4×4 디더링
+  - Lambert 확산광과 Blinn-Phong 하이라이트 양자화
+  - ditherlux/lighting 핵심 GLSL
+- 전후 비교와 실전 게임 이펙트 적용
+  - 플랫 2D 대 2.5D 노말 조명 비교
+  - 바 까치집 VFX 스프라이트 시트
+- 직접 실험해 보기와 참고 링크
+</TableOfContents>
+
+## 들어가며
+
+2D 픽셀 아트 화면에 동적인 광원을 올리면 벽면과 모서리가 모두 같은 밝기로 뭉개져 보이기 쉽다.  
+평면 스프라이트에는 각 픽셀이 어느 방향을 바라보는지에 대한 정보가 없기 때문이다.
+
+이 문제를 해결하는 고전적인 방법은 스프라이트마다 노말 맵을 함께 두고 2.5D 조명을 계산하는 것이다.  
+다만 16방향 회전 스프라이트나 입체 소품의 노말 맵을 손으로 한 픽셀씩 찍어 맞추기는 현실적으로 어렵다.
+
+이 글에서는 헤드리스 **Blender 5.3.1**에서 3D 모델을 픽셀 해상도로 렌더링해 알베도·카메라 공간 노말·발광 마스크 스트립을 동시에 추출하고, 이를 제로 의존성 WebGL2 셰이더(`ditherlux/lighting`)로 실시간 Bayer 4×4 디더링 조명 처리하는 과정을 다룬다.
+
+완성된 결과는 [2.5D 픽셀 라이팅 랩](/playground/pixel-normal-lab)에서 바로 광원을 움직이며 확인할 수 있다.
+
+```mermaid
+flowchart LR
+  A["Blender 5.3.1 Headless<br/>(Cycles 1-sample, Box 0.01)"] --> B["Albedo Strip<br/>(RGBA, Nearest)"]
+  A --> C["Camera-Space Normal Strip<br/>(+X Right, +Y Up, +Z Cam)"]
+  A --> D["Emission Mask Strip<br/>(Unlit Neon / Windows)"]
+  B --> E["WebGL2 Single Pass<br/>(ditherlux/lighting)"]
+  C --> E
+  D --> E
+  E --> F["2.5D Bayer 4x4 Lit Output<br/>+ Bloom + Wet Reflection"]
+```
+
+---
+
+## 헤드리스 Blender 5.3.1로 픽셀 스프라이트 베이크하기
+
+### 왜 3D에서 2D 픽셀을 뽑는가
+
+정적인 소품 몇 개는 손으로 도트를 찍는 편이 빠르고 표정도 풍부하다.  
+그러나 다음 같은 에셋은 3D 모델이나 물리 시뮬레이션에서 픽셀을 추출할 때 일관성과 생산성이 크게 높아진다.
+
+- 16프레임 이상으로 360도 회전하는 건물 디오라마, 오크통, 병, 턴테이블.  
+- 볼류메트릭 연기, 얼음 튀김, 스파크처럼 프레임마다 실루엣과 밀도가 급변하는 VFX 스프라이트.  
+- 회전 각도가 바뀌어도 모서리 기울기와 법선 벡터가 어긋나지 않아야 하는 2.5D 노말 맵 에셋.
+
+3D에서 직교(Orthographic) 카메라로 회전 시퀀스를 렌더링하면 실루엣과 픽셀 밀도가 모든 각도에서 일정하게 유지된다.  
+여기에 같은 카메라와 프레임 타이밍으로 노말 패스와 발광 패스를 함께 뽑아 두면, 알베도와 1픽셀 오차도 없이 정렬된 멀티 패스 스프라이트 시트를 얻을 수 있다.
+
+### 안티앨리어싱을 끈 Cycles 1샘플 설정
+
+일반적인 3D 렌더 설정으로 저해상도 이미지를 뽑으면 경계면에 반투명 회색 픽셀이 번져 픽셀 아트 특유의 선명함이 무너진다.  
+헤드리스 Blender CLI에서는 `--background --factory-startup`으로 사용자 환경 설정의 영향을 차단하고, Cycles에서 픽셀 필터와 색 관리를 명시적으로 고정한다.
+
+```bash title="bake-command.sh"
+blender --background --factory-startup --python bake_pixel_sprites.py
+```
+
+핵심 렌더 설정은 세 가지다.
+
+- **샘플 수 1과 디노이저 비활성화**: 다중 샘플링과 디노이저는 서브픽셀 블렌딩을 유발하므로 `cycles.samples = 1`, `cycles.use_denoising = False`로 고정한다.  
+- **Box 필터 너비 `0.01`**: 픽셀 필터 타입을 `BOX`, `pixel_filter_width = 0.01`로 줄여 인접 픽셀 간 보간을 원천 차단한다.  
+- **`Standard` 뷰 변환**: AgX나 Filmic 톤 매핑은 채도와 선형 값을 압축하므로, 알베도와 데이터 패스 모두 `view_transform = 'Standard'`를 사용해 의도한 팔레트와 법선 RGB 값이 변형되지 않게 유지한다.
+
+```python title="cycles_pixel_setup.py"
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 1
+scene.cycles.use_denoising = False
+scene.cycles.pixel_filter_type = 'BOX'
+scene.cycles.pixel_filter_width = 0.01
+scene.render.film_transparent = True
+scene.view_settings.view_transform = 'Standard'
+scene.view_settings.look = 'None'
+```
+
+이렇게 설정하면 `128×128` 디오라마나 `64×64` 소품을 16프레임 가로 스트립(`2048×128`, `1024×64`)으로 합쳤을 때도 안티앨리어싱 잔여물 없이 칼같이 떨어지는 PNG가 만들어진다.
+
+---
+
+## 알베도·카메라 공간 노말·발광 마스크 정렬
+
+### 세 장의 스트립을 한 프레임으로 맞추기
+
+한 에셋을 2.5D로 비추려면 같은 프레임 순서를 공유하는 세 장의 스프라이트 시트가 필요하다.
+
+- **Albedo (`*-albedo.png`)**: 조명이 없는 순수 표면 색상이다.  
+  런타임에 광원을 계산할 것이므로 그림자가 미리 구워지지 않게 플랫하게 뽑는다.  
+- **Camera-Space Normal (`*-normal.png`)**: 각 픽셀 표면이 카메라 기준으로 어느 방향을 보는지 RGB에 기록한다.  
+  배경 투명 픽셀(`alpha <= 0.05`)은 셰이더에서 평면 법선 `(0, 0, 1)`로 처리한다.  
+- **Emission (`*-emission.png`)**: 네온사인, 창문 불빛, 가로등처럼 주변이 어두워도 스스로 빛나야 하는 픽셀만 따로 모은 마스크다.  
+  야간 앰비언트에 어두워지지 않고 블룸 패스의 입력으로도 쓰인다.
+
+### 구(Sphere) 셀프 테스트로 축 방향 검증하기
+
+노말 맵 파이프라인에서 가장 흔한 실수는 Y축 반전이나 월드 공간과 카메라 공간의 혼동이다.  
+화면 좌표계는 보통 `+Y`가 아래쪽이지만, 카메라 공간 법선 규약은 다음 방향을 따른다.
+
+| 방향 | 법선 벡터 $(N_x, N_y, N_z)$ | 인코딩된 RGB | 시각적 색상 |
+| :--- | :--- | :--- | :--- |
+| 오른쪽 표면 | $(+1, 0, 0)$ | `(255, 128, 128)` | 분홍·빨강 |
+| 위쪽 표면 | $(0, +1, 0)$ | `(128, 255, 128)` | 연두·초록 |
+| 정면(카메라 방향) | $(0, 0, +1)$ | `(128, 128, 255)` | 연보라·파랑 |
+
+베이크 스크립트에서는 본 에셋을 뽑기 전에 UV 구(Sphere)를 카메라 앞에 두고 노말을 인코딩해 상·하·좌·우·중앙 5개 샘플 픽셀을 자동 검증했다.  
+오른쪽 픽셀의 R 채널이 0.8 이상이고, 위쪽 픽셀의 G 채널이 0.8 이상이며, 중앙 픽셀이 `(0.5, 0.5, 1.0)`에 수렴할 때만 다음 베이크 단계로 넘어간다.  
+실제 셰이더에서는 캔버스 좌표(`+Y` 아래)에서 광원 방향 벡터를 구할 때 `vec2(light.x - frag.x, frag.y - light.y)`로 Y 부호를 뒤집어 카메라 공간 노말과 정확히 맞춘다.
+
+---
+
+## WebGL2 2.5D 노말 맵과 Bayer 4×4 디더링
+
+### Lambert 확산광과 Blinn-Phong 하이라이트 양자화
+
+부드러운 32비트 그라데이션 조명을 그대로 픽셀 아트에 얹으면 도트 질감과 이질감이 생긴다.  
+반대로 빛의 감쇠와 확산광, 스페큘러 항을 **4×4 Ordered Bayer Matrix**로 양자화하면 픽셀 격자에 자연스럽게 녹아드는 레트로 조명 톤이 만들어진다.
+
+표면 법선 $\mathbf{N}$과 정규화된 3D 광원 방향 $\mathbf{L}$, 반각 벡터 $\mathbf{H} = \operatorname{normalize}(\mathbf{L} + \mathbf{V})$에 대해 각 광원의 기여도는 다음과 같이 계산한다.
+
+$$
+I_{\text{diff}} = f_{\text{falloff}} \cdot \max(\mathbf{N} \cdot \mathbf{L},\, 0), \qquad
+I_{\text{spec}} = f_{\text{falloff}} \cdot \max(\mathbf{N} \cdot \mathbf{H},\, 0)^{p} \cdot k_s
+$$
+
+구해진 연속 값 $x \in [0, 1]$은 픽셀 정수 좌표 $(p_x, p_y)$의 Bayer 임계값 $b(p_x, p_y) \in (0, 1)$과 단계 수 $S$를 사용해 이산 계단으로 바꾼다.
+
+$$
+Q(x) = \operatorname{clamp}\!\left(\frac{\lfloor x \cdot S + b(p_x, p_y) \rfloor}{S},\; 0,\; 1\right)
+$$
+
+### ditherlux/lighting 핵심 GLSL
+
+이 로직은 제로 의존성 TypeScript 패키지 [`ditherlux`](https://github.com/Junjak-Personal/ditherlux)의 `ditherlux/lighting` 모듈(약 9.09 kB gzip)로 구현되어 있다.  
+단일 풀스크린 트라이앵글 패스에서 알베도·노말·발광 텍스처를 모두 `gl.NEAREST`로 샘플링해 최대 16개 동적 광원, Bayer 4×4 양자화, 8-tap 발광 블룸, 수면 반사까지 한 번에 합성한다.
+
+```glsl title="pixelLightingFragment.glsl"
+vec3 rawN = normalize(vec3(
+  normalSample.rg * 2.0 - 1.0,
+  max(normalSample.b * 2.0 - 1.0, 0.05)
+));
+vec3 N = normalize(vec3(
+  rawN.xy * normalStrength,
+  mix(1.0, rawN.z, min(normalStrength, 1.0))
+));
+
+// 캔버스 +Y(아래)를 카메라 노말 +Y(위)에 맞춰 변환
+vec2 delta = vec2(pr.x - fragPx.x, fragPx.y - pr.y) * invMaxDim;
+vec3 L = normalize(vec3(delta, max(uLightZ[i], 0.02)));
+
+float ndl = max(dot(N, L), 0.0);
+float diff = clamp(floor((smoothFalloff * ndl) * ditherSteps + dither) / ditherSteps, 0.0, 1.0);
+
+vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+float rawSpec = pow(max(dot(N, H), 0.0), specPower) * specStrength;
+float spec = clamp(floor((smoothFalloff * rawSpec) * ditherSteps + dither) / ditherSteps, 0.0, 1.0);
+
+// 앰비언트 차폐를 건너뛰는 발광 마스크 합성
+if (uHasEmissionMap == 1 && emissionSample.a > 0.005) {
+  lit += emissionSample.rgb * (emissionSample.a * uNormalParams.w);
+}
+```
+
+발광 마스크는 확산광과 앰비언트 계산이 끝난 뒤 그대로 더해지고, 이어지는 8-tap 블룸 패스에도 함께 들어가므로 어두운 밤 배경에서도 네온 간판과 바 창문이 또렷하게 빛난다.
+
+---
+
+## 전후 비교와 실전 게임 이펙트 적용
+
+### 플랫 2D 대 2.5D 노말 조명 비교
+
+같은 미드나잇 바 디오라마와 동일한 광원 위치에서 노말 맵 적용 여부만 바꿔 보면 입체감 차이가 바로 드러난다.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-flat-compare-v1.webp" alt="노말 맵을 끈 플랫 2D 조명 모드에서 왼쪽 광원이 건물 양쪽 벽면에 균일하게 퍼져 입체감이 약해진 화면" width={1280} height={800} />
+
+플랫 2D 비교 모드에서는 광원이 건물 왼쪽에 있어도 왼쪽 벽과 오른쪽 벽이 거리 감쇠만으로 비슷하게 밝아진다.  
+지붕 턱이나 차양 줄무늬의 기울기가 조명 계산에 반영되지 않기 때문이다.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-normal-lit-v1.webp" alt="2.5D 노말 조명을 켠 화면에서 왼쪽 벽면과 차양은 밝게 비추고 반대쪽 벽면은 자연스럽게 그늘지며 네온 간판과 창문이 발광하는 모습" width={1280} height={800} />
+
+2.5D 노말 조명을 켜면 왼쪽 광원을 마주한 벽면과 차양 슬랫은 Bayer 디더링 하이라이트를 받고, 반대쪽 벽면은 어둡게 가라앉는다.  
+동시에 발광 마스크에 분리해 둔 옥상 네온 간판과 바 내부 창문은 그림자에 묻히지 않고 젖은 바닥 반사까지 이어진다.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-normal-map-v1.webp" alt="미드나잇 바 디오라마의 카메라 공간 노말 맵 디버그 뷰로, 위쪽 면은 초록, 오른쪽 면은 분홍, 왼쪽 면은 파랑 계열로 인코딩된 화면" width={1280} height={800} />
+
+노말 맵 디버그 뷰로 전환하면 지붕 상단(연두), 우측 벽(분홍), 좌측 벽(보라·파랑)의 방향이 1픽셀 단위로 깨끗하게 분리된 것을 확인할 수 있다.
+
+<ImageLoader src="/images/blog/blender-ditherlux/ditherlux-trio-lit-v1.webp" alt="싱글몰트 위스키 병, 미드나잇 바 디오라마, 칵테일 잔 3종이 앰버와 시안 공전 광원 아래에서 동시에 2.5D 조명을 받는 화면" width={1280} height={800} />
+
+싱글몰트 병과 칵테일 잔까지 3종을 한 장면에 올려두면 원통형 병의 곡면 스페큘러와 각진 건물 벽면의 확산광이 같은 광원에 각기 다르게 반응한다.
+
+### 바 까치집 VFX 스프라이트 시트
+
+같은 헤드리스 Blender 5.3.1 베이크 방식은 개인 웹 게임 [바 까치집](https://bar-kachizip.marunaru.com)의 이펙트와 360도 소품 스프라이트 제작에도 적용했다.
+
+<ImageLoader src="/images/blog/blender-ditherlux/blender-fx-sprites-v1.webp" alt="Blender 5.3.1에서 베이크한 연기, 얼음 스플래시, 골든 스파크 VFX 시퀀스와 위스키 병·오크통·턴테이블의 16프레임 알베도 및 노말 스프라이트 컨택트 시트" width={2064} height={1136} />
+
+위 컨택트 시트 상단의 연기 구름, 얼음 파편 스플래시, 황금빛 스파크처럼 3차원 궤적과 볼륨 변화가 있는 이펙트는 3D 시뮬레이션을 1샘플 Box 필터로 뽑아낸 뒤 팔레트를 정리하면 손작업 대비 훨씬 짧은 시간에 매끄러운 루프를 만들 수 있다.  
+하단의 위스키 병, 오크통, 턴테이블 역시 알베도와 카메라 공간 노말 스트립을 짝으로 뽑아 런타임 조명에 바로 연결할 수 있다.
+
+---
+
+## 직접 실험해 보기와 참고 링크
+
+- [2.5D 픽셀 라이팅 랩 (Playground)](/playground/pixel-normal-lab) — 브라우저에서 포인터로 3D 광원을 움직이고 2.5D 노말 조명, 플랫 2D, 노말 맵, 발광 마스크, 비·눈 날씨를 직접 전환해 볼 수 있습니다.  
+- [ditherlux GitHub 저장소](https://github.com/Junjak-Personal/ditherlux) — 제로 의존성 TypeScript + WebGL2 픽셀 라이팅·디더링·파티클·날씨 라이브러리 소스 코드입니다.  
+- [ditherlux npm 패키지](https://www.npmjs.com/package/ditherlux) — npm 레지스트리 배포 페이지입니다.  
+- [바 까치집](https://bar-kachizip.marunaru.com) — Blender 픽셀 스프라이트와 픽셀 아트 조명 파이프라인을 실제로 적용해 본 웹 게임입니다.

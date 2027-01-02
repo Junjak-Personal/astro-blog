@@ -1,0 +1,21 @@
+---
+title: 2.5Dピクセルラボ
+duration: 2027-01-02 ~ current
+techStacks: ['typescript', 'react', 'tailwindcss']
+thumbnail: /images/playground/pixel-normal-lab/thumb-lab-v1.webp
+description: Blender 5.3でベイクしたピクセルスプライトと法線マップを、WebGL2のBayer 4×4ディザリング2.5D照明で照らす実験室です。
+---
+
+import PixelNormalLab from '@/components/Playground/PixelNormalLab/PixelNormalLab';
+
+<div class="project-info">
+  <h1>{frontmatter.title}</h1>
+  <p>Blender 5.3で書き出したアルベド・法線・発光スプライトをWebGL2の2.5D Bayerディザリングシェーダーで照らします。</p>
+</div>
+
+> このプレイグラウンドはAIで作成・実装しました。
+
+<PixelNormalLab locale="jp" client:load />
+
+キャンバス上でポインターを動かすかタップすると3D光源を移動でき、**2.5D 法線ライティング**と**フラット 2D (比較)**、**法線マップ**、**発光マスク**を切り替えて違いを確かめられます。  
+ヘッドレスBlender 5.3のベイク設定とGLSLシェーダーの詳細は[2.5Dドット照明](/jp/blog/web/graphics/blender-ditherlux-pixel-lighting)と[ditherlux](https://github.com/Junjak-Personal/ditherlux)にまとめています。
